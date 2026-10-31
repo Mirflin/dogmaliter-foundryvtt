@@ -66,6 +66,7 @@
       "roll": "",
       "askMultiplier": false,
       "cooldown": 0,
+      "outcomes": [],
       "sound": "",
       "soundVolume": 0.8
     }

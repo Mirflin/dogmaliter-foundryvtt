@@ -9,7 +9,7 @@
  *   top      search (name, tag, description), filter by tag and by what the
  *            skill costs.
  *   main     the skills as cards: picture, name, tags, cost, requirements,
- *            roll, cooldown, sound; "Give", "Edit" (module/apps/
+ *            roll, cooldown, sound, outcomes; "Give", "Edit" (module/apps/
  *            skill-editor.mjs), "Delete". A card drags onto a character
  *            sheet, or onto a folder.
  *
@@ -19,6 +19,7 @@
 
 import { allSkills, cooldownLabel, costLabel, costs, ensurePack, giveSkill, pack, requirementLabel, requirements, rollLabel } from '../rules/skills.mjs';
 import { htmlToText, openSkillEditor } from './skill-editor.mjs';
+import { outcomeChips } from '../rules/outcomes.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -96,6 +97,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
         roll: rollLabel(item),
         cooldown: cooldownLabel(item),
         sound: item.system.sound ?? '',
+        outcomes: outcomeChips(item),
         excerpt: text.length > 140 ? `${text.slice(0, 140)}…` : text,
         folder: folder && folders.some((f) => f.id === folder) ? folder : 'none',
         search: [item.name, tags.join(' '), text].join(' '),

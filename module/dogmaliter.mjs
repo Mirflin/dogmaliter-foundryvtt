@@ -18,6 +18,7 @@ import { rollReaction, rollStat, syncSystemMacros } from './rolls/system-macros.
 import * as charges from './rules/charges.mjs';
 import * as actionLog from './rules/action-log.mjs';
 import * as skills from './rules/skills.mjs';
+import * as outcomes from './rules/outcomes.mjs';
 import { fireTrigger, registerTriggerHooks } from './audio/triggers.mjs';
 import { registerFootsteps } from './audio/footsteps.mjs';
 import { gmPanel, registerGmPanelControls, registerGmPanelHooks } from './apps/gm-panel.mjs';
@@ -39,6 +40,7 @@ Hooks.once('init', function () {
     charges,
     actionLog,
     skills,
+    outcomes,
     fireTrigger,
     gmPanel,
     skillLibrary,
@@ -122,6 +124,7 @@ Hooks.once('ready', function () {
   charges.registerCharges();
   actionLog.registerActionLog();
   skills.registerSkills();
+  outcomes.registerOutcomes();
   registerGmPanelHooks();
   registerSkillLibraryHooks();
   migrateWorld();

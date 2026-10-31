@@ -20,14 +20,17 @@
  *                         the character's turns; the combat's end clears it.
  *                         Out of combat skills have no cooldown, and cost no
  *                         charges (module/rules/charges.mjs).
+ *   system.outcomes       [{type, target, ...}] - what else it does, in a
+ *                         started combat only: an effect for some turns, or
+ *                         skills out of their cooldown (module/rules/outcomes.mjs)
  *
  * The GM makes them on the GM panel's Skills page; they are kept in a world
  * compendium, "Навыки" (`world.dogmaliter-skills`, created the first time).
  * A character gets one by having it dropped on their sheet, or by the panel's
  * "give" button: a copy, which remembers where it came from. Using it (the
  * sheet's Skills page) checks the requirements, asks for the multiplier if
- * it should, takes the cost, rolls, posts a chat card and fires the `skill`
- * sound trigger.
+ * it should, takes the cost, rolls, does its outcomes (in combat), posts a
+ * chat card and fires the `skill` sound trigger.
  *
  * Changing a skill in the compendium changes every copy characters have
  * (same source; one with no source, by its old name) - its cooldown stays.
@@ -38,6 +41,7 @@
 import * as charges from './charges.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
+import { applyOutcomes, canApply } from './outcomes.mjs';
 
 export const PACK_NAME = 'dogmaliter-skills';
 const PACK_ID = `world.${PACK_NAME}`;
@@ -122,7 +126,8 @@ function available(actor, cost) {
     // Out of combat charges are not spent: as good as endless.
     return charge.limited && charges.inCombat(actor) ? charge.value : Infinity;
   }
-  return Number(actor.findAttribute(cost.name)?.value) || 0;
+  // What is stored: an effect's bonus is not there to be spent.
+  return Number(actor.findAttribute(cost.name)?.base) || 0;
 }
 
 /**
@@ -198,6 +203,7 @@ export async function useSkill(actor, item) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.CannotPay', { name: item.name, list: short.map((c) => c.label).join(', ') }));
     return false;
   }
+  if (!canApply(actor, item)) return false;
 
   // The roll: the skill's formula, with the actor's roll data (@Attribute), and
   // the multiplier asked for when the skill says so. Asked before paying, so
@@ -246,7 +252,7 @@ export async function useSkill(actor, item) {
       update[`system.${cost.key}.value`] = (Number(actor.system[cost.key]?.value) || 0) - cost.amount;
     } else if (cost.key === 'attribute') {
       const attribute = actor.findAttribute(cost.name);
-      update[`system.attributes.${attribute.id}.value`] = String((Number(attribute.value) || 0) - cost.amount);
+      update[`system.attributes.${attribute.id}.value`] = String((Number(attribute.base) || 0) - cost.amount);
     }
   }
   if (!foundry.utils.isEmpty(update)) await actor.update(update, { dogmaliterReason: reason });
@@ -263,6 +269,9 @@ export async function useSkill(actor, item) {
     logNote(actor, game.i18n.format('DOGMALITER.Skills.LogCooldown', { name: item.name, turns: cooldown }));
   }
 
+  // Effects, cooldowns reset - in combat only.
+  const outcomeLines = await applyOutcomes(actor, item);
+
   const tags = item.system.tags ?? [];
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -274,6 +283,7 @@ export async function useSkill(actor, item) {
         ${tags.length ? `<p class="dl-skill-card-tags">${tags.map((t) => `<span>${escape(t)}</span>`).join('')}</p>` : ''}
         ${result.costs.length ? `<p><strong>${escape(game.i18n.localize('DOGMALITER.Skills.Paid'))}:</strong> ${result.costs.map((c) => escape(c.label)).join(', ')}</p>` : ''}
         ${roll ? `<div class="dl-skill-card-roll">${await roll.render()}</div>` : ''}
+        ${outcomeLines.length ? `<ul class="dl-skill-card-outcomes">${outcomeLines.map((line) => `<li>${escape(line)}</li>`).join('')}</ul>` : ''}
         <div class="dl-skill-card-text">${item.system.description ?? ''}</div>
       </div>`,
   });

@@ -170,7 +170,10 @@ if (attack && !charges.canSpend(actor, 'attack')) {
 // ---------------- Бросок ----------------
 
 // Порог крита до броска. Если атрибута нет или в нём не число — 20.
+// value — с бонусами эффектов навыков, bonus — их сумма: записывается
+// значение без бонуса, иначе он останется после конца эффекта.
 const critRaw = actor.findAttribute(CRIT)?.value ?? '';
+const critBonus = actor.findAttribute(CRIT)?.bonus ?? 0;
 const critThreshold = critRaw !== '' && Number.isFinite(Number(critRaw)) ? Number(critRaw) : CRIT_RESET;
 const isFencing = !!attack && same(attack.name, FENCING);
 
@@ -203,7 +206,7 @@ if (isCrit) result *= 2;
 if (isCrit) {
   await actor.updateAttribute(CRIT, { value: CRIT_RESET });
 } else if (isFencing && critThreshold - 1 >= CRIT_FLOOR) {
-  await actor.updateAttribute(CRIT, { value: critThreshold - 1 });
+  await actor.updateAttribute(CRIT, { value: critThreshold - 1 - critBonus });
 }
 
 

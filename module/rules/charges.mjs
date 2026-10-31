@@ -38,7 +38,8 @@ function configured() {
 export function get(actor, key) {
   const config = CONFIG.DOGMALITER.charges[key];
   const attribute = actor?.findAttribute?.(config?.name) ?? null;
-  const value = Math.max(0, Number(attribute?.value) || 0);
+  // As stored: what is spent and recovered (module/documents/actor.mjs).
+  const value = Math.max(0, Number(attribute?.base) || 0);
   const max = Number(attribute?.max);
   const limited = !!attribute && attribute.max !== '' && Number.isFinite(max) && max > 0;
   const restored = actor?.getFlag?.('dogmaliter', FLAG)?.[key];

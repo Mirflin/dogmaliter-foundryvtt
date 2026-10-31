@@ -40,6 +40,29 @@ DOGMALITER.skillCosts = {
   attribute: { label: 'DOGMALITER.Skills.CostAttribute' },
 };
 
+/**
+ * What else using a skill does - in a started combat only
+ * (module/rules/outcomes.mjs): an effect for some turns, or skills taken out
+ * of their cooldown.
+ */
+DOGMALITER.outcomeTypes = {
+  effect: { label: 'DOGMALITER.Outcome.TypeEffect', icon: 'fa-solid fa-wand-sparkles' },
+  resetCooldown: { label: 'DOGMALITER.Outcome.TypeResetCooldown', icon: 'fa-solid fa-arrows-rotate' },
+};
+
+/** Who a skill's outcome is for: its user, or the tokens they target. */
+DOGMALITER.outcomeTargets = {
+  self: 'DOGMALITER.Outcome.TargetSelf',
+  targets: 'DOGMALITER.Outcome.TargetTargets',
+};
+
+/** Which skills a "reset cooldown" outcome takes out of their cooldown. */
+DOGMALITER.outcomeScopes = {
+  all: 'DOGMALITER.Outcome.ScopeAll',
+  tag: 'DOGMALITER.Outcome.ScopeTag',
+  name: 'DOGMALITER.Outcome.ScopeName',
+};
+
 /** How a skill's requirement compares the attribute with its number. */
 DOGMALITER.requirementOps = {
   '>=': '≥',

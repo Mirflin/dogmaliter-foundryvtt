@@ -944,3 +944,66 @@ $r20-danger: #e06b72;
 .r20-chip--roll {
   color: #e3c56b;
 }
+
+.r20-chip--outcome {
+  color: #b48ce0;
+}
+
+/* Skill effects (module/rules/outcomes.mjs): above the skills, and an
+   attribute's bonus beside its field. */
+
+.r20-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+
+  .r20-label {
+    margin: 0 4px 0 0;
+  }
+}
+
+.r20-effect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  background: $r20-panel;
+  border: 1px solid #6c4f8f;
+  border-radius: 4px;
+  font-size: 12px;
+
+  img {
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 3px;
+  }
+
+  .r20-icon-button {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.r20-effect-name {
+  font-weight: 700;
+}
+
+.r20-effect-turns,
+.r20-effect-mods {
+  color: $r20-muted;
+  font-size: 11px;
+}
+
+.r20-attr-bonus {
+  flex: 0 0 auto;
+  color: #3fbf6f;
+  font-size: 11px;
+  font-weight: 700;
+
+  &.is-bad {
+    color: $r20-danger;
+  }
+}

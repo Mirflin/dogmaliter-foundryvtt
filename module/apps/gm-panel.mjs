@@ -28,6 +28,7 @@
 
 import { SYSTEM_ID, panelView } from '../helpers/settings.mjs';
 import { clearLog, getLog } from '../rules/action-log.mjs';
+import { skillEffects } from '../rules/outcomes.mjs';
 import { blankBinding, getBindings, runBinding, setBindings } from '../audio/triggers.mjs';
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
 import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
@@ -101,7 +102,9 @@ function shownAttributes(actor, view) {
     const max = Number(attribute.max);
     const hasBar = attribute.max !== '' && Number.isFinite(value) && Number.isFinite(max) && max > 0;
     const pct = hasBar ? Math.clamp(Math.round((value / max) * 100), 0, 100) : 0;
-    return { ...attribute, hasBar, pct, low: hasBar && pct <= 25 };
+    // The field edits what is stored; a skill effect's bonus is shown beside it.
+    const bonus = attribute.bonus ? (attribute.bonus > 0 ? `+${attribute.bonus}` : String(attribute.bonus)) : '';
+    return { ...attribute, value: attribute.base, bonus, hasBar, pct, low: hasBar && pct <= 25 };
   });
 }
 
@@ -146,7 +149,8 @@ function actorCard(actor, tokenDoc, view) {
     hidden: !!tokenDoc?.hidden,
     resources: (actor.resourceList ?? []).filter((resource) => resource.enabled && view.resources.includes(resource.key)),
     attributes: shownAttributes(actor, view),
-    effects: (actor.temporaryEffects ?? []).map((effect) => ({ img: effect.img, name: effect.name })),
+    // Skill effects too: v14 counts only effects with a duration as temporary.
+    effects: [...new Set([...(actor.temporaryEffects ?? []), ...skillEffects(actor)])].map((effect) => ({ img: effect.img, name: effect.name })),
   };
 }
 
@@ -620,8 +624,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (!attribute) return;
     const raw = input.value.trim();
     const delta = Number(raw.replace(/\s+/g, ''));
-    const current = Number(attribute.value);
-    const value = /^[+-]/.test(raw) && Number.isFinite(delta) && attribute.value !== '' && Number.isFinite(current)
+    const current = Number(attribute.base);
+    const value = /^[+-]/.test(raw) && Number.isFinite(delta) && attribute.base !== '' && Number.isFinite(current)
       ? String(current + delta)
       : raw;
     input.value = value;

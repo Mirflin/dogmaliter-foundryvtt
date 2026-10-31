@@ -3,6 +3,7 @@ import {
   prepareActiveEffectCategories,
 } from '../helpers/effects.mjs';
 import { cooldownLabel, costLabel, costs, requirementLabel, requirements, rollLabel } from '../rules/skills.mjs';
+import { outcomeChips } from '../rules/outcomes.mjs';
 
 /**
  * Extend the basic ItemSheet with some very simple modifications
@@ -81,6 +82,7 @@ export class DogmaLiterItemSheet extends ItemSheet {
         roll: rollLabel(this.item),
         cooldown: cooldownLabel(this.item),
         tags: this.item.system.tags ?? [],
+        outcomes: outcomeChips(this.item).map((outcome) => outcome.label),
       };
     }
 
