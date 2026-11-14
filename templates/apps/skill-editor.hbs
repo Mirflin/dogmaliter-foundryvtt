@@ -76,6 +76,12 @@
         {{/if}}
         <input type="number" class="dl-skill-number" min="0" step="1" data-draft="cost.{{cost.index}}.amount" value="{{cost.amount}}"
                aria-label="{{localize 'DOGMALITER.Skills.Amount'}}"/>
+        {{#if cost.isAttribute}}
+          <select class="dl-skill-duration" data-draft="cost.{{cost.index}}.duration" aria-label="{{localize 'DOGMALITER.Skills.Duration'}}"
+                  data-tooltip="{{localize 'DOGMALITER.Skills.DurationHint'}}">
+            {{selectOptions @root.durationChoices selected=cost.duration localize=true}}
+          </select>
+        {{/if}}
         <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="cost" data-index="{{cost.index}}"
                 aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
       </div>

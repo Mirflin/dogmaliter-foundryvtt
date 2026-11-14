@@ -1,0 +1,44 @@
+{{!-- The talent tree editor: module/apps/talent-editor.mjs. The canvas
+      (module/apps/talent-canvas.mjs) is drawn into [data-stage], the
+      inspector (inspector.hbs) into [data-inspector]. --}}
+<section class="dl-tt-editor">
+  <header class="dl-tt-toolbar">
+    <button type="button" class="dl-button dl-button--small" data-action="addNode">
+      <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Talents.AddNode'}}
+    </button>
+    <button type="button" class="dl-button dl-button--small dl-button--quiet dl-tt-toggle {{#if connect}}is-active{{/if}}" data-action="connectMode"
+            data-tooltip="{{localize 'DOGMALITER.Talents.ConnectHint'}}">
+      <i class="fa-solid fa-diagram-project" inert></i> {{localize 'DOGMALITER.Talents.Connect'}}
+    </button>
+    <button type="button" class="dl-button dl-button--small dl-button--quiet dl-tt-toggle {{#if snap}}is-active{{/if}}" data-action="snapToggle"
+            data-tooltip="{{localize 'DOGMALITER.Talents.SnapHint'}}">
+      <i class="fa-solid fa-border-all" inert></i> {{localize 'DOGMALITER.Talents.Snap'}}
+    </button>
+    <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="treeSettings">
+      <i class="fa-solid fa-gear" inert></i> {{localize 'DOGMALITER.Talents.TreeSettings'}}
+    </button>
+    <span class="dl-grow"></span>
+    <button type="button" class="dl-icon-button" data-action="zoomOut" aria-label="{{localize 'DOGMALITER.Talents.ZoomOut'}}"
+            data-tooltip="{{localize 'DOGMALITER.Talents.ZoomOut'}}"><i class="fa-solid fa-minus" inert></i></button>
+    <span class="dl-tt-zoom" data-zoom>100%</span>
+    <button type="button" class="dl-icon-button" data-action="zoomIn" aria-label="{{localize 'DOGMALITER.Talents.ZoomIn'}}"
+            data-tooltip="{{localize 'DOGMALITER.Talents.ZoomIn'}}"><i class="fa-solid fa-plus" inert></i></button>
+    <button type="button" class="dl-icon-button" data-action="fit" aria-label="{{localize 'DOGMALITER.Talents.Fit'}}"
+            data-tooltip="{{localize 'DOGMALITER.Talents.Fit'}}"><i class="fa-solid fa-expand" inert></i></button>
+    <button type="button" class="dl-icon-button" data-action="exportTree" aria-label="{{localize 'DOGMALITER.Talents.Export'}}"
+            data-tooltip="{{localize 'DOGMALITER.Talents.Export'}}"><i class="fa-solid fa-file-export" inert></i></button>
+    <button type="button" class="dl-button dl-button--small dl-tt-save {{#if dirty}}is-dirty{{/if}}" data-action="save"
+            data-tooltip="Ctrl+S">
+      <i class="fa-solid fa-floppy-disk" inert></i> {{localize 'DOGMALITER.Talents.Save'}}
+    </button>
+  </header>
+  <div class="dl-tt-body">
+    <div class="dl-tt-stage-host" data-stage></div>
+    <div class="dl-tt-splitter" data-splitter data-tooltip="{{localize 'DOGMALITER.Talents.SplitterHint'}}"></div>
+    <aside class="dl-tt-inspector" data-inspector></aside>
+  </div>
+  <footer class="dl-tt-status">
+    <span class="dl-grow">{{localize 'DOGMALITER.Talents.EditorHelp'}}</span>
+    <span data-counts></span>
+  </footer>
+</section>

@@ -1,0 +1,1295 @@
+/*
+ * Talent trees: the editor (module/apps/talent-editor.mjs), the viewer
+ * (module/apps/talent-viewer.mjs), the canvas they share
+ * (module/apps/talent-canvas.mjs), the GM panel's Talents page, the actor
+ * sheet's Talents page and the chat card. Plain CSS (no Sass features), so
+ * it is the same text in css/dogmaliter.css.
+ *
+ * Canvas colours come from the tree: --dl-tt-accent (what can be learnt now)
+ * and --dl-tt-line (connections); a talent's own colour is --dl-tt-node.
+ */
+
+/* ---------- Windows ---------- */
+
+.dogmaliter.dl-talent-editor .window-content,
+.dogmaliter.dl-talent-viewer .window-content {
+  padding: 0;
+}
+
+.dogmaliter .dl-tt-editor,
+.dogmaliter .dl-tt-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.dogmaliter .dl-tt-toolbar,
+.dogmaliter .dl-tt-vhead {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #2b3338;
+  border-bottom: 1px solid #37424a;
+}
+
+.dogmaliter .dl-tt-toggle.is-active {
+  background: #0e7479;
+  border-color: #16a3a8;
+  color: #fff;
+}
+
+.dogmaliter .dl-tt-save.is-dirty {
+  box-shadow: 0 0 0 2px rgba(201, 165, 74, 0.6);
+}
+
+.dogmaliter .dl-tt-save.is-dirty::after {
+  content: '•';
+  margin-left: 2px;
+  color: #ffd27a;
+}
+
+.dogmaliter .dl-tt-zoom {
+  min-width: 44px;
+  color: #8c9ba4;
+  font-size: 12px;
+  text-align: center;
+}
+
+.dogmaliter .dl-tt-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dogmaliter .dl-tt-stage-host {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dogmaliter .dl-tt-status {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  padding: 4px 10px;
+  background: #2b3338;
+  border-top: 1px solid #37424a;
+  color: #8c9ba4;
+  font-size: 11px;
+}
+
+/* ---------- Canvas ---------- */
+
+.dogmaliter .dl-tt-stage {
+  --dl-tt-accent: #16a3a8;
+  --dl-tt-line: #c9a54a;
+  --dl-tt-bg: #14181b;
+  --dl-tt-zoom: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--dl-tt-bg);
+  background-image: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.45) 100%);
+  background-position: center;
+  background-size: cover;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.dogmaliter .dl-tt-stage.has-image::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-stage.show-grid {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1.5px), radial-gradient(ellipse at center, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.45) 100%);
+  background-size: 20px 20px, cover;
+}
+
+.dogmaliter .dl-tt-stage.is-panning {
+  cursor: grabbing;
+}
+
+.dogmaliter .dl-tt-stage.is-connecting,
+.dogmaliter .dl-tt-stage.is-connecting .dl-tt-node {
+  cursor: crosshair;
+}
+
+.dogmaliter .dl-tt-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.dogmaliter .dl-tt-links {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.dogmaliter .dl-tt-nodes {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Connections */
+
+.dogmaliter .dl-tt-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-link-line {
+  fill: none;
+  stroke: var(--dl-tt-line);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-arrow {
+  fill: var(--dl-tt-line);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-link.is-locked .dl-tt-link-line {
+  stroke: #4a5157;
+  opacity: 0.7;
+}
+
+.dogmaliter .dl-tt-link.is-reachable .dl-tt-link-line {
+  stroke: var(--dl-tt-accent);
+  stroke-dasharray: 8 6;
+  opacity: 0.8;
+}
+
+.dogmaliter .dl-tt-link.is-active .dl-tt-link-line {
+  stroke-width: 4;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--dl-tt-line));
+}
+
+.dogmaliter .dl-tt-link.is-selected .dl-tt-link-line {
+  stroke: #fff;
+  stroke-width: 4;
+  opacity: 1;
+}
+
+.dogmaliter .dl-tt-link:hover .dl-tt-link-line {
+  opacity: 1;
+}
+
+/* Nodes */
+
+.dogmaliter .dl-tt-node {
+  --dl-tt-node: var(--dl-tt-line);
+  --dl-tt-border: var(--dl-tt-node);
+  position: absolute;
+  width: var(--dl-tt-size);
+  height: var(--dl-tt-size);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: filter 120ms ease;
+}
+
+.dogmaliter .dl-tt-frame,
+.dogmaliter .dl-tt-inner {
+  position: absolute;
+  clip-path: circle(50%);
+}
+
+.dogmaliter .dl-tt-frame {
+  inset: 0;
+  background: var(--dl-tt-border);
+}
+
+.dogmaliter .dl-tt-inner {
+  display: flex;
+  inset: 3px;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #2b3338 0%, #14181b 75%);
+}
+
+.dogmaliter .dl-tt-node.kind-notable .dl-tt-inner,
+.dogmaliter .dl-tt-node.kind-keystone .dl-tt-inner {
+  inset: 4px;
+}
+
+.dogmaliter .dl-tt-inner img {
+  width: 68%;
+  height: 68%;
+  object-fit: contain;
+  border: none;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-inner i {
+  color: var(--dl-tt-node);
+  font-size: calc(var(--dl-tt-size) * 0.42);
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-node.shape-square .dl-tt-frame,
+.dogmaliter .dl-tt-node.shape-square .dl-tt-inner {
+  clip-path: inset(0 round 14%);
+}
+
+.dogmaliter .dl-tt-node.shape-diamond .dl-tt-frame,
+.dogmaliter .dl-tt-node.shape-diamond .dl-tt-inner {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.dogmaliter .dl-tt-node.shape-diamond .dl-tt-inner {
+  inset: 5px;
+}
+
+.dogmaliter .dl-tt-node.shape-diamond .dl-tt-inner img {
+  width: 56%;
+  height: 56%;
+}
+
+.dogmaliter .dl-tt-node.shape-hexagon .dl-tt-frame,
+.dogmaliter .dl-tt-node.shape-hexagon .dl-tt-inner {
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+}
+
+.dogmaliter .dl-tt-node.shape-octagon .dl-tt-frame,
+.dogmaliter .dl-tt-node.shape-octagon .dl-tt-inner {
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+
+.dogmaliter .dl-tt-name {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: max-content;
+  max-width: 160px;
+  transform: translateX(-50%);
+  color: #dce4e8;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 0 3px #000, 0 0 6px #000;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-node.kind-keystone .dl-tt-name,
+.dogmaliter .dl-tt-node.kind-notable .dl-tt-name {
+  font-weight: 700;
+}
+
+.dogmaliter .dl-tt-rank {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  min-width: 26px;
+  padding: 0 4px;
+  background: #14181b;
+  border: 1px solid var(--dl-tt-border);
+  border-radius: 8px;
+  color: #dce4e8;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  background: #14181b;
+  border: 1px solid #8c9ba4;
+  border-radius: 50%;
+  color: #8c9ba4;
+  font-size: 9px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-node:hover {
+  filter: brightness(1.2) drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
+}
+
+/* Editor marks */
+
+.dogmaliter .dl-tt-node.is-hidden {
+  opacity: 0.55;
+}
+
+.dogmaliter .dl-tt-node.is-selected {
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #16a3a8);
+}
+
+.dogmaliter .dl-tt-node.is-connect-from {
+  filter: drop-shadow(0 0 4px #ffd27a) drop-shadow(0 0 10px #ffd27a);
+}
+
+/* States in the viewer */
+
+.dogmaliter .dl-tt-node.is-locked {
+  --dl-tt-border: #3d454b;
+}
+
+.dogmaliter .dl-tt-node.is-locked .dl-tt-inner img,
+.dogmaliter .dl-tt-node.is-locked .dl-tt-inner i {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.dogmaliter .dl-tt-node.is-locked .dl-tt-name {
+  color: #8c9ba4;
+}
+
+.dogmaliter .dl-tt-node.is-open {
+  --dl-tt-border: color-mix(in srgb, var(--dl-tt-accent) 55%, #3d454b);
+}
+
+.dogmaliter .dl-tt-node.is-open .dl-tt-inner img,
+.dogmaliter .dl-tt-node.is-open .dl-tt-inner i {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.dogmaliter .dl-tt-node.is-available {
+  --dl-tt-border: var(--dl-tt-accent);
+  animation: dl-tt-pulse 1.8s ease-in-out infinite;
+}
+
+.dogmaliter .dl-tt-node.is-available .dl-tt-inner img,
+.dogmaliter .dl-tt-node.is-available .dl-tt-inner i {
+  filter: grayscale(0.3);
+}
+
+.dogmaliter .dl-tt-node.is-learnt {
+  --dl-tt-border: var(--dl-tt-node);
+  filter: drop-shadow(0 0 4px var(--dl-tt-node));
+}
+
+.dogmaliter .dl-tt-node.is-learnt.can-buy .dl-tt-rank {
+  border-color: var(--dl-tt-accent);
+  color: var(--dl-tt-accent);
+}
+
+.dogmaliter .dl-tt-node.is-maxed {
+  --dl-tt-border: var(--dl-tt-node);
+  filter: drop-shadow(0 0 5px var(--dl-tt-node)) drop-shadow(0 0 12px var(--dl-tt-node));
+}
+
+.dogmaliter .dl-tt-node.is-maxed .dl-tt-inner {
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--dl-tt-node) 35%, #2b3338) 0%, #14181b 80%);
+}
+
+@keyframes dl-tt-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px var(--dl-tt-accent));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px var(--dl-tt-accent));
+  }
+}
+
+/* Tooltip */
+
+.dogmaliter .dl-tt-tooltip {
+  position: absolute;
+  z-index: 5;
+  width: 300px;
+  max-width: calc(100% - 16px);
+  padding: 8px 10px;
+  background: rgba(20, 24, 27, 0.97);
+  border: 1px solid #37424a;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  color: #dce4e8;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.dogmaliter .dl-tt-tooltip p {
+  margin: 4px 0;
+}
+
+.dogmaliter .dl-tt-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.dogmaliter .dl-tt-tip-head strong {
+  font-size: 14px;
+}
+
+.dogmaliter .dl-tt-tip-icon {
+  display: inline-flex;
+  flex: 0 0 34px;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: #23292d;
+  border-radius: 4px;
+}
+
+.dogmaliter .dl-tt-tip-icon img {
+  width: 30px;
+  height: 30px;
+  border: none;
+}
+
+.dogmaliter .dl-tt-tip-rankbox {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid #37424a;
+  border-radius: 8px;
+  color: #8c9ba4;
+}
+
+.dogmaliter .dl-tt-tip-text {
+  margin: 6px 0;
+  padding: 6px 0;
+  border-top: 1px solid #37424a;
+  border-bottom: 1px solid #37424a;
+  line-height: 1.4;
+}
+
+.dogmaliter .dl-tt-tip-reward {
+  margin: 3px 0;
+  opacity: 0.6;
+}
+
+.dogmaliter .dl-tt-tip-reward.is-done {
+  opacity: 0.85;
+}
+
+.dogmaliter .dl-tt-tip-reward.is-next {
+  opacity: 1;
+}
+
+.dogmaliter .dl-tt-tip-rank {
+  margin-right: 4px;
+  color: #8c9ba4;
+  font-size: 11px;
+}
+
+.dogmaliter .dl-tt-tip-chip {
+  display: inline-block;
+  margin: 1px 2px;
+  padding: 0 6px;
+  background: rgba(22, 163, 168, 0.18);
+  border: 1px solid rgba(22, 163, 168, 0.5);
+  border-radius: 8px;
+}
+
+.dogmaliter .dl-tt-tip-chip.is-skill {
+  background: rgba(201, 165, 74, 0.15);
+  border-color: rgba(201, 165, 74, 0.55);
+}
+
+.dogmaliter .dl-tt-tip-choose {
+  margin-top: 3px;
+  color: #ffd27a;
+  font-size: 11px;
+}
+
+.dogmaliter .dl-tt-tip-option {
+  margin: 2px 0 2px 8px;
+}
+
+.dogmaliter .dl-tt-tip-option.is-chosen {
+  color: #3fbf6f;
+}
+
+.dogmaliter .dl-tt-tip-ok {
+  color: #3fbf6f;
+}
+
+.dogmaliter .dl-tt-tip-bad {
+  color: #e06b72;
+}
+
+/* ---------- Editor: inspector ---------- */
+
+.dogmaliter .dl-tt-inspector {
+  flex: 0 0 420px;
+  min-width: 300px;
+  min-height: 0;
+  padding: 10px 12px 16px;
+  overflow-y: auto;
+  background: #1b1f22;
+}
+
+/* The inspector's edge: drag to resize */
+.dogmaliter .dl-tt-splitter {
+  flex: 0 0 6px;
+  background: #23292d;
+  border-right: 1px solid #37424a;
+  border-left: 1px solid #37424a;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.dogmaliter .dl-tt-splitter:hover,
+.dogmaliter .dl-tt-splitter.is-dragging {
+  background: #16a3a8;
+}
+
+.dogmaliter .dl-tt-ins-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid #37424a;
+  color: #dce4e8;
+  font-size: 15px;
+}
+
+.dogmaliter .dl-tt-ins-title .dl-title-actions {
+  margin-left: auto;
+}
+
+.dogmaliter .dl-tt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.dogmaliter .dl-tt-field > input,
+.dogmaliter .dl-tt-field > select,
+.dogmaliter .dl-tt-field > textarea {
+  width: 100%;
+}
+
+.dogmaliter .dl-tt-inspector input[type='number'] {
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 4px 6px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 3px;
+  color: #dce4e8;
+}
+
+.dogmaliter .dl-tt-inspector input[type='color'] {
+  width: 34px;
+  height: 28px;
+  padding: 0 2px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 3px;
+}
+
+.dogmaliter .dl-tt-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.dogmaliter .dl-tt-line > input[type='text'] {
+  min-width: 0;
+}
+
+.dogmaliter .dl-tt-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8px;
+}
+
+.dogmaliter .dl-tt-color {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.dogmaliter .dl-tt-num {
+  width: 64px;
+  flex: 0 0 64px;
+}
+
+.dogmaliter .dl-tt-op {
+  width: 56px;
+  flex: 0 0 56px;
+}
+
+.dogmaliter .dl-tt-line--wrap {
+  flex-wrap: wrap;
+}
+
+/* One bonus: wraps onto a second line when the inspector is narrow */
+.dogmaliter .dl-tt-bonus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #2b3338;
+}
+
+.dogmaliter .dl-tt-key {
+  flex: 0 1 120px;
+  min-width: 100px;
+}
+
+.dogmaliter .dl-tt-bonus-name {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.dogmaliter .dl-tt-fieldsel {
+  flex: 1 1 120px;
+  min-width: 100px;
+}
+
+.dogmaliter .dl-tt-skill-pick {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.dogmaliter .dl-tt-reward {
+  margin-bottom: 4px;
+}
+
+/* One option of a rank's choice */
+.dogmaliter .dl-tt-option {
+  margin: 6px 0;
+  padding: 6px;
+  background: #23292d;
+  border: 1px dashed #4a5157;
+  border-radius: 3px;
+}
+
+.dogmaliter .dl-tt-volume {
+  width: 70px;
+  flex: 0 0 70px;
+}
+
+.dogmaliter .dl-tt-icon-pick {
+  display: flex;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 2px;
+  background: #23292d;
+  border: 1px dashed #37424a;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-icon-pick:hover {
+  border-color: #16a3a8;
+}
+
+.dogmaliter .dl-tt-icon-pick img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border: none;
+}
+
+.dogmaliter .dl-tt-icon-pick i {
+  color: #dce4e8;
+  font-size: 24px;
+}
+
+.dogmaliter .dl-tt-section {
+  margin: 8px 0;
+  padding: 6px 8px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+}
+
+.dogmaliter .dl-tt-section > summary {
+  margin: -2px 0 6px;
+  color: #16a3a8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-section:not([open]) > summary {
+  margin-bottom: -2px;
+}
+
+.dogmaliter .dl-tt-rank-block {
+  margin: 6px 0;
+  padding: 6px;
+  background: #1b1f22;
+  border: 1px solid #37424a;
+  border-left: 3px solid var(--dl-tt-line, #c9a54a);
+  border-radius: 3px;
+}
+
+.dogmaliter .dl-tt-rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.dogmaliter .dl-tt-skill img {
+  width: 24px;
+  height: 24px;
+  border: none;
+}
+
+.dogmaliter .dl-tt-skill a {
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.dogmaliter .dl-tt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 2px 1px 8px;
+  background: #1b1f22;
+  border: 1px solid #37424a;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.dogmaliter .dl-tt-chip a {
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-chip button {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: #8c9ba4;
+  font-size: 10px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-chip button:hover {
+  color: #e06b72;
+}
+
+.dogmaliter .dl-tt-link-desc {
+  font-size: 14px;
+}
+
+.dogmaliter .dl-tt-actors {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid #37424a;
+  border-radius: 3px;
+}
+
+.dogmaliter .dl-tt-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-bottom: 1px solid #23292d;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-actor:hover {
+  background: #23292d;
+}
+
+.dogmaliter .dl-tt-actor img {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.dogmaliter .dl-button--danger {
+  background: #5c2a2e;
+  border-color: #e06b72;
+}
+
+/* ---------- Viewer ---------- */
+
+.dogmaliter .dl-tt-vhead-img {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.dogmaliter .dl-tt-vhead-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.dogmaliter .dl-tt-points {
+  padding: 3px 10px;
+  background: rgba(201, 165, 74, 0.15);
+  border: 1px solid rgba(201, 165, 74, 0.6);
+  border-radius: 12px;
+  color: #ffd27a;
+}
+
+.dogmaliter .dl-tt-spent {
+  color: #8c9ba4;
+  font-size: 12px;
+}
+
+.dogmaliter .dl-tt-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 10px 0;
+  background: #23292d;
+  border-bottom: 1px solid #37424a;
+}
+
+.dogmaliter .dl-tt-tab {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  color: #8c9ba4;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-tab:hover {
+  color: #dce4e8;
+}
+
+.dogmaliter .dl-tt-tab.active {
+  background: #1b1f22;
+  border-color: #37424a;
+  color: #dce4e8;
+}
+
+.dogmaliter .dl-tt-tab-points {
+  margin-left: 4px;
+  padding: 0 5px;
+  background: rgba(201, 165, 74, 0.2);
+  border-radius: 8px;
+  color: #ffd27a;
+  font-size: 11px;
+}
+
+.dogmaliter .dl-tt-viewer > .dl-empty {
+  margin: 40px auto;
+}
+
+/* ---------- GM panel: Talents page ---------- */
+
+.dogmaliter .dl-tt-tree-row {
+  padding: 4px 0;
+  border-bottom: 1px solid #2b3338;
+}
+
+.dogmaliter .dl-tt-tree-name {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dogmaliter .dl-tt-give {
+  width: 64px;
+  height: 30px;
+  padding: 4px 6px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 3px;
+  color: #dce4e8;
+}
+
+.dogmaliter .dl-tt-actor-card .dl-row {
+  margin-bottom: 4px;
+}
+
+.dogmaliter .dl-tt-actor-img {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #ffd27a;
+}
+
+.dogmaliter .dl-tt-pool input[type='text'] {
+  width: 48px;
+  text-align: center;
+}
+
+.dogmaliter .dl-tt-actor-trees {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dogmaliter .dl-tt-actor-tree {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+.dogmaliter .dl-tt-actor-tree.is-on {
+  background: rgba(22, 163, 168, 0.08);
+}
+
+/* ---------- Actor sheet: Talents page ---------- */
+
+.dogmaliter .r20-talent-points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  background: rgba(201, 165, 74, 0.12);
+  border: 1px solid rgba(201, 165, 74, 0.5);
+  border-radius: 4px;
+  color: #ffd27a;
+}
+
+.dogmaliter .r20-talent-points strong {
+  font-size: 18px;
+}
+
+.dogmaliter .r20-talent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dogmaliter .r20-talent-tree {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+}
+
+.dogmaliter .r20-talent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dogmaliter .r20-talent-name {
+  flex: 1 1 auto;
+  font-size: 14px;
+}
+
+.dogmaliter .r20-talent-text {
+  margin-top: 6px;
+  color: #8c9ba4;
+  font-size: 12px;
+}
+
+.dogmaliter .r20-talent-text p {
+  margin: 2px 0;
+}
+
+/* ---------- The choice dialog when learning a rank ---------- */
+
+.dl-tt-choice-dialog .dl-tt-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dl-tt-choice-dialog .dl-tt-choice:has(input:checked) {
+  border-color: #16a3a8;
+  background: rgba(22, 163, 168, 0.12);
+}
+
+.dl-tt-choice-dialog .dl-tt-choice input {
+  margin-top: 3px;
+}
+
+.dl-tt-choice-dialog .dl-tt-choice-gives {
+  opacity: 0.8;
+  font-size: 12px;
+}
+
+/* ---------- Chat card ---------- */
+
+.dl-talent-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl-talent-card h3 img {
+  width: 28px;
+  height: 28px;
+  border: none;
+}
+
+.dl-talent-card-sub {
+  margin: 0 0 4px;
+  opacity: 0.75;
+  font-size: 12px;
+}
+
+.dl-talent-card-chip {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+/* ---------- Skill picker (module/apps/talent-pickers.mjs) ---------- */
+
+.dogmaliter .dl-tt-picker-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.dogmaliter .dl-tt-picker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.dogmaliter .dl-tt-pick-card {
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-pick-card.is-added {
+  opacity: 0.6;
+}
+
+/* ---------- Choice of an option (module/apps/talent-pickers.mjs) ---------- */
+
+.dogmaliter.dl-tt-choice-window .window-content {
+  max-height: 85vh;
+}
+
+.dogmaliter .dl-tt-choice-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 85vh;
+}
+
+.dogmaliter .dl-tt-choice-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #2b3338;
+  border-bottom: 1px solid #37424a;
+  font-size: 15px;
+}
+
+.dogmaliter .dl-tt-choice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  background: #14181b;
+  border: 1px solid #c9a54a;
+  border-radius: 6px;
+}
+
+.dogmaliter .dl-tt-choice-icon img {
+  width: 36px;
+  height: 36px;
+  border: none;
+}
+
+.dogmaliter .dl-tt-choice-icon i {
+  color: #c9a54a;
+  font-size: 20px;
+}
+
+.dogmaliter .dl-tt-opt-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.dogmaliter .dl-tt-opt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.dogmaliter .dl-tt-opt-card:hover {
+  border-color: #4f5f69;
+}
+
+.dogmaliter .dl-tt-opt-card.is-selected {
+  border-color: #16a3a8;
+  box-shadow: 0 0 0 1px #16a3a8, 0 0 12px rgba(22, 163, 168, 0.35);
+}
+
+.dogmaliter .dl-tt-opt-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: #dce4e8;
+  font-size: 15px;
+}
+
+.dogmaliter .dl-tt-opt-mark {
+  color: #37424a;
+}
+
+.dogmaliter .dl-tt-opt-card.is-selected .dl-tt-opt-mark {
+  color: #16a3a8;
+}
+
+.dogmaliter .dl-tt-opt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dogmaliter .dl-tt-opt-skill {
+  padding: 6px 8px;
+  background: #1b1f22;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+}
+
+.dogmaliter .dl-tt-opt-skill .dl-tt-line {
+  margin-bottom: 4px;
+}
+
+.dogmaliter .dl-tt-opt-skill img {
+  width: 28px;
+  height: 28px;
+  border: none;
+}
+
+.dogmaliter .dl-tt-opt-skill-name {
+  color: #dce4e8;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dogmaliter .dl-tt-opt-skill-name:hover {
+  color: #16a3a8;
+}
+
+.dogmaliter .dl-tt-opt-caret {
+  margin-left: 4px;
+  font-size: 10px;
+  transition: transform 120ms ease;
+}
+
+.dogmaliter .dl-tt-opt-skill.is-open .dl-tt-opt-caret {
+  transform: rotate(180deg);
+}
+
+.dogmaliter .dl-tt-opt-desc {
+  display: none;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #37424a;
+  color: #dce4e8;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: auto;
+}
+
+.dogmaliter .dl-tt-opt-skill.is-open .dl-tt-opt-desc {
+  display: block;
+}
+
+.dogmaliter .dl-tt-opt-desc p {
+  margin: 4px 0;
+}
+
+.dogmaliter .dl-tt-choice-foot {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  background: #2b3338;
+  border-top: 1px solid #37424a;
+}
+
+/* GM panel: points spent in a tree by everyone */
+.dogmaliter .dl-tt-spent-tag.is-on {
+  border-color: rgba(201, 165, 74, 0.6);
+  color: #ffd27a;
+}

@@ -629,7 +629,7 @@ $r20-danger: #e06b72;
 
 .r20-attr-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 32px;
+  grid-template-columns: 14px minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 32px;
   align-items: center;
   gap: 8px;
 }

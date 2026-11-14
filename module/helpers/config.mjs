@@ -40,6 +40,27 @@ DOGMALITER.skillCosts = {
   attribute: { label: 'DOGMALITER.Skills.CostAttribute' },
 };
 
+/**
+ * The groups of the sheet's Attributes page, top to bottom: the main
+ * characteristics, the attack types (those of the stat check's "attack
+ * type"), the combat charges (Атака, Блок, Уворот), then everything else.
+ * An attribute's group is picked on the GM panel (`defaultAttributes`).
+ */
+DOGMALITER.attributeGroups = {
+  main: { label: 'DOGMALITER.Sheet.MainAttributes', icon: 'fa-solid fa-thumbtack', color: '#16a3a8' },
+  attack: { label: 'DOGMALITER.Sheet.AttackAttributes', icon: 'fa-solid fa-hand-fist', color: '#d9534f' },
+  combat: { label: 'DOGMALITER.Sheet.CombatAttributes', icon: 'fa-solid fa-shield-halved', color: '#e0a03a' },
+};
+
+/**
+ * How long an attribute a skill costs stays spent: until the end of the
+ * combat (out of combat it is not spent at all), or for good.
+ */
+DOGMALITER.costDurations = {
+  combat: 'DOGMALITER.Skills.DurationCombat',
+  permanent: 'DOGMALITER.Skills.DurationPermanent',
+};
+
 /** How a skill's requirement compares the attribute with its number. */
 DOGMALITER.requirementOps = {
   '>=': '≥',
@@ -53,26 +74,28 @@ DOGMALITER.requirementOps = {
 /**
  * The attributes a new actor starts with. Only the first value: the GM
  * changes the list on the GM panel (the `defaultAttributes` setting).
+ * `group`: where the sheet's Attributes page puts it (by name) - see
+ * `attributeGroups`.
  */
 DOGMALITER.defaultAttributes = [
-  { name: 'Сила', value: '0', max: '' },
-  { name: 'Ловкость', value: '0', max: '' },
-  { name: 'Интеллект', value: '0', max: '' },
-  { name: 'Выносливость', value: '0', max: '' },
+  { name: 'Сила', value: '0', max: '', group: 'main' },
+  { name: 'Ловкость', value: '0', max: '', group: 'main' },
+  { name: 'Интеллект', value: '0', max: '', group: 'main' },
+  { name: 'Выносливость', value: '0', max: '', group: 'main' },
   { name: 'Заметность', value: '0', max: '' },
-  { name: 'Ударная сила', value: '0', max: '' },
-  { name: 'Фехтование', value: '0', max: '' },
-  { name: 'Владение', value: '0', max: '' },
-  { name: 'Меткость', value: '0', max: '' },
-  { name: 'Рукопашный бой', value: '0', max: '' },
+  { name: 'Ударная сила', value: '0', max: '', group: 'attack' },
+  { name: 'Фехтование', value: '0', max: '', group: 'attack' },
+  { name: 'Владение', value: '0', max: '', group: 'attack' },
+  { name: 'Меткость', value: '0', max: '', group: 'attack' },
+  { name: 'Рукопашный бой', value: '0', max: '', group: 'attack' },
   { name: 'Класс брони', value: '0', max: '' },
   { name: 'Очки движения', value: '0', max: '' },
   { name: 'Время путешествия', value: '0', max: '' },
   { name: 'Регенерация', value: '0', max: '' },
   { name: 'Шанс крита', value: '20', max: '' },
-  { name: 'Атака', value: '2', max: '2' },
-  { name: 'Блок', value: '2', max: '2' },
-  { name: 'Уворот', value: '2', max: '2' },
+  { name: 'Атака', value: '2', max: '2', group: 'combat' },
+  { name: 'Блок', value: '2', max: '2', group: 'combat' },
+  { name: 'Уворот', value: '2', max: '2', group: 'combat' },
 ];
 
 /**
@@ -94,6 +117,7 @@ DOGMALITER.triggers = {
   block: { label: 'DOGMALITER.Trigger.block', filter: 'DOGMALITER.Trigger.FilterActor' },
   dodge: { label: 'DOGMALITER.Trigger.dodge', filter: 'DOGMALITER.Trigger.FilterActor' },
   skill: { label: 'DOGMALITER.Trigger.skill', filter: 'DOGMALITER.Trigger.FilterSkill' },
+  talent: { label: 'DOGMALITER.Trigger.talent', filter: 'DOGMALITER.Trigger.FilterTalent' },
   combatStart: { label: 'DOGMALITER.Trigger.combatStart' },
   combatTurn: { label: 'DOGMALITER.Trigger.combatTurn', filter: 'DOGMALITER.Trigger.FilterActor' },
   combatEnd: { label: 'DOGMALITER.Trigger.combatEnd' },

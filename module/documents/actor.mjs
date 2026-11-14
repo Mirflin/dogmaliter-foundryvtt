@@ -139,6 +139,55 @@ export class DogmaLiterActor extends Actor {
   }
 
   /**
+   * The group each attribute of the `defaultAttributes` list is in (the GM
+   * picks it on the GM panel): Map<lower-cased name, {group, index}>, group
+   * a key of CONFIG.DOGMALITER.attributeGroups (main, attack, combat);
+   * attributes not there, or with no group, are in none. `main: true` is the old
+   * spelling of the main group.
+   * @returns {Map<string, {group: string, index: number}>}
+   */
+  static attributeGroups() {
+    const groups = new Map();
+    (game.settings.get('dogmaliter', 'defaultAttributes') ?? []).forEach((attribute, index) => {
+      const group = attribute?.group || (attribute?.main ? 'main' : '');
+      const name = String(attribute?.name ?? '').trim().toLowerCase();
+      if (name && group && group in CONFIG.DOGMALITER.attributeGroups && !groups.has(name)) groups.set(name, { group, index });
+    });
+    return groups;
+  }
+
+  /**
+   * The attributes as the sheet lists them, by group: `{main, attack,
+   * combat, other}` (CONFIG.DOGMALITER.attributeGroups, then `other`).
+   * Within each group, the order the owner dragged them into
+   * (`flags.dogmaliter.attributeOrder`, ids) - only looks, nothing else
+   * reads it. Rows not in that order yet: grouped ones in the GM's list
+   * order, the rest in the order they were added, at the end.
+   * @returns {Object<string, object[]>}
+   */
+  get orderedAttributes() {
+    const groups = this.constructor.attributeGroups();
+    const order = this.getFlag('dogmaliter', 'attributeOrder') ?? [];
+    const position = new Map(order.map((id, index) => [id, index]));
+    const list = this.attributeList.map((attribute, index) => {
+      const known = groups.get(attribute.name.trim().toLowerCase());
+      return { ...attribute, group: known?.group ?? 'other', fallback: known ? known.index : index };
+    });
+    const sort = (a, b) =>
+      (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity) || a.fallback - b.fallback;
+    const of = (group) => list.filter((attribute) => attribute.group === group).sort(sort);
+    return Object.fromEntries([...Object.keys(CONFIG.DOGMALITER.attributeGroups), 'other'].map((group) => [group, of(group)]));
+  }
+
+  /**
+   * Remember the order the sheet shows the attributes in.
+   * @param {string[]} ids
+   */
+  async setAttributeOrder(ids) {
+    await this.setFlag('dogmaliter', 'attributeOrder', ids);
+  }
+
+  /**
    * Add an attribute. Returns its id.
    * @param {object} [data]
    * @param {string} [data.id]      a fresh random id when left out

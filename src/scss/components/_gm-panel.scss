@@ -855,7 +855,7 @@
 
 .dl-template-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 30px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.3fr) 30px;
   align-items: center;
   gap: 6px;
   margin-bottom: 4px;

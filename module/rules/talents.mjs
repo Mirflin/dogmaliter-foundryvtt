@@ -1,0 +1,974 @@
+/**
+ * Talent trees: the GM draws trees of talents (module/apps/talent-editor.mjs),
+ * assigns each to any number of actors, and hands out talent points (GM
+ * panel -> Talents). A player spends points on their character's trees
+ * (module/apps/talent-viewer.mjs): each rank of a talent can raise an
+ * attribute or a resource and give skills from the skills compendium.
+ *
+ * Trees - the world setting `talentTrees`, an array (only the GM writes it):
+ *
+ *   { id, name, description,
+ *     img          background picture of the canvas, or ''
+ *     bgColor      background colour of the canvas (under the picture)
+ *     accent       colour of what can be learnt now
+ *     lineColor    colour of the connections
+ *     pool         'shared' - points from the actor's common pool;
+ *                  'own'    - this tree has its own pool of points
+ *     actors       [actor id] - who has this tree
+ *     nodes        [node], links [link] }
+ *
+ *   node = { id, name, icon (picture or Font Awesome classes), description,
+ *     kind ('minor' | 'notable' | 'keystone' - size and look), shape, size
+ *     (0 = by kind), color ('' = the tree's), x, y,
+ *     hidden ('' - always seen; 'parent' - hidden until a talent leading
+ *     into it is learnt; 'gm' - hidden until the GM reveals it, to each
+ *     character separately: `isRevealed`), maxRank, cost (points per rank), requireAll (every incoming
+ *     connection must be learnt, not any one), minSpent (points spent in the
+ *     tree first), group (only one talent of a group can be learnt),
+ *     requirements [{name, op, min}] - attributes, as a skill's,
+ *     sound, soundVolume,
+ *     ranks [{ bonuses: [{key, name, field, amount}], skills: [uuid],
+ *              options: [{label, bonuses, skills}] }] }
+ *       - one entry per rank: what learning that rank gives. `key` is a
+ *         resource (health, mana, ap) or 'attribute' (with `name`); `field`
+ *         is 'value', 'max' or 'both'. `options`: the player picks one of
+ *         them when learning the rank (on top of the rank's own bonuses
+ *         and skills, which always come).
+ *
+ *   link = { id, from, to, style ('straight' | 'curve') } - `to` can be
+ *     learnt once `from` is (any incoming one, or all with requireAll).
+ *     A talent with no incoming connections is a root: open from the start.
+ *
+ * An actor's progress - `flags.dogmaliter.talents`:
+ *
+ *   { points: { shared: n, <treeId>: n },      unspent points
+ *     trees: { <treeId>: { nodes: { <nodeId>: [rank record] } } },
+ *     revealed: { <treeId>: [nodeId] } }        hidden talents the GM has shown this character
+ *
+ *   rank record = { cost, pool, bonuses: [...], skills: [uuid], created: [name],
+ *     choice (the picked option's label) } - what that
+ *     rank cost and gave, so that refunding it takes back exactly that,
+ *     whatever the GM changed in the tree since.
+ *
+ * Bonuses change the stored values themselves (as the GM would by hand), so
+ * every roll, macro and panel sees them; the action log shows them as
+ * "talent: <name>". A missing attribute is created (and removed again when
+ * the rank that created it is taken back). Skills given by a talent
+ * are copies marked `flags.dogmaliter.talent` - refunding removes them; a
+ * skill the actor already had is left alone and not taken back.
+ *
+ * `game.dogmaliter.talents` - see the bottom of this file.
+ */
+
+import { SYSTEM_ID } from '../helpers/settings.mjs';
+import { compare, hasSkill, pack as skillPack, requirementLabel } from './skills.mjs';
+import { fireTrigger, playSound } from '../audio/triggers.mjs';
+
+export const SETTING = 'talentTrees';
+const FLAG = 'talents';
+const fromUuidImpl = foundry.utils.fromUuid ?? globalThis.fromUuid;
+const escape = (text) => foundry.utils.escapeHTML(String(text ?? ''));
+const lower = (text) => String(text ?? '').trim().toLowerCase();
+
+/** Node looks. The clip-paths are in the stylesheet (`.dl-tt-node.shape-*`). */
+export const SHAPES = {
+  circle: 'DOGMALITER.Talents.Shape.circle',
+  square: 'DOGMALITER.Talents.Shape.square',
+  diamond: 'DOGMALITER.Talents.Shape.diamond',
+  hexagon: 'DOGMALITER.Talents.Shape.hexagon',
+  octagon: 'DOGMALITER.Talents.Shape.octagon',
+};
+
+/** Node kinds: their default size and shape. */
+export const KINDS = {
+  minor: { label: 'DOGMALITER.Talents.Kind.minor', size: 52, shape: 'circle' },
+  notable: { label: 'DOGMALITER.Talents.Kind.notable', size: 70, shape: 'octagon' },
+  keystone: { label: 'DOGMALITER.Talents.Kind.keystone', size: 92, shape: 'diamond' },
+};
+
+/** How a talent can be hidden from players. */
+export const HIDDEN_MODES = {
+  '': 'DOGMALITER.Talents.HiddenMode.none',
+  parent: 'DOGMALITER.Talents.HiddenMode.parent',
+  gm: 'DOGMALITER.Talents.HiddenMode.gm',
+};
+
+/** What a bonus changes: the current value, the max, or both. */
+export const BONUS_FIELDS = {
+  value: 'DOGMALITER.Talents.Field.value',
+  max: 'DOGMALITER.Talents.Field.max',
+  both: 'DOGMALITER.Talents.Field.both',
+};
+
+export const DEFAULT_ICON = 'icons/svg/aura.svg';
+
+/* -------------------------------------------- */
+/*  Blank data and clean-up                     */
+/* -------------------------------------------- */
+
+export function blankRank() {
+  return { bonuses: [], skills: [], options: [] };
+}
+
+/** One option of a rank's choice. */
+export function blankOption() {
+  return { label: '', bonuses: [], skills: [] };
+}
+
+export function blankBonus() {
+  return { key: 'attribute', name: '', field: 'value', amount: 1 };
+}
+
+export function blankNode(x = 0, y = 0) {
+  return {
+    id: foundry.utils.randomID(),
+    name: game.i18n.localize('DOGMALITER.Talents.NewNode'),
+    icon: DEFAULT_ICON,
+    description: '',
+    kind: 'minor',
+    shape: '',
+    size: 0,
+    color: '',
+    x: Math.round(x),
+    y: Math.round(y),
+    hidden: '',
+    maxRank: 1,
+    cost: 1,
+    requireAll: false,
+    minSpent: 0,
+    group: '',
+    requirements: [],
+    sound: '',
+    soundVolume: 0.8,
+    ranks: [blankRank()],
+  };
+}
+
+export function blankTree(name = game.i18n.localize('DOGMALITER.Talents.NewTree')) {
+  return {
+    id: foundry.utils.randomID(),
+    name,
+    description: '',
+    img: '',
+    bgColor: '#14181b',
+    accent: '#16a3a8',
+    lineColor: '#c9a54a',
+    pool: 'shared',
+    actors: [],
+    nodes: [],
+    links: [],
+  };
+}
+
+const num = (value, fallback = 0) => (Number.isFinite(Number(value)) && value !== '' && value !== null ? Number(value) : fallback);
+
+/** A node with every field present and of the right kind - for imports and old data. */
+export function cleanNode(node = {}) {
+  const base = blankNode();
+  const out = { ...base, ...node };
+  out.id = String(node.id || base.id);
+  out.name = String(out.name ?? '');
+  out.icon = String(out.icon || DEFAULT_ICON);
+  out.description = String(out.description ?? '');
+  out.kind = out.kind in KINDS ? out.kind : 'minor';
+  out.shape = out.shape in SHAPES ? out.shape : '';
+  out.size = Math.max(0, Math.round(num(out.size)));
+  out.color = String(out.color ?? '');
+  out.x = Math.round(num(out.x));
+  out.y = Math.round(num(out.y));
+  // Before the two modes it was a tick: hidden until the talent before it is learnt.
+  out.hidden = out.hidden === true ? 'parent' : out.hidden in HIDDEN_MODES ? out.hidden : '';
+  out.maxRank = Math.clamp(Math.round(num(out.maxRank, 1)), 1, 20);
+  out.cost = Math.max(0, Math.round(num(out.cost, 1)));
+  out.requireAll = !!out.requireAll;
+  out.minSpent = Math.max(0, Math.round(num(out.minSpent)));
+  out.group = String(out.group ?? '').trim();
+  out.requirements = (Array.isArray(out.requirements) ? out.requirements : [])
+    .filter((r) => r && typeof r === 'object')
+    .map((r) => ({ name: String(r.name ?? ''), op: r.op in CONFIG.DOGMALITER.requirementOps ? r.op : '>=', min: num(r.min) }));
+  out.sound = String(out.sound ?? '');
+  out.soundVolume = Math.clamp(num(out.soundVolume, 0.8), 0, 1);
+  const ranks = Array.isArray(out.ranks) ? out.ranks : [];
+  out.ranks = Array.from({ length: out.maxRank }, (_, i) => {
+    const rank = ranks[i] ?? {};
+    return {
+      ...cleanReward(rank),
+      options: (Array.isArray(rank.options) ? rank.options : [])
+        .filter((o) => o && typeof o === 'object')
+        .map((o) => ({ label: String(o.label ?? ''), ...cleanReward(o) })),
+    };
+  });
+  return out;
+}
+
+/** Bonuses and skills, cleaned: a rank's own, or one option's. */
+function cleanReward(reward) {
+  return {
+    bonuses: (Array.isArray(reward.bonuses) ? reward.bonuses : [])
+      .filter((b) => b && typeof b === 'object')
+      .map((b) => {
+        const key = b.key in CONFIG.DOGMALITER.resources || b.key === 'attribute' ? b.key : 'attribute';
+        return {
+          key,
+          name: String(b.name ?? ''),
+          // An attribute's bonus goes to its value; current / max is for resources.
+          field: key !== 'attribute' && b.field in BONUS_FIELDS ? b.field : 'value',
+          amount: num(b.amount),
+        };
+      }),
+    skills: (Array.isArray(reward.skills) ? reward.skills : []).filter((uuid) => typeof uuid === 'string' && uuid),
+  };
+}
+
+/** A tree with every field present - for imports and old data. */
+export function cleanTree(tree = {}) {
+  const base = blankTree();
+  const out = { ...base, ...tree };
+  out.id = String(tree.id || base.id);
+  out.name = String(out.name ?? '').trim() || base.name;
+  out.description = String(out.description ?? '');
+  out.img = String(out.img ?? '');
+  out.bgColor = /^#[0-9a-f]{6}$/i.test(String(out.bgColor ?? '')) ? out.bgColor : base.bgColor;
+  out.accent = String(out.accent || base.accent);
+  out.lineColor = String(out.lineColor || base.lineColor);
+  out.pool = out.pool === 'own' ? 'own' : 'shared';
+  out.actors = [...new Set((Array.isArray(out.actors) ? out.actors : []).filter((id) => typeof id === 'string'))];
+  out.nodes = (Array.isArray(out.nodes) ? out.nodes : []).map(cleanNode);
+  const ids = new Set(out.nodes.map((node) => node.id));
+  const seen = new Set();
+  out.links = (Array.isArray(out.links) ? out.links : [])
+    .filter((link) => link && ids.has(link.from) && ids.has(link.to) && link.from !== link.to)
+    .filter((link) => {
+      const key = `${link.from}>${link.to}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((link) => ({ id: String(link.id || foundry.utils.randomID()), from: link.from, to: link.to, style: link.style === 'curve' ? 'curve' : 'straight' }));
+  return out;
+}
+
+/* -------------------------------------------- */
+/*  Trees: storage                              */
+/* -------------------------------------------- */
+
+/** Every tree, cleaned - a copy, safe to change. */
+export function getTrees() {
+  return (game.settings.get(SYSTEM_ID, SETTING) ?? []).map(cleanTree);
+}
+
+/** One tree by id, or null. */
+export function getTree(id) {
+  return getTrees().find((tree) => tree.id === id) ?? null;
+}
+
+/** Save one tree (new or changed). GM only. */
+export async function saveTree(tree) {
+  const trees = getTrees();
+  const clean = cleanTree(tree);
+  const index = trees.findIndex((t) => t.id === clean.id);
+  if (index >= 0) trees[index] = clean;
+  else trees.push(clean);
+  await game.settings.set(SYSTEM_ID, SETTING, trees);
+  return clean;
+}
+
+/** Delete a tree. Actors keep their progress in it until it is reset. */
+export async function deleteTree(id) {
+  await game.settings.set(SYSTEM_ID, SETTING, getTrees().filter((tree) => tree.id !== id));
+}
+
+/** A copy of a tree with new ids, nobody assigned. */
+export async function duplicateTree(id) {
+  const tree = getTree(id);
+  if (!tree) return null;
+  const copy = cloneWithNewIds(tree);
+  copy.name = game.i18n.format('DOGMALITER.Talents.CopyName', { name: tree.name });
+  copy.actors = [];
+  return saveTree(copy);
+}
+
+/** The same tree with every id new - nodes, links and the tree. */
+export function cloneWithNewIds(tree) {
+  const copy = foundry.utils.deepClone(tree);
+  const map = new Map(copy.nodes.map((node) => [node.id, foundry.utils.randomID()]));
+  copy.id = foundry.utils.randomID();
+  for (const node of copy.nodes) node.id = map.get(node.id);
+  copy.links = copy.links.map((link) => ({ ...link, id: foundry.utils.randomID(), from: map.get(link.from), to: map.get(link.to) }));
+  return cleanTree(copy);
+}
+
+/** Give or take a tree from an actor. */
+export async function assign(treeId, actorId, on) {
+  const tree = getTree(treeId);
+  if (!tree) return;
+  const actors = new Set(tree.actors);
+  if (on) actors.add(actorId);
+  else actors.delete(actorId);
+  tree.actors = [...actors];
+  await saveTree(tree);
+}
+
+/** The trees an actor has, in setting order. */
+export function treesOf(actor) {
+  if (!actor) return [];
+  return getTrees().filter((tree) => tree.actors.includes(actor.id));
+}
+
+/* -------------------------------------------- */
+/*  An actor's progress                         */
+/* -------------------------------------------- */
+
+/** The actor's talent flag, cleaned - a copy. */
+export function progress(actor) {
+  const raw = foundry.utils.deepClone(actor?.getFlag?.(SYSTEM_ID, FLAG) ?? {});
+  const points = raw.points && typeof raw.points === 'object' ? raw.points : {};
+  const revealed = raw.revealed && typeof raw.revealed === 'object' ? raw.revealed : {};
+  const trees = raw.trees && typeof raw.trees === 'object' ? raw.trees : {};
+  for (const [id, data] of Object.entries(trees)) {
+    if (!data || typeof data !== 'object') trees[id] = { nodes: {} };
+    else trees[id].nodes = data.nodes && typeof data.nodes === 'object' ? data.nodes : {};
+    for (const [nodeId, records] of Object.entries(trees[id].nodes)) {
+      if (!Array.isArray(records)) trees[id].nodes[nodeId] = [];
+    }
+  }
+  return { points, trees, revealed };
+}
+
+/** The pool a tree's points come from: 'shared' or the tree's id. */
+export function poolOf(tree) {
+  return tree?.pool === 'own' ? tree.id : 'shared';
+}
+
+/** Unspent points in a pool. */
+export function pointsIn(actor, pool = 'shared') {
+  return Math.max(0, num(progress(actor).points[pool]));
+}
+
+/** Unspent points a tree can use. */
+export function pointsFor(actor, tree) {
+  return pointsIn(actor, poolOf(tree));
+}
+
+/** The ranks learnt in a tree: { nodeId: rank }. */
+export function ranksIn(actor, treeId) {
+  const nodes = progress(actor).trees[treeId]?.nodes ?? {};
+  return Object.fromEntries(Object.entries(nodes).map(([id, records]) => [id, records.length]));
+}
+
+/** Points spent in a tree (what the learnt ranks cost when learnt). */
+export function spentIn(actor, treeId) {
+  const nodes = progress(actor).trees[treeId]?.nodes ?? {};
+  return Object.values(nodes).reduce((sum, records) => sum + records.reduce((s, r) => s + num(r?.cost), 0), 0);
+}
+
+/** The tree ids the actor has progress in (assigned now or not). */
+export function treeIdsWithProgress(actor) {
+  return Object.entries(progress(actor).trees)
+    .filter(([, data]) => Object.values(data.nodes).some((records) => records.length))
+    .map(([id]) => id);
+}
+
+/**
+ * Set or change a pool's points. GM panel: "5" sets, "+2" / "-1" changes.
+ * Never below 0.
+ */
+export async function setPoints(actor, pool, value, { relative = false } = {}) {
+  const current = pointsIn(actor, pool);
+  const next = Math.max(0, Math.round(relative ? current + num(value) : num(value)));
+  await actor.update({ [`flags.${SYSTEM_ID}.${FLAG}.points.${pool}`]: next });
+  return next;
+}
+
+/* -------------------------------------------- */
+/*  Rules                                       */
+/* -------------------------------------------- */
+
+/** The talents that lead into a node. */
+function incoming(tree, node) {
+  return tree.links.filter((link) => link.to === node.id).map((link) => tree.nodes.find((n) => n.id === link.from)).filter(Boolean);
+}
+
+/**
+ * What the tree's shape demands of a node, measured against some ranks and
+ * points spent: its incoming connections and the points spent first.
+ * @returns {string[]} the reasons it is not met - empty when it is
+ */
+function structuralReasons(tree, node, ranks, spent) {
+  const reasons = [];
+  const before = incoming(tree, node);
+  if (before.length) {
+    const learnt = before.filter((n) => (ranks[n.id] ?? 0) > 0);
+    if (node.requireAll ? learnt.length < before.length : !learnt.length) {
+      const missing = before.filter((n) => !(ranks[n.id] > 0)).map((n) => n.name);
+      reasons.push(game.i18n.format(node.requireAll ? 'DOGMALITER.Talents.Why.NeedAll' : 'DOGMALITER.Talents.Why.NeedAny', { list: missing.join(', ') }));
+    }
+  }
+  if (node.minSpent > spent) reasons.push(game.i18n.format('DOGMALITER.Talents.Why.MinSpent', { min: node.minSpent, spent }));
+  return reasons;
+}
+
+/**
+ * Does a player see this talent? One not hidden: always. Any hidden one:
+ * once it is learnt, or once the GM has revealed it to this character
+ * (`revealed`). Besides that, a 'parent' one: once what leads into it is
+ * learnt (any of its incoming talents, or all of them with requireAll) - one
+ * with nothing leading into it waits for the GM. A 'gm' one: only the GM.
+ * @param {Set<string>} [revealed]   the node ids the GM revealed to the character
+ */
+export function isRevealed(tree, node, ranks, revealed = new Set()) {
+  if (!node.hidden || (ranks[node.id] ?? 0) > 0 || revealed.has(node.id)) return true;
+  if (node.hidden !== 'parent') return false;
+  const before = incoming(tree, node);
+  if (!before.length) return false;
+  const learnt = before.filter((n) => (ranks[n.id] ?? 0) > 0).length;
+  return node.requireAll ? learnt === before.length : learnt > 0;
+}
+
+/** The hidden talents of a tree the GM has revealed to this actor. */
+export function revealedIn(actor, treeId) {
+  const list = progress(actor).revealed[treeId];
+  return new Set(Array.isArray(list) ? list : []);
+}
+
+/** GM: reveal a hidden talent to one character, or hide it from them again. */
+export async function setRevealed(actor, treeId, nodeId, on) {
+  const list = revealedIn(actor, treeId);
+  if (on) list.add(nodeId);
+  else list.delete(nodeId);
+  await actor.update({ [`flags.${SYSTEM_ID}.${FLAG}.revealed.${treeId}`]: [...list] });
+  return on;
+}
+
+/** The talents of a tree the actor's player does not see yet - for the current user (none for the GM). */
+export function concealed(tree, ranks, revealed = new Set()) {
+  if (game.user.isGM) return new Set();
+  return new Set(tree.nodes.filter((node) => !isRevealed(tree, node, ranks, revealed)).map((node) => node.id));
+}
+
+/**
+ * Where a node stands for an actor.
+ * @returns {{rank, maxRank, cost, state, reasons, canBuy, canRefund, refundReason}}
+ *   state: 'maxed' | 'learnt' (some ranks) | 'available' | 'open' (only points
+ *   missing) | 'locked'
+ */
+export function nodeStatus(actor, tree, node, { ranks = ranksIn(actor, tree.id), spent = spentIn(actor, tree.id) } = {}) {
+  const rank = ranks[node.id] ?? 0;
+  const points = pointsFor(actor, tree);
+  const reasons = [];
+  if (rank < node.maxRank) {
+    reasons.push(...structuralReasons(tree, node, ranks, spent));
+    for (const requirement of node.requirements.filter((r) => r.name.trim())) {
+      const value = Number(actor.findAttribute?.(requirement.name)?.value);
+      if (!(Number.isFinite(value) && compare(value, requirement.op, Number(requirement.min) || 0))) {
+        reasons.push(game.i18n.format('DOGMALITER.Talents.Why.Attribute', {
+          req: requirementLabel(requirement),
+          value: Number.isFinite(value) ? value : '—',
+        }));
+      }
+    }
+    if (node.group && !rank) {
+      const taken = tree.nodes.find((n) => n.id !== node.id && lower(n.group) === lower(node.group) && (ranks[n.id] ?? 0) > 0);
+      if (taken) reasons.push(game.i18n.format('DOGMALITER.Talents.Why.Group', { name: taken.name }));
+    }
+    if (!game.user.isGM && !isRevealed(tree, node, ranks, revealedIn(actor, tree.id))) reasons.push(game.i18n.localize('DOGMALITER.Talents.Why.Hidden'));
+  }
+  const pointsShort = rank < node.maxRank && points < node.cost;
+  // 'open': nothing stands in the way but the points.
+  const state = rank >= node.maxRank ? 'maxed' : rank > 0 ? 'learnt' : reasons.length ? 'locked' : pointsShort ? 'open' : 'available';
+
+  // Refunding the last rank must leave every other learnt talent standing.
+  let refundReason = '';
+  if (rank > 0) {
+    const after = { ...ranks, [node.id]: rank - 1 };
+    const lastCost = num(progress(actor).trees[tree.id]?.nodes?.[node.id]?.at(-1)?.cost, node.cost);
+    const spentAfter = spent - lastCost;
+    const broken = tree.nodes.filter((n) => n.id !== node.id && (after[n.id] ?? 0) > 0 && structuralReasons(tree, n, after, spentAfter).length);
+    if (broken.length) refundReason = game.i18n.format('DOGMALITER.Talents.Why.Needed', { list: broken.map((n) => n.name).join(', ') });
+  }
+  return {
+    rank,
+    maxRank: node.maxRank,
+    cost: node.cost,
+    points,
+    state,
+    reasons: pointsShort && !reasons.length ? [game.i18n.format('DOGMALITER.Talents.Why.Points', { cost: node.cost, points })] : reasons,
+    canBuy: rank < node.maxRank && !reasons.length && !pointsShort,
+    canRefund: rank > 0 && !refundReason,
+    refundReason,
+  };
+}
+
+/* -------------------------------------------- */
+/*  Bonuses                                     */
+/* -------------------------------------------- */
+
+/** "Сила +2", "Здоровье +5". */
+export function bonusLabel(bonus) {
+  const name = bonus.key === 'attribute' ? bonus.name : game.i18n.localize(CONFIG.DOGMALITER.resources[bonus.key]?.label ?? bonus.key);
+  const amount = num(bonus.amount);
+  return `${name} ${amount >= 0 ? '+' : ''}${amount}`;
+}
+
+/** The bonuses that mean something. */
+function usefulBonuses(bonuses) {
+  return (bonuses ?? []).filter((b) => num(b.amount) && (b.key in CONFIG.DOGMALITER.resources || (b.key === 'attribute' && String(b.name ?? '').trim())));
+}
+
+/**
+ * Add bonuses (sign +1) or take them back (sign -1) into `work`, a running
+ * picture of the values touched - so several bonuses to one attribute add up.
+ */
+function applyBonuses(actor, bonuses, sign, work) {
+  for (const bonus of usefulBonuses(bonuses)) {
+    const amount = sign * num(bonus.amount);
+    const doValue = bonus.field !== 'max';
+    const doMax = bonus.field !== 'value';
+    if (bonus.key in CONFIG.DOGMALITER.resources) {
+      const key = `r:${bonus.key}`;
+      const entry = work.get(key) ?? {
+        resource: bonus.key,
+        value: num(actor.system[bonus.key]?.value),
+        max: num(actor.system[bonus.key]?.max),
+        maxTouched: false,
+      };
+      if (doValue) entry.value += amount;
+      if (doMax) {
+        entry.max += amount;
+        entry.maxTouched = true;
+      }
+      work.set(key, entry);
+      continue;
+    }
+    const name = String(bonus.name).trim();
+    const key = `a:${lower(name)}`;
+    let entry = work.get(key);
+    if (!entry) {
+      const existing = actor.findAttribute(name);
+      // Taking back from an attribute that is gone: nothing to take.
+      if (!existing && sign < 0) continue;
+      entry = existing
+        ? { id: existing.id, name: existing.name, value: existing.value, max: existing.max, created: false }
+        : { id: foundry.utils.randomID(), name, value: '', max: '', created: true };
+    }
+    if (doValue) entry.value = String(num(entry.value) + amount);
+    if (doMax) entry.max = String(num(entry.max) + amount);
+    work.set(key, entry);
+  }
+}
+
+/**
+ * The actor update that `work` describes. `drop` - lower-cased names of
+ * attributes a talent created: taken back down to nothing, they are removed.
+ */
+function workUpdate(work, update = {}, drop = new Set()) {
+  for (const [key, entry] of work.entries()) {
+    if (!entry.resource && !entry.created && drop.has(key.slice(2)) && !num(entry.value) && !num(entry.max)) {
+      Object.assign(update, attributeDeletion(`system.attributes.${entry.id}`));
+      continue;
+    }
+    if (entry.resource) {
+      let { value, max } = entry;
+      max = Math.max(0, max);
+      value = Math.max(0, value);
+      // A lower max pulls the current value down with it.
+      if (entry.maxTouched) value = Math.min(value, max);
+      update[`system.${entry.resource}.value`] = value;
+      if (entry.maxTouched) update[`system.${entry.resource}.max`] = max;
+    } else if (entry.created) {
+      update[`system.attributes.${entry.id}`] = { name: entry.name, value: entry.value, max: entry.max };
+    } else {
+      update[`system.attributes.${entry.id}.value`] = entry.value;
+      update[`system.attributes.${entry.id}.max`] = entry.max;
+    }
+  }
+  return update;
+}
+
+/** An update that deletes a key (the actor class knows how, per Foundry version). */
+function attributeDeletion(path) {
+  return CONFIG.Actor.documentClass.deletion(path);
+}
+
+/* -------------------------------------------- */
+/*  Learning and refunding                      */
+/* -------------------------------------------- */
+
+/** Can the current user see the skills compendium? */
+function canReadSkills() {
+  const p = skillPack();
+  return !!p && (game.user.isGM || p.testUserPermission?.(game.user, 'OBSERVER') || p.visible);
+}
+
+/**
+ * The window that asks which option to take - module/apps/talent-pickers.mjs
+ * sets it at `init`; without it, a plain dialog.
+ */
+let optionChooser = null;
+export function setOptionChooser(fn) {
+  optionChooser = fn;
+}
+
+/** An option's name: its label, or "Variant 2". */
+export function optionLabel(option, index) {
+  return String(option?.label ?? '').trim() || game.i18n.format('DOGMALITER.Talents.OptionN', { n: index + 1 });
+}
+
+/**
+ * Ask which option of a rank to take: a radio list with what each gives.
+ * @returns {Promise<number|null>} the option's index, or null when closed
+ */
+async function askChoice(node, rankIndex, options) {
+  const rows = options.map((option, index) => {
+    const { bonuses, skills } = rewardLabels(option);
+    const gives = [...bonuses, ...skills.map((s) => `📖 ${s}`)].map(escape).join(', ');
+    return `<label class="dl-tt-choice">
+      <input type="radio" name="choice" value="${index}" ${index === 0 ? 'checked' : ''}>
+      <span><strong>${escape(optionLabel(option, index))}</strong>${gives ? `<br><span class="dl-tt-choice-gives">${gives}</span>` : ''}</span>
+    </label>`;
+  });
+  const answer = await foundry.applications.api.DialogV2.wait({
+    window: { title: game.i18n.format('DOGMALITER.Talents.ChoiceTitle', { name: node.name }), icon: 'fa-solid fa-code-branch' },
+    classes: ['dogmaliter', 'dl-tt-choice-dialog'],
+    content: `<p>${escape(game.i18n.format('DOGMALITER.Talents.ChoiceText', { rank: rankIndex + 1 }))}</p>${rows.join('')}`,
+    buttons: [
+      { action: 'ok', label: 'DOGMALITER.Talents.Learn', icon: 'fa-solid fa-star', default: true, callback: (e, button) => Number(button.form.elements.choice.value) },
+      { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark' },
+    ],
+    rejectClose: false,
+  });
+  return typeof answer === 'number' && Number.isInteger(answer) ? answer : null;
+}
+
+/**
+ * Learn the next rank of a talent: pay, add its bonuses, give its skills,
+ * play its sound, post it to chat, fire the "talent" trigger. A rank with
+ * options asks which one (or takes `choice`, the option's index).
+ * @returns {Promise<boolean>}
+ */
+export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
+  const tree = getTree(treeId);
+  const node = tree?.nodes.find((n) => n.id === nodeId);
+  if (!actor || !node) return false;
+  if (!actor.isOwner) {
+    ui.notifications.warn(game.i18n.localize('DOGMALITER.Talents.NotOwner'));
+    return false;
+  }
+  const status = nodeStatus(actor, tree, node);
+  if (!status.canBuy) {
+    if (status.rank >= node.maxRank) ui.notifications.info(game.i18n.format('DOGMALITER.Talents.Maxed', { name: node.name }));
+    else ui.notifications.warn(`${node.name}: ${status.reasons.join('; ')}`);
+    return false;
+  }
+  const rank = node.ranks[status.rank] ?? blankRank();
+
+  // A choice: one of the rank's options, on top of what the rank always gives.
+  const options = (rank.options ?? []).filter((o) => usefulBonuses(o.bonuses).length || o.skills.length);
+  let picked = null;
+  if (options.length) {
+    const index = options.length === 1 ? 0 : Number.isInteger(choice) ? choice : await (optionChooser ?? askChoice)(node, status.rank, options);
+    picked = options[index] ?? null;
+    if (!picked) return false;
+  }
+  const reward = {
+    bonuses: [...rank.bonuses, ...(picked?.bonuses ?? [])],
+    skills: [...new Set([...rank.skills, ...(picked?.skills ?? [])])],
+  };
+  const choiceLabel = picked ? optionLabel(picked, options.indexOf(picked)) : '';
+
+  // The skills first: when they cannot be read, nothing is paid.
+  const skills = [];
+  for (const uuid of reward.skills) {
+    const skill = await fromUuidImpl(uuid).catch(() => null);
+    if (skill) {
+      skills.push(skill);
+      continue;
+    }
+    if (!canReadSkills()) {
+      ui.notifications.error(game.i18n.localize('DOGMALITER.Talents.NoSkillAccess'));
+      return false;
+    }
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Talents.SkillMissing', { name: node.name }));
+  }
+
+  const pool = poolOf(tree);
+  const work = new Map();
+  applyBonuses(actor, reward.bonuses, 1, work);
+  const fresh = skills.filter((skill) => !hasSkill(actor, skill));
+  const record = {
+    cost: node.cost,
+    pool,
+    bonuses: foundry.utils.deepClone(usefulBonuses(reward.bonuses)),
+    skills: fresh.map((skill) => skill.uuid),
+    // Attributes this rank created: refunding it removes them again.
+    created: [...work.values()].filter((entry) => entry.created).map((entry) => lower(entry.name)),
+    choice: choiceLabel,
+  };
+  const records = progress(actor).trees[tree.id]?.nodes?.[node.id] ?? [];
+  const update = workUpdate(work, {
+    [`flags.${SYSTEM_ID}.${FLAG}.points.${pool}`]: status.points - node.cost,
+    [`flags.${SYSTEM_ID}.${FLAG}.trees.${tree.id}.nodes.${node.id}`]: [...records, record],
+  });
+  const reason = game.i18n.format('DOGMALITER.Talents.LogReason', { name: node.name });
+  await actor.update(update, { dogmaliterReason: reason });
+
+  if (fresh.length) {
+    const data = fresh.map((skill) => {
+      const copy = skill.toObject();
+      delete copy._id;
+      const source = skill.getFlag?.(SYSTEM_ID, 'sourceUuid') ?? skill.uuid;
+      if (copy.flags?.[SYSTEM_ID]) delete copy.flags[SYSTEM_ID].cooldown;
+      foundry.utils.setProperty(copy, '_stats.compendiumSource', source);
+      foundry.utils.setProperty(copy, `flags.${SYSTEM_ID}.sourceUuid`, source);
+      foundry.utils.setProperty(copy, `flags.${SYSTEM_ID}.talent`, { tree: tree.id, node: node.id, rank: status.rank });
+      return copy;
+    });
+    await actor.createEmbeddedDocuments('Item', data);
+  }
+
+  if (node.sound) playSound({ sound: node.sound, volume: node.soundVolume, audience: 'all' });
+  // Skills as links: a click in the chat opens the skill and its description.
+  const gained = [
+    ...record.bonuses.map((b) => escape(bonusLabel(b))),
+    ...fresh.map((skill) => `@UUID[${skill.uuid}]{${skill.name.replace(/[{}\]]/g, '')}}`),
+  ];
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: `
+      <div class="dogmaliter dl-talent-card">
+        <h3>${iconHtml(node.icon)} ${escape(node.name)}</h3>
+        <p class="dl-talent-card-sub">${escape(tree.name)} · ${escape(game.i18n.format('DOGMALITER.Talents.RankOf', { rank: status.rank + 1, max: node.maxRank }))}</p>
+        ${choiceLabel ? `<p class="dl-talent-card-sub"><strong>${escape(game.i18n.localize('DOGMALITER.Talents.Chosen'))}:</strong> ${escape(choiceLabel)}</p>` : ''}
+        ${gained.length ? `<p>${gained.map((g) => `<span class="dl-talent-card-chip">${g}</span>`).join(' ')}</p>` : ''}
+      </div>`,
+  });
+  await fireTrigger('talent', { values: [node.name, tree.name], actor, data: { tree: tree.name, talent: node.name, rank: status.rank + 1, choice: choiceLabel } });
+  Hooks.callAll('dogmaliter.talentLearned', actor, tree, node, status.rank + 1);
+  return true;
+}
+
+/**
+ * Take back the last rank of a talent: return its points, take back its
+ * bonuses and the skills it gave.
+ * @param {object} [options]
+ * @param {boolean} [options.force]  skip the check that other talents still stand (GM reset)
+ * @returns {Promise<boolean>}
+ */
+export async function refund(actor, treeId, nodeId, { force = false } = {}) {
+  const tree = getTree(treeId);
+  const node = tree?.nodes.find((n) => n.id === nodeId);
+  if (!actor || !node) return false;
+  if (!actor.isOwner) {
+    ui.notifications.warn(game.i18n.localize('DOGMALITER.Talents.NotOwner'));
+    return false;
+  }
+  const status = nodeStatus(actor, tree, node);
+  if (!status.rank) return false;
+  if (!force && !status.canRefund) {
+    ui.notifications.warn(`${node.name}: ${status.refundReason}`);
+    return false;
+  }
+  const records = progress(actor).trees[tree.id]?.nodes?.[node.id] ?? [];
+  const record = records.at(-1) ?? { cost: node.cost, pool: poolOf(tree), bonuses: [], skills: [] };
+  const work = new Map();
+  applyBonuses(actor, record.bonuses, -1, work);
+  const pool = record.pool || poolOf(tree);
+  const update = workUpdate(work, {
+    [`flags.${SYSTEM_ID}.${FLAG}.points.${pool}`]: pointsIn(actor, pool) + num(record.cost),
+    [`flags.${SYSTEM_ID}.${FLAG}.trees.${tree.id}.nodes.${node.id}`]: records.slice(0, -1),
+  }, new Set(record.created ?? []));
+  await actor.update(update, { dogmaliterReason: game.i18n.format('DOGMALITER.Talents.LogRefund', { name: node.name }) });
+  const rankIndex = records.length - 1;
+  await removeGrantedSkills(actor, (mark) => mark.tree === tree.id && mark.node === node.id && Number(mark.rank) === rankIndex, record.skills);
+  Hooks.callAll('dogmaliter.talentRefunded', actor, tree, node, rankIndex);
+  return true;
+}
+
+/**
+ * Forget a whole tree: every rank refunded at once - points back to where
+ * they came from, bonuses and skills taken back. Works for a tree that has
+ * been deleted or unassigned too: it goes by what the actor's records say.
+ */
+export async function resetTree(actor, treeId) {
+  if (!actor) return false;
+  return refundNodes(actor, treeId, null, game.i18n.format('DOGMALITER.Talents.LogReset', { name: getTree(treeId)?.name ?? '?' }));
+}
+
+/**
+ * Remove the skills talents gave: the copies marked as given by a talent
+ * that `matches`, and - should a mark have been lost - the copies of the
+ * compendium skills a talent's records say it gave (`sources`). A skill the
+ * actor had before the talent is in neither, and stays.
+ */
+async function removeGrantedSkills(actor, matches, sources = []) {
+  const from = new Set(sources);
+  const granted = actor.items.filter((item) => {
+    if (item.type !== 'skill') return false;
+    const mark = item.getFlag(SYSTEM_ID, 'talent');
+    if (mark) return matches(mark);
+    const source = item.getFlag(SYSTEM_ID, 'sourceUuid') ?? item._stats?.compendiumSource ?? null;
+    return !!source && from.has(source);
+  });
+  if (granted.length) await actor.deleteEmbeddedDocuments('Item', granted.map((item) => item.id));
+  return granted.length;
+}
+
+/**
+ * The GM's "reset the branch": a talent and every learnt talent that stands
+ * on it (directly or further down) - whatever would no longer be open once
+ * it is gone - refunded at once, points back.
+ * @returns {Promise<string[]|false>} the names of the talents reset
+ */
+export async function resetBranch(actor, treeId, nodeId) {
+  const tree = getTree(treeId);
+  const node = tree?.nodes.find((n) => n.id === nodeId);
+  if (!actor || !node) return false;
+  const ranks = ranksIn(actor, tree.id);
+  if (!(ranks[node.id] > 0)) return false;
+  const records = progress(actor).trees[tree.id]?.nodes ?? {};
+  const costOf = (id) => (records[id] ?? []).reduce((sum, r) => sum + num(r?.cost), 0);
+  const gone = new Set([node.id]);
+  const after = { ...ranks, [node.id]: 0 };
+  let spent = spentIn(actor, tree.id) - costOf(node.id);
+  // Whatever falls once these are gone, falls too - until nothing more does.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const other of tree.nodes) {
+      if (gone.has(other.id) || !(after[other.id] > 0)) continue;
+      if (!structuralReasons(tree, other, after, spent).length) continue;
+      gone.add(other.id);
+      after[other.id] = 0;
+      spent -= costOf(other.id);
+      changed = true;
+    }
+  }
+  await refundNodes(actor, tree.id, gone, game.i18n.format('DOGMALITER.Talents.LogBranch', { name: node.name }));
+  return tree.nodes.filter((n) => gone.has(n.id)).map((n) => n.name);
+}
+
+/**
+ * Refund every rank of some talents of a tree (all of them: `nodeIds`
+ * null) in one go - bonuses and skills taken back, points returned to the
+ * pools they came from.
+ */
+async function refundNodes(actor, treeId, nodeIds, reason) {
+  // With nothing recorded (nothing learnt) a reset still clears what the
+  // tree's talents left behind: their skills.
+  const data = progress(actor).trees[treeId] ?? { nodes: {} };
+  const all = nodeIds === null;
+  const work = new Map();
+  const back = {};
+  const created = new Set();
+  const sources = [];
+  const touched = [];
+  for (const [nodeId, records] of Object.entries(data.nodes)) {
+    if (!all && !nodeIds.has(nodeId)) continue;
+    touched.push(nodeId);
+    for (const record of [...records].reverse()) {
+      sources.push(...(record.skills ?? []));
+      applyBonuses(actor, record.bonuses, -1, work);
+      for (const name of record.created ?? []) created.add(name);
+      const pool = record.pool || 'shared';
+      back[pool] = (back[pool] ?? 0) + num(record.cost);
+    }
+  }
+  // Every refunded talent's records emptied (arrays replace whole).
+  const base = Object.fromEntries((all ? touched : [...nodeIds]).map((id) => [`flags.${SYSTEM_ID}.${FLAG}.trees.${treeId}.nodes.${id}`, []]));
+  const update = workUpdate(work, base, created);
+  for (const [pool, amount] of Object.entries(back)) update[`flags.${SYSTEM_ID}.${FLAG}.points.${pool}`] = pointsIn(actor, pool) + amount;
+  if (!foundry.utils.isEmpty(update)) await actor.update(update, { dogmaliterReason: reason });
+  await removeGrantedSkills(actor, (mark) => mark.tree === treeId && (all || nodeIds.has(mark.node)), sources);
+  return true;
+}
+
+/* -------------------------------------------- */
+/*  Describing                                  */
+/* -------------------------------------------- */
+
+/** Is this icon a Font Awesome class list rather than a picture? */
+export function isFontIcon(icon) {
+  return /^fa[a-z-]*\s|^fa-/.test(String(icon ?? '').trim());
+}
+
+/** The icon as HTML: <i> for Font Awesome, <img> for a picture. */
+export function iconHtml(icon) {
+  const value = String(icon || DEFAULT_ICON).trim();
+  return isFontIcon(value) ? `<i class="${escape(value)}" inert></i>` : `<img src="${escape(value)}" alt="" draggable="false"/>`;
+}
+
+/** Plain text with line breaks as HTML. */
+export function textHtml(text) {
+  return String(text ?? '')
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean)
+    .map((para) => `<p>${escape(para).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+/**
+ * A reward's labels: bonuses, then skill names (looked up in the compendium
+ * index). Works for a rank (its own rewards; its options separately: see
+ * `optionLabel`) and for one option.
+ */
+export function rewardLabels(rank) {
+  const index = skillPack()?.index;
+  const skills = (rank?.skills ?? []).map((uuid) => {
+    const id = uuid.split('.').pop();
+    return index?.get(id)?.name ?? fromUuidSyncSafe(uuid)?.name ?? game.i18n.localize('DOGMALITER.Talents.UnknownSkill');
+  });
+  return { bonuses: usefulBonuses(rank?.bonuses).map(bonusLabel), skills };
+}
+
+function fromUuidSyncSafe(uuid) {
+  try {
+    return (foundry.utils.fromUuidSync ?? globalThis.fromUuidSync)(uuid);
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------- */
+/*  Export / import                             */
+/* -------------------------------------------- */
+
+/** Download a tree as JSON. */
+export function exportTree(tree) {
+  const save = foundry.utils.saveDataToFile ?? globalThis.saveDataToFile;
+  const data = { ...cleanTree(tree), actors: [], dogmaliterTalentTree: 1 };
+  const file = `talents-${tree.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').toLowerCase() || 'tree'}.json`;
+  save(JSON.stringify(data, null, 2), 'text/json', file);
+}
+
+/** Make a tree from JSON text: new ids, nobody assigned. */
+export async function importTree(text) {
+  const data = JSON.parse(text);
+  if (!data || typeof data !== 'object' || !Array.isArray(data.nodes)) throw new Error('not a talent tree');
+  const tree = cloneWithNewIds(cleanTree(data));
+  tree.actors = [];
+  return saveTree(tree);
+}
+
+/* -------------------------------------------- */
+/*  Hooks                                       */
+/* -------------------------------------------- */
+
+/** Redraw what shows talents: viewers, editors' tree lists, sheets. */
+export function refreshTalentApps() {
+  for (const app of foundry.applications.instances.values()) {
+    if (app.options?.classes?.includes('dl-talent-viewer')) app.refresh?.();
+  }
+  for (const app of Object.values(ui.windows ?? {})) {
+    if (app.rendered && app.options?.classes?.includes('r20-sheet')) app.render(false);
+  }
+}
+
+/** Call at `ready`. */
+export function registerTalents() {
+  Hooks.on('updateActor', (actor, changes) => {
+    if (!foundry.utils.hasProperty(changes, `flags.${SYSTEM_ID}`) && !changes.system) return;
+    for (const app of foundry.applications.instances.values()) {
+      if (app.options?.classes?.includes('dl-talent-viewer') && app.actor?.uuid === actor.uuid) app.refresh?.();
+    }
+  });
+}

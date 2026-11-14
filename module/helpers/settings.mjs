@@ -69,6 +69,19 @@ export function registerSettings() {
     onChange: refreshPanel,
   });
 
+  // The talent trees (module/rules/talents.mjs): [{id, name, nodes, links, actors, ...}].
+  // Players read them; only the GM writes them.
+  game.settings.register(SYSTEM_ID, 'talentTrees', {
+    scope: 'world',
+    config: false,
+    type: Array,
+    default: [],
+    onChange: () => {
+      refreshPanel();
+      game.dogmaliter?.talents?.refreshApps?.();
+    },
+  });
+
   // The GM's master switch for every footstep region.
   game.settings.register(SYSTEM_ID, 'footstepsEnabled', {
     scope: 'world',

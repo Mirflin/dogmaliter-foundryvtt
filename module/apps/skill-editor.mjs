@@ -11,7 +11,7 @@
  * when rows come or go, or a cost's kind changes what it needs.
  */
 
-import { SKILL_IMG, ensurePack, pack } from '../rules/skills.mjs';
+import { SKILL_IMG, costDuration, ensurePack, pack } from '../rules/skills.mjs';
 import { playSound } from '../audio/triggers.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -42,7 +42,7 @@ export function htmlToText(html) {
 }
 
 /** The names of every attribute the world's actors have, for suggestions. */
-function attributeNames() {
+export function attributeNames() {
   const names = new Map();
   for (const attribute of game.settings.get('dogmaliter', 'defaultAttributes') ?? []) names.set(attribute.name.trim().toLowerCase(), attribute.name.trim());
   for (const actor of game.actors) {
@@ -108,7 +108,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       cooldown: Number(item.system.cooldown) || 0,
       sound: item.system.sound ?? '',
       soundVolume: Number(item.system.soundVolume ?? 0.8),
-      cost: foundry.utils.deepClone(item.system.cost ?? []).map((cost) => ({ key: cost.key, name: cost.name ?? '', amount: Number(cost.amount) || 1 })),
+      cost: foundry.utils.deepClone(item.system.cost ?? []).map((cost) => ({ key: cost.key, name: cost.name ?? '', amount: Number(cost.amount) || 1, duration: costDuration(cost) })),
       requirements: foundry.utils.deepClone(item.system.requirements ?? []).map((r) => ({ name: r.name ?? '', op: r.op || '>=', min: Number(r.min) || 0 })),
     };
   }
@@ -128,6 +128,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       },
       folderChoices: Object.fromEntries(folders.map((folder) => [folder.id, folder.name])),
       opChoices: CONFIG.DOGMALITER.requirementOps,
+      durationChoices: CONFIG.DOGMALITER.costDurations,
       costChoices: Object.fromEntries(Object.entries(CONFIG.DOGMALITER.skillCosts).map(([key, { label }]) => [key, label])),
       attributeNames: attributeNames(),
     });
@@ -155,7 +156,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
   /* -------------------------------------------- */
 
   static #onCostAdd() {
-    this.#draft.cost.push({ key: 'mana', name: '', amount: 1 });
+    this.#draft.cost.push({ key: 'mana', name: '', amount: 1, duration: 'combat' });
     this.render();
   }
 
@@ -218,7 +219,12 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       description: textToHtml(draft.description),
       cost: draft.cost
         .filter((cost) => cost.key in CONFIG.DOGMALITER.skillCosts && Number(cost.amount) > 0 && (cost.key !== 'attribute' || cost.name.trim()))
-        .map((cost) => ({ key: cost.key, name: cost.key === 'attribute' ? cost.name.trim() : '', amount: Number(cost.amount) })),
+        .map((cost) => ({
+          key: cost.key,
+          name: cost.key === 'attribute' ? cost.name.trim() : '',
+          amount: Number(cost.amount),
+          ...(cost.key === 'attribute' ? { duration: costDuration(cost) } : {}),
+        })),
       requirements: draft.requirements
         .filter((requirement) => requirement.name.trim())
         .map((requirement) => ({

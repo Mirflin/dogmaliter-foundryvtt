@@ -1,0 +1,47 @@
+{{!-- The editor's skill picker: module/apps/talent-pickers.mjs. Search and
+      tag only hide cards; a click on a card picks it; cards also drag. --}}
+<section class="dl-tt-picker-body">
+  <header class="dl-sl-toolbar">
+    <div class="dl-sl-search">
+      <i class="fa-solid fa-magnifying-glass dl-muted" inert></i>
+      <input type="text" data-picker-search value="{{search}}" spellcheck="false"
+             placeholder="{{localize 'DOGMALITER.Talents.PickSkillSearch'}}" aria-label="{{localize 'DOGMALITER.Skills.Search'}}"/>
+    </div>
+    <select data-picker-tag aria-label="{{localize 'DOGMALITER.Skills.Tags'}}">
+      <option value="">{{localize 'DOGMALITER.Skills.AllTags'}}</option>
+      {{#each tags as |tag|}}<option value="{{tag}}">{{tag}}</option>{{/each}}
+    </select>
+    <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="library"
+            data-tooltip="{{localize 'DOGMALITER.Talents.LibraryHint'}}">
+      <i class="fa-solid fa-book-open" inert></i> {{localize 'DOGMALITER.Skills.LibraryTitle'}}
+    </button>
+  </header>
+  <div class="dl-tt-picker-list">
+    {{#if skills.length}}
+      <ol class="dl-sl-grid">
+        {{#each skills as |skill|}}
+          <li class="dl-sl-card dl-tt-pick-card {{#if skill.added}}is-added{{/if}}" draggable="true" data-action="pick"
+              data-skill-uuid="{{skill.uuid}}" data-search-text="{{skill.search}}" data-tags="{{skill.tagKey}}">
+            <div class="dl-sl-card-head">
+              <img class="dl-sl-card-img" src="{{skill.img}}" alt=""/>
+              <span class="dl-sl-card-name">{{skill.name}}</span>
+              {{#if skill.added}}<span class="dl-tag"><i class="fa-solid fa-check" inert></i> {{localize 'DOGMALITER.Talents.AlreadyAdded'}}</span>{{/if}}
+            </div>
+            {{#if skill.tags.length}}<div class="dl-sl-card-tags">{{#each skill.tags as |tag|}}<span class="dl-tag">{{tag}}</span>{{/each}}</div>{{/if}}
+            <div class="dl-skill-meta">
+              {{#if skill.roll}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-dice-d20" inert></i> {{skill.roll}}</span>{{/if}}
+              {{#if skill.cooldown}}<span class="dl-skill-chip"><i class="fa-solid fa-hourglass-half" inert></i> {{skill.cooldown}}</span>{{/if}}
+              {{#each skill.costs as |cost|}}<span class="dl-skill-chip dl-skill-chip--cost"><i class="fa-solid fa-coins" inert></i> {{cost}}</span>{{/each}}
+              {{#each skill.requirements as |req|}}<span class="dl-skill-chip"><i class="fa-solid fa-lock" inert></i> {{req}}</span>{{/each}}
+            </div>
+            {{#if skill.excerpt}}<p class="dl-hint dl-sl-card-text">{{skill.excerpt}}</p>{{/if}}
+          </li>
+        {{/each}}
+      </ol>
+      <p class="dl-empty" data-nothing hidden>{{localize 'DOGMALITER.Skills.NothingFound'}}</p>
+    {{else}}
+      <p class="dl-empty">{{localize 'DOGMALITER.Talents.NoSkillsYet'}}</p>
+    {{/if}}
+  </div>
+  <footer class="dl-tt-status"><span class="dl-grow">{{localize 'DOGMALITER.Talents.PickSkillHelp'}}</span></footer>
+</section>

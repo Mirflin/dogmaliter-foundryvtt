@@ -60,3 +60,12 @@
 .dl-skill-card-roll {
   margin: 6px 0;
 }
+
+/* Talent trees (module/rules/talents.mjs) - plain CSS, selectors carry .dogmaliter themselves */
+@import 'components/talents';
+
+/* Stat breakdown tooltip (module/rules/stat-breakdown.mjs) - plain CSS */
+@import 'components/stat-breakdown';
+
+/* Attribute order: main characteristics on top, dragging rows - plain CSS */
+@import 'components/attribute-order';

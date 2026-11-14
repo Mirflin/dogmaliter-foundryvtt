@@ -12,11 +12,18 @@
  *      the system's own macros (a roll inside a roll).
  *   4  Рукопашный бой, a new attack type: into that list, and onto every actor
  *      that has none by that name.
+ *   5  Main characteristics: in a list that does not mark any yet, Сила,
+ *      Ловкость, Интеллект, Выносливость are marked `main`.
+ *   6  `main: true` becomes `group: 'main'`; the attack types (Ударная сила,
+ *      Фехтование, Владение, Меткость, Рукопашный бой) get `group: 'attack'`
+ *      unless the GM put them in a group already.
+ *   7  The charges (Атака, Блок, Уворот) get `group: 'combat'`, unless in a
+ *      group already.
  */
 
 import { SYSTEM_ID } from './settings.mjs';
 
-const CURRENT = 4;
+const CURRENT = 7;
 
 export async function migrateWorld() {
   if (!game.users.activeGM?.isSelf) return;
@@ -27,6 +34,8 @@ export async function migrateWorld() {
   if (version < 2) await addStats(['Ловкость', 'Интеллект', 'Выносливость'], 'Сила');
   if (version < 3) await addCharges();
   if (version < 4) await addToEveryone([{ name: 'Рукопашный бой', value: '0', max: '' }], 'Меткость');
+  if (version < 6) await markGroups();
+  if (version < 7) await markCombat();
   await game.settings.set(SYSTEM_ID, 'migrationVersion', CURRENT);
 }
 
@@ -58,6 +67,36 @@ async function powerToMana() {
     }
     if (!foundry.utils.isEmpty(changes)) await actor.update(changes);
   }
+}
+
+/**
+ * Put the list's attributes into the sheet's groups: the old `main: true`
+ * becomes `group: 'main'`; the system's own main characteristics (only in a
+ * list that marked none) and attack types (unless grouped already) get theirs.
+ */
+async function markGroups() {
+  const list = game.settings.get(SYSTEM_ID, 'defaultAttributes');
+  const lower = (name) => String(name ?? '').trim().toLowerCase();
+  const anyMain = list.some((attribute) => attribute.main || attribute.group === 'main');
+  const defaults = new Map(CONFIG.DOGMALITER.defaultAttributes.filter((a) => a.group).map((a) => [lower(a.name), a.group]));
+  for (const attribute of list) {
+    if (attribute.main) attribute.group = 'main';
+    delete attribute.main;
+    if (attribute.group) continue;
+    const group = defaults.get(lower(attribute.name));
+    if (group === 'attack' || (group === 'main' && !anyMain)) attribute.group = group;
+  }
+  await game.settings.set(SYSTEM_ID, 'defaultAttributes', list);
+}
+
+/** The charges (Атака, Блок, Уворот) into the combat group, unless in one already. */
+async function markCombat() {
+  const list = game.settings.get(SYSTEM_ID, 'defaultAttributes');
+  const names = new Set(Object.values(CONFIG.DOGMALITER.charges).map((charge) => charge.name.toLowerCase()));
+  for (const attribute of list) {
+    if (!attribute.group && names.has(String(attribute.name ?? '').trim().toLowerCase())) attribute.group = 'combat';
+  }
+  await game.settings.set(SYSTEM_ID, 'defaultAttributes', list);
 }
 
 /** Add attributes to the `defaultAttributes` list, after `after`, unless it has them. */

@@ -22,6 +22,10 @@ import { fireTrigger, registerTriggerHooks } from './audio/triggers.mjs';
 import { registerFootsteps } from './audio/footsteps.mjs';
 import { gmPanel, registerGmPanelControls, registerGmPanelHooks } from './apps/gm-panel.mjs';
 import { registerSkillLibrary, registerSkillLibraryHooks, skillLibrary } from './apps/skill-library.mjs';
+import * as talentRules from './rules/talents.mjs';
+import { openTalentEditor } from './apps/talent-editor.mjs';
+import { openTalentViewer } from './apps/talent-viewer.mjs';
+import { chooseOption, pickSkill } from './apps/talent-pickers.mjs';
 
 /* -------------------------------------------- */
 /*  Init Hook                                   */
@@ -42,6 +46,16 @@ Hooks.once('init', function () {
     fireTrigger,
     gmPanel,
     skillLibrary,
+    // Talent trees (module/rules/talents.mjs).
+    talents: {
+      ...talentRules,
+      /** Open an actor's talent trees: `game.dogmaliter.talents.open(actor)`. */
+      open: openTalentViewer,
+      /** Open the editor (GM): a tree's id, or nothing for a new tree. */
+      edit: openTalentEditor,
+      refreshApps: talentRules.refreshTalentApps,
+      pickSkill,
+    },
   };
 
   // Add custom constants for configuration.
@@ -54,6 +68,8 @@ Hooks.once('init', function () {
   registerFootsteps();
   registerGmPanelControls();
   registerSkillLibrary();
+  // Learning a rank with options asks in the talents' own window.
+  talentRules.setOptionChooser(chooseOption);
 
   /**
    * Set an initiative formula for the system
@@ -122,6 +138,7 @@ Hooks.once('ready', function () {
   charges.registerCharges();
   actionLog.registerActionLog();
   skills.registerSkills();
+  talentRules.registerTalents();
   registerGmPanelHooks();
   registerSkillLibraryHooks();
   migrateWorld();

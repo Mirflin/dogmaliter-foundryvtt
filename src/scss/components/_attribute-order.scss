@@ -1,0 +1,49 @@
+/*
+ * The sheet's Attributes page: the main characteristics on top, the grip a
+ * row is dragged by (module/sheets/actor-sheet.mjs, _activateAttributeDrag),
+ * The groups (main characteristics, attack types) are picked on the GM
+ * panel, in the list of new actors' attributes.
+ */
+.dogmaliter .r20-attr-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0 0 4px;
+  border: none;
+  border-bottom: 1px dashed #37424a;
+  color: #8c9ba4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dogmaliter .r20-attr-group i {
+  color: var(--r20-group-color, #16a3a8);
+}
+.dogmaliter .r20-attr-list--main .r20-attr-row input[name$=".name"] {
+  font-weight: 700;
+}
+.dogmaliter .r20-attr-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #5c6b74;
+  cursor: grab;
+}
+.dogmaliter .r20-attr-grip:hover {
+  color: #16a3a8;
+}
+.dogmaliter .r20-attr-grip:active {
+  cursor: grabbing;
+}
+.dogmaliter .r20-attr-row.is-dragging {
+  opacity: 0.4;
+}
+.dogmaliter .r20-attr-row.is-drop-before {
+  box-shadow: 0 -2px 0 #16a3a8;
+}
+.dogmaliter .r20-attr-row.is-drop-after {
+  box-shadow: 0 2px 0 #16a3a8;
+}

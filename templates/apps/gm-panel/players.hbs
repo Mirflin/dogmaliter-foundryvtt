@@ -68,6 +68,7 @@
       <span>{{localize 'DOGMALITER.Sheet.AttributeName'}}</span>
       <span>{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}</span>
       <span>{{localize 'DOGMALITER.Sheet.AttributeMax'}}</span>
+      <span>{{localize 'DOGMALITER.Panel.TemplateGroup'}}</span>
       <span></span>
     </div>
     {{#each defaultAttributes as |attr|}}
@@ -78,6 +79,9 @@
                aria-label="{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}"/>
         <input type="text" name="max" value="{{attr.max}}" data-change="template" spellcheck="false"
                aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}"/>
+        <select name="group" data-change="template" aria-label="{{localize 'DOGMALITER.Panel.TemplateGroup'}}">
+          {{selectOptions @root.attributeGroups selected=attr.group localize=true}}
+        </select>
         <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="templateDelete"
                 data-tooltip="{{localize 'DOGMALITER.Sheet.DeleteAttribute'}}" aria-label="{{localize 'DOGMALITER.Sheet.DeleteAttribute'}}">
           <i class="fa-solid fa-trash" inert></i>

@@ -17,6 +17,10 @@
  *              triggers.mjs) and the scene's footstep regions
  *              (module/audio/footsteps.mjs).
  *   Log      - the action log (module/rules/action-log.mjs).
+ *   Talents  - the talent trees (module/rules/talents.mjs): create, edit,
+ *              copy, export / import, delete; every character's talent
+ *              points ("5" sets, "+2" / "-1" changes), which trees they
+ *              have, open their trees, reset a tree.
  *
  * Skills have a window of their own: module/apps/skill-library.mjs.
  *
@@ -31,6 +35,9 @@ import { clearLog, getLog } from '../rules/action-log.mjs';
 import { blankBinding, getBindings, runBinding, setBindings } from '../audio/triggers.mjs';
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
 import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
+import * as talents from '../rules/talents.mjs';
+import { openTalentEditor } from './talent-editor.mjs';
+import { openTalentViewer } from './talent-viewer.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -44,6 +51,7 @@ const TABS = [
   { id: 'regions', icon: 'fa-solid fa-draw-polygon', label: 'DOGMALITER.Panel.TabRegions' },
   { id: 'sounds', icon: 'fa-solid fa-volume-high', label: 'DOGMALITER.Panel.TabSounds' },
   { id: 'log', icon: 'fa-solid fa-list-ul', label: 'DOGMALITER.Panel.TabLog' },
+  { id: 'talents', icon: 'fa-solid fa-sitemap', label: 'DOGMALITER.Panel.TabTalents' },
 ];
 
 /** The Scene page's sub-pages. The ones with a list have a search field. */
@@ -206,6 +214,16 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       behaviorOpen: DogmaLiterGmPanel.#onBehaviorOpen,
       behaviorDelete: DogmaLiterGmPanel.#onBehaviorDelete,
       behaviorPick: DogmaLiterGmPanel.#onBehaviorPick,
+      talentCreate: DogmaLiterGmPanel.#onTalentCreate,
+      talentImport: DogmaLiterGmPanel.#onTalentImport,
+      talentEdit: DogmaLiterGmPanel.#onTalentEdit,
+      talentDuplicate: DogmaLiterGmPanel.#onTalentDuplicate,
+      talentExport: DogmaLiterGmPanel.#onTalentExport,
+      talentDelete: DogmaLiterGmPanel.#onTalentDelete,
+      talentOpen: DogmaLiterGmPanel.#onTalentOpen,
+      talentReset: DogmaLiterGmPanel.#onTalentReset,
+      talentPointsAdd: DogmaLiterGmPanel.#onTalentPointsAdd,
+      talentGiveAll: DogmaLiterGmPanel.#onTalentGiveAll,
     },
   };
 
@@ -217,6 +235,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     regions: { template: `${TEMPLATES}/regions.hbs`, scrollable: [''] },
     log: { template: `${TEMPLATES}/log.hbs`, scrollable: [''] },
     sounds: { template: `${TEMPLATES}/sounds.hbs`, scrollable: [''] },
+    talents: { template: `${TEMPLATES}/talents.hbs`, scrollable: [''] },
   };
 
   /** The page shown. */
@@ -280,6 +299,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         break;
       case 'sounds':
         Object.assign(context, this.#soundsContext());
+        break;
+      case 'talents':
+        Object.assign(context, this.#talentsContext());
         break;
     }
     return context;
@@ -398,7 +420,14 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         checked: view.attributes ? view.attributes.some((name) => lower(name) === lower(attribute.name)) : attribute.hasMax,
       })),
       viewAuto: view.attributes === null,
-      defaultAttributes: game.settings.get(SYSTEM_ID, 'defaultAttributes'),
+      defaultAttributes: game.settings.get(SYSTEM_ID, 'defaultAttributes').map((attribute) => ({
+        ...attribute,
+        group: attribute.group || (attribute.main ? 'main' : ''),
+      })),
+      attributeGroups: {
+        '': 'DOGMALITER.Sheet.GroupNone',
+        ...Object.fromEntries(Object.entries(CONFIG.DOGMALITER.attributeGroups).map(([key, group]) => [key, group.label])),
+      },
       systemMacros: Object.entries(SYSTEM_MACROS).map(([key, { name }]) => ({ key, name, exists: !!systemMacro(key) })),
       players,
       actorChoices: Object.fromEntries(
@@ -439,6 +468,57 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         label: `DOGMALITER.Log.Kind.${kind || 'all'}`,
         selected: kind === this.#logKind,
       })),
+    };
+  }
+
+  #talentsContext() {
+    const trees = talents.getTrees();
+    const owners = (actor) => game.users.filter((u) => !u.isGM && actor.testUserPermission(u, 'OWNER')).map((u) => u.name);
+    const assigned = new Set(trees.flatMap((tree) => tree.actors));
+    const learntIn = (actor, treeId) => Object.values(talents.ranksIn(actor, treeId)).filter((rank) => rank > 0).length;
+    // Players' characters, and any actor that has a tree or progress in one.
+    const actors = game.actors.contents
+      .filter((actor) => actor.hasPlayerOwner || assigned.has(actor.id) || talents.treeIdsWithProgress(actor).length)
+      .sort((a, b) => b.hasPlayerOwner - a.hasPlayerOwner || a.name.localeCompare(b.name))
+      .map((actor) => ({
+        uuid: actor.uuid,
+        name: actor.name,
+        img: actor.img,
+        owners: owners(actor).join(', '),
+        shared: talents.pointsIn(actor, 'shared'),
+        trees: trees.map((tree) => ({
+          id: tree.id,
+          name: tree.name,
+          assigned: tree.actors.includes(actor.id),
+          own: tree.pool === 'own',
+          points: tree.pool === 'own' ? talents.pointsIn(actor, tree.id) : null,
+          spent: talents.spentIn(actor, tree.id),
+          learnt: learntIn(actor, tree.id),
+        })),
+        orphans: talents.treeIdsWithProgress(actor)
+          .filter((id) => !trees.some((tree) => tree.id === id))
+          .map((id) => ({ id, spent: talents.spentIn(actor, id), learnt: learntIn(actor, id) })),
+      }));
+    return {
+      talentTrees: trees.map((tree) => {
+        // Points spent in the tree by every character, and by whom (most first).
+        const spentBy = game.actors.contents
+          .map((actor) => ({ name: actor.name, spent: talents.spentIn(actor, tree.id) }))
+          .filter((entry) => entry.spent > 0)
+          .sort((a, b) => b.spent - a.spent);
+        return {
+        id: tree.id,
+        name: tree.name,
+        nodes: tree.nodes.length,
+        spent: spentBy.reduce((sum, entry) => sum + entry.spent, 0),
+        spentBy: spentBy.map((entry) => `${entry.name}: ${entry.spent}`).join(', '),
+        own: tree.pool === 'own',
+        actorCount: tree.actors.filter((id) => game.actors.has(id)).length,
+        actorNames: tree.actors.map((id) => game.actors.get(id)?.name).filter(Boolean).join(', '),
+        };
+      }),
+      talentActors: actors,
+      talentSearch: this.#search.talents ?? '',
     };
   }
 
@@ -587,6 +667,10 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         return this.#saveBinding(input.closest('[data-binding-id]'));
       case 'template':
         return this.#saveTemplate();
+      case 'talentPoints':
+        return this.#changeTalentPoints(input);
+      case 'talentAssign':
+        return this.#assignTalentTree(input);
       case 'regionName':
         if (input.value.trim()) return DogmaLiterGmPanel.#region(input, scene)?.update({ name: input.value.trim() });
         return;
@@ -626,6 +710,46 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       : raw;
     input.value = value;
     await actor.update({ [`system.attributes.${attribute.id}.value`]: value });
+  }
+
+  /** Talent points typed in: "5" sets, "+2" / "-1" changes. */
+  async #changeTalentPoints(input) {
+    const actor = DogmaLiterGmPanel.#actorOf(input);
+    const raw = input.value.trim().replace(/\s+/g, '');
+    if (!actor || !raw || !Number.isFinite(Number(raw))) return;
+    input.value = await talents.setPoints(actor, input.dataset.pool, Number(raw), { relative: /^[+-]/.test(raw) });
+  }
+
+  /**
+   * Give a tree to a character, or take it away. Taking away a tree they
+   * learnt talents in asks whether to reset it (points back, bonuses and
+   * skills taken back) or leave what they learnt.
+   */
+  async #assignTalentTree(input) {
+    const actor = DogmaLiterGmPanel.#actorOf(input);
+    const treeId = input.closest('[data-tree-id]')?.dataset.treeId;
+    if (!actor || !treeId) return;
+    if (!input.checked && talents.spentIn(actor, treeId) > 0) {
+      const choice = await foundry.applications.api.DialogV2.wait({
+        window: { title: game.i18n.localize('DOGMALITER.Talents.UnassignTitle') },
+        content: `<p>${game.i18n.format('DOGMALITER.Talents.UnassignText', {
+          actor: foundry.utils.escapeHTML(actor.name),
+          tree: foundry.utils.escapeHTML(talents.getTree(treeId)?.name ?? ''),
+        })}</p>`,
+        buttons: [
+          { action: 'reset', label: 'DOGMALITER.Talents.UnassignReset', icon: 'fa-solid fa-rotate-left', default: true },
+          { action: 'keep', label: 'DOGMALITER.Talents.UnassignKeep', icon: 'fa-solid fa-box-archive' },
+          { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark' },
+        ],
+        rejectClose: false,
+      });
+      if (choice !== 'reset' && choice !== 'keep') {
+        input.checked = true;
+        return;
+      }
+      if (choice === 'reset') await talents.resetTree(actor, treeId);
+    }
+    await talents.assign(treeId, actor.id, input.checked);
   }
 
   /** Write one binding row's fields to the setting. */
@@ -671,6 +795,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       name: row.querySelector('[name="name"]').value.trim(),
       value: row.querySelector('[name="value"]').value.trim(),
       max: row.querySelector('[name="max"]').value.trim(),
+      group: row.querySelector('[name="group"]')?.value ?? '',
     }));
     await game.settings.set(SYSTEM_ID, 'defaultAttributes', list);
   }
@@ -1075,6 +1200,120 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       callback: (path) => behavior.update({ 'system.src': path }),
     }).render(true);
   }
+
+  /* -------------------------------------------- */
+  /*  Actions: talents                            */
+  /* -------------------------------------------- */
+
+  static #onTalentCreate() {
+    openTalentEditor(null);
+  }
+
+  static #onTalentEdit(event, target) {
+    openTalentEditor(talentTreeOf(target));
+  }
+
+  static #onTalentDuplicate(event, target) {
+    return talents.duplicateTree(talentTreeOf(target));
+  }
+
+  static #onTalentExport(event, target) {
+    const tree = talents.getTree(talentTreeOf(target));
+    if (tree) talents.exportTree(tree);
+  }
+
+  /** A tree from a JSON file (exported from this or another world). */
+  static async #onTalentImport() {
+    const text = await foundry.applications.api.DialogV2.wait({
+      window: { title: game.i18n.localize('DOGMALITER.Talents.Import'), icon: 'fa-solid fa-file-import' },
+      content: `<div class="form-group"><label>${game.i18n.localize('DOGMALITER.Talents.ImportFile')}</label>
+        <input type="file" name="file" accept=".json,application/json"></div>`,
+      buttons: [
+        {
+          action: 'import',
+          label: 'DOGMALITER.Talents.Import',
+          icon: 'fa-solid fa-file-import',
+          default: true,
+          callback: async (e, button) => {
+            const file = button.form.elements.file.files?.[0];
+            return file ? file.text() : null;
+          },
+        },
+        { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark' },
+      ],
+      rejectClose: false,
+    });
+    if (typeof text !== 'string' || text === 'cancel' || text === 'import') return;
+    try {
+      const tree = await talents.importTree(text);
+      ui.notifications.info(game.i18n.format('DOGMALITER.Talents.Imported', { name: tree.name }));
+    } catch (error) {
+      console.error(error);
+      ui.notifications.error(game.i18n.localize('DOGMALITER.Talents.ImportFailed'));
+    }
+  }
+
+  /** Delete a tree - and, if ticked, reset every actor's progress in it first. */
+  static async #onTalentDelete(event, target) {
+    const tree = talents.getTree(talentTreeOf(target));
+    if (!tree) return;
+    const learners = game.actors.filter((actor) => talents.spentIn(actor, tree.id) > 0);
+    const reset = await foundry.applications.api.DialogV2.wait({
+      window: { title: game.i18n.localize('DOGMALITER.Talents.DeleteTree') },
+      content: `<p>${game.i18n.format('DOGMALITER.Talents.DeleteTreeConfirm', { name: foundry.utils.escapeHTML(tree.name) })}</p>
+        ${learners.length ? `<label class="dl-check"><input type="checkbox" name="reset" checked> ${game.i18n.format('DOGMALITER.Talents.DeleteTreeReset', { count: learners.length })}</label>` : ''}`,
+      buttons: [
+        { action: 'delete', label: 'DOGMALITER.Talents.Delete', icon: 'fa-solid fa-trash', callback: (e, button) => !!button.form.elements.reset?.checked },
+        { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark', default: true },
+      ],
+      rejectClose: false,
+    });
+    if (typeof reset !== 'boolean') return;
+    if (reset) for (const actor of learners) await talents.resetTree(actor, tree.id);
+    foundry.applications.instances.get(`dogmaliter-talent-editor-${tree.id}`)?.close({ discard: true });
+    await talents.deleteTree(tree.id);
+  }
+
+  static #onTalentOpen(event, target) {
+    openTalentViewer(DogmaLiterGmPanel.#actorOf(target), talentTreeOf(target));
+  }
+
+  /** Forget a tree for one actor: points back, bonuses and skills taken back. */
+  static async #onTalentReset(event, target) {
+    const actor = DogmaLiterGmPanel.#actorOf(target);
+    const treeId = talentTreeOf(target);
+    if (!actor || !treeId) return;
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.Talents.Reset') },
+      content: `<p>${game.i18n.format('DOGMALITER.Talents.ResetConfirm', {
+        actor: foundry.utils.escapeHTML(actor.name),
+        tree: foundry.utils.escapeHTML(talents.getTree(treeId)?.name ?? game.i18n.localize('DOGMALITER.Talents.DeletedTree')),
+      })}</p>`,
+    });
+    if (confirmed) await talents.resetTree(actor, treeId);
+  }
+
+  static #onTalentPointsAdd(event, target) {
+    const actor = DogmaLiterGmPanel.#actorOf(target);
+    const amount = Number(target.dataset.amount) * (event.shiftKey ? 5 : 1);
+    if (actor) return talents.setPoints(actor, target.dataset.pool, amount, { relative: true });
+  }
+
+  /** Give (or take) points to every listed character that has a tree - into the shared pool. */
+  static async #onTalentGiveAll() {
+    const amount = Math.round(Number(this.element.querySelector('[data-talent-give]')?.value) || 0);
+    if (!amount) return;
+    const trees = talents.getTrees();
+    const actors = game.actors.filter((actor) => trees.some((tree) => tree.actors.includes(actor.id)));
+    if (!actors.length) return ui.notifications.warn(game.i18n.localize('DOGMALITER.Talents.NoActors'));
+    for (const actor of actors) await talents.setPoints(actor, 'shared', amount, { relative: true });
+    ui.notifications.info(game.i18n.format('DOGMALITER.Talents.GivenAll', { amount, count: actors.length }));
+  }
+}
+
+/** The tree of the row a control is in. */
+function talentTreeOf(element) {
+  return element.closest('[data-tree-id]')?.dataset.treeId ?? null;
 }
 
 /* -------------------------------------------- */

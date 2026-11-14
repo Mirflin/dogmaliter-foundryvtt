@@ -2,10 +2,18 @@
  * Skills: Items of type `skill`.
  *
  *   system.description    HTML
- *   system.cost           [{key, name, amount}] - what using it costs: a
- *                         resource (health, mana, ap), a charge (attack,
- *                         block, dodge) or an attribute by name (key
- *                         `attribute`, `name`) - CONFIG.DOGMALITER.skillCosts
+ *   system.cost           [{key, name, amount, duration}] - what using it
+ *                         costs: a resource (health, mana, ap), a charge
+ *                         (attack, block, dodge) or an attribute by name (key
+ *                         `attribute`, `name`) - CONFIG.DOGMALITER.skillCosts.
+ *                         An attribute's `duration`: 'combat' (the default) -
+ *                         spent until the combat ends, then given back; out
+ *                         of combat it is not spent (the actor still needs
+ *                         to have it) - or 'permanent'. What an attribute
+ *                         cost took is kept in `flags.dogmaliter.spends`
+ *                         [{id, attribute, name, skill, amount, combat}]
+ *                         (combat: its id, or null for good) - the sheet's
+ *                         hover breakdown shows it (module/rules/stat-breakdown.mjs).
  *   system.requirements   [{name, op, min}] - attributes compared with a
  *                         number: `op` one of CONFIG.DOGMALITER.requirementOps
  *                         (>=, >, <=, <, =, !=; >= when missing), `min` the number
@@ -70,11 +78,28 @@ export async function allSkills() {
 /*  Describing                                  */
 /* -------------------------------------------- */
 
-/** "Мана 2", "Заряд атаки 1", "Сила 3". */
+/** 'combat' or 'permanent': how long an attribute cost stays spent. */
+export function costDuration(cost) {
+  return cost?.duration === 'permanent' ? 'permanent' : 'combat';
+}
+
+/** "Мана 2", "Заряд атаки 1", "Сила 3 (до конца боя)". */
 export function costLabel(cost) {
   const config = CONFIG.DOGMALITER.skillCosts[cost.key];
   const name = cost.key === 'attribute' ? cost.name : game.i18n.localize(config?.label ?? cost.key);
-  return `${name} ${cost.amount}`;
+  if (cost.key !== 'attribute') return `${name} ${cost.amount}`;
+  return `${name} ${cost.amount} (${game.i18n.localize(CONFIG.DOGMALITER.costDurations[costDuration(cost)])})`;
+}
+
+/** The started combat the actor is in, or null. */
+export function combatOf(actor) {
+  return game.combats.find((combat) => combat.started && combat.combatants.some((c) => c.actor?.uuid === actor.uuid)) ?? null;
+}
+
+/** What the actor's skills have taken from its attributes (see the top of this file). */
+export function spendsOf(actor) {
+  const list = actor?.getFlag?.('dogmaliter', 'spends');
+  return Array.isArray(list) ? list.filter((spend) => spend && Number(spend.amount)) : [];
 }
 
 /** The cost entries that mean something (a known key, an amount, a name for attributes). */
@@ -85,7 +110,7 @@ export function costs(skill) {
 }
 
 /** Does `value` meet `op` `number`? */
-function compare(value, op, number) {
+export function compare(value, op, number) {
   switch (op) {
     case '>': return value > number;
     case '<=': return value <= number;
@@ -239,16 +264,38 @@ export async function useSkill(actor, item) {
   }
 
   // Pay: resources and attributes in one update, charges through the charge rules.
+  // An attribute spent until the combat's end is remembered, to give it back;
+  // out of combat such a cost is not spent at all.
   const reason = game.i18n.format('DOGMALITER.Skills.LogReason', { name: item.name });
   const update = {};
+  const combat = combatOf(actor);
+  const spends = spendsOf(actor);
+  const paidLabels = [];
   for (const cost of result.costs) {
     if (cost.key in CONFIG.DOGMALITER.resources) {
       update[`system.${cost.key}.value`] = (Number(actor.system[cost.key]?.value) || 0) - cost.amount;
     } else if (cost.key === 'attribute') {
+      const duration = costDuration(cost);
+      if (duration === 'combat' && !combat) {
+        paidLabels.push(`${costLabel(cost)} — ${game.i18n.localize('DOGMALITER.Skills.NotSpentOutOfCombat')}`);
+        continue;
+      }
       const attribute = actor.findAttribute(cost.name);
-      update[`system.attributes.${attribute.id}.value`] = String((Number(attribute.value) || 0) - cost.amount);
+      const path = `system.attributes.${attribute.id}.value`;
+      const current = path in update ? update[path] : attribute.value;
+      update[path] = String((Number(current) || 0) - cost.amount);
+      spends.push({
+        id: foundry.utils.randomID(),
+        attribute: attribute.id,
+        name: attribute.name,
+        skill: item.name,
+        amount: cost.amount,
+        combat: duration === 'combat' ? combat.id : null,
+      });
     }
+    paidLabels.push(cost.label);
   }
+  if (spends.length !== spendsOf(actor).length) update['flags.dogmaliter.spends'] = spends;
   if (!foundry.utils.isEmpty(update)) await actor.update(update, { dogmaliterReason: reason });
   for (const cost of result.costs) {
     if (cost.key in CONFIG.DOGMALITER.charges && charges.get(actor, cost.key).limited && charges.inCombat(actor)) {
@@ -272,7 +319,7 @@ export async function useSkill(actor, item) {
       <div class="dogmaliter dl-skill-card">
         <h3><img src="${escape(item.img)}" alt=""/> ${escape(item.name)}</h3>
         ${tags.length ? `<p class="dl-skill-card-tags">${tags.map((t) => `<span>${escape(t)}</span>`).join('')}</p>` : ''}
-        ${result.costs.length ? `<p><strong>${escape(game.i18n.localize('DOGMALITER.Skills.Paid'))}:</strong> ${result.costs.map((c) => escape(c.label)).join(', ')}</p>` : ''}
+        ${paidLabels.length ? `<p><strong>${escape(game.i18n.localize('DOGMALITER.Skills.Paid'))}:</strong> ${paidLabels.map(escape).join(', ')}</p>` : ''}
         ${roll ? `<div class="dl-skill-card-roll">${await roll.render()}</div>` : ''}
         <div class="dl-skill-card-text">${item.system.description ?? ''}</div>
       </div>`,
@@ -361,6 +408,33 @@ async function clearCooldowns(actor) {
   if (updates.length) await actor.updateEmbeddedDocuments('Item', updates);
 }
 
+/**
+ * Give back what skills took from an actor's attributes until the end of a
+ * combat: that combat's (`combatId`), or - with none given - every combat
+ * that is gone (the world was closed while one ended, say).
+ * @param {Actor} actor
+ * @param {string|null} [combatId]
+ * @returns {Promise<number>} how many spends were given back
+ */
+export async function restoreSpends(actor, combatId = null) {
+  const spends = spendsOf(actor);
+  const due = spends.filter((spend) => spend.combat && (combatId ? spend.combat === combatId : !game.combats.has(spend.combat)));
+  if (!due.length) return 0;
+  const update = { 'flags.dogmaliter.spends': spends.filter((spend) => !due.includes(spend)) };
+  for (const spend of due) {
+    const attribute = actor.system.attributes?.[spend.attribute]?.name !== undefined
+      ? { id: spend.attribute, value: actor.system.attributes[spend.attribute].value }
+      : actor.findAttribute(spend.name);
+    // The attribute is gone: nothing to give back to.
+    if (!attribute) continue;
+    const path = `system.attributes.${attribute.id}.value`;
+    const current = path in update ? update[path] : attribute.value;
+    update[path] = String((Number(current) || 0) + Number(spend.amount));
+  }
+  await actor.update(update, { dogmaliterReason: game.i18n.localize('DOGMALITER.Skills.LogRestored') });
+  return due.length;
+}
+
 /** Call at `ready`. */
 export function registerSkills() {
   // Foundry v14 sends every client the changes to a compendium document, and a
@@ -396,9 +470,18 @@ export function registerSkills() {
     if (updates.length) await actor.updateEmbeddedDocuments('Item', updates);
   });
 
-  // The combat is over: no cooldowns outside it.
+  // The combat is over: no cooldowns outside it, and what skills spent of
+  // attributes until its end comes back.
   Hooks.on('deleteCombat', async (combat) => {
     if (!game.users.activeGM?.isSelf) return;
-    for (const combatant of combat.combatants) if (combatant.actor) await clearCooldowns(combatant.actor);
+    for (const combatant of combat.combatants) {
+      if (!combatant.actor) continue;
+      await clearCooldowns(combatant.actor);
+      await restoreSpends(combatant.actor, combat.id);
+    }
   });
+  // Spends of combats that ended while no GM was here.
+  if (game.users.activeGM?.isSelf) {
+    for (const actor of everyActor()) restoreSpends(actor).catch((error) => console.error('dogmaliter | restoring spends', error));
+  }
 }

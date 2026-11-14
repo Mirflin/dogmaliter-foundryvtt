@@ -1,0 +1,122 @@
+{{!-- GM panel, Talents page: module/apps/gm-panel.mjs, module/rules/talents.mjs.
+      The trees (create, edit, copy, export, import, delete), then every
+      character: points (editable: "5" sets, "+2" / "-1" changes), which
+      trees they have, what they spent, open / reset. --}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="talents">
+
+  <div class="dl-card">
+    <h3 class="dl-card-title">
+      <i class="fa-solid fa-sitemap" inert></i> {{localize 'DOGMALITER.Talents.Trees'}}
+      <span class="dl-count">{{talentTrees.length}}</span>
+      <span class="dl-title-actions">
+        <button type="button" class="dl-button dl-button--small" data-action="talentCreate">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Talents.CreateTree'}}
+        </button>
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="talentImport">
+          <i class="fa-solid fa-file-import" inert></i> {{localize 'DOGMALITER.Talents.Import'}}
+        </button>
+      </span>
+    </h3>
+    {{#each talentTrees as |tree|}}
+      <div class="dl-row dl-tt-tree-row" data-tree-id="{{tree.id}}">
+        <i class="fa-solid fa-sitemap dl-muted" inert></i>
+        <a class="dl-grow dl-tt-tree-name" data-action="talentEdit">{{tree.name}}</a>
+        <span class="dl-tag" data-tooltip="{{tree.actorNames}}">
+          <i class="fa-solid fa-users" inert></i> {{tree.actorCount}}
+        </span>
+        <span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Talents.NodesCount'}}"><i class="fa-solid fa-star" inert></i> {{tree.nodes}}</span>
+        <span class="dl-tag dl-tt-spent-tag {{#if tree.spent}}is-on{{/if}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.SpentTotalHint'}}{{#if tree.spentBy}}: {{tree.spentBy}}{{/if}}">
+          <i class="fa-solid fa-coins" inert></i> {{localize 'DOGMALITER.Talents.SpentTotal' spent=tree.spent}}
+        </span>
+        {{#if tree.own}}<span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Talents.PoolOwn'}}"><i class="fa-solid fa-coins" inert></i></span>{{/if}}
+        <button type="button" class="dl-icon-button" data-action="talentEdit" aria-label="{{localize 'DOGMALITER.Talents.Edit'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.Edit'}}"><i class="fa-solid fa-pen" inert></i></button>
+        <button type="button" class="dl-icon-button" data-action="talentDuplicate" aria-label="{{localize 'DOGMALITER.Talents.Duplicate'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.Duplicate'}}"><i class="fa-solid fa-clone" inert></i></button>
+        <button type="button" class="dl-icon-button" data-action="talentExport" aria-label="{{localize 'DOGMALITER.Talents.Export'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.Export'}}"><i class="fa-solid fa-file-export" inert></i></button>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="talentDelete" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-trash" inert></i></button>
+      </div>
+    {{else}}
+      <p class="dl-empty">{{localize 'DOGMALITER.Talents.NoTreesYet'}}</p>
+    {{/each}}
+  </div>
+
+  <h3 class="dl-section-title">
+    <i class="fa-solid fa-star" inert></i> {{localize 'DOGMALITER.Talents.Points'}}
+    <span class="dl-count">{{talentActors.length}}</span>
+  </h3>
+  <div class="dl-row dl-row--wrap">
+    <input type="text" class="dl-search dl-grow" data-search="talents" value="{{talentSearch}}" spellcheck="false"
+           placeholder="{{localize 'DOGMALITER.Talents.SearchActor'}}" aria-label="{{localize 'DOGMALITER.Talents.SearchActor'}}"/>
+    <input type="number" class="dl-tt-give" data-talent-give value="1" step="1" aria-label="{{localize 'DOGMALITER.Talents.GiveAmount'}}"/>
+    <button type="button" class="dl-button dl-button--small" data-action="talentGiveAll"
+            data-tooltip="{{localize 'DOGMALITER.Talents.GiveAllHint'}}">
+      <i class="fa-solid fa-gift" inert></i> {{localize 'DOGMALITER.Talents.GiveAll'}}
+    </button>
+  </div>
+  <p class="dl-hint">{{localize 'DOGMALITER.Talents.PointsHint'}}</p>
+
+  <div data-search-list="talents">
+    {{#each talentActors as |actor|}}
+      <article class="dl-card dl-tt-actor-card" data-actor-uuid="{{actor.uuid}}" data-search-text="{{actor.name}} {{actor.owners}}">
+        <header class="dl-row">
+          <img class="dl-tt-actor-img" src="{{actor.img}}" alt="" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Panel.OpenSheet'}}"/>
+          <span class="dl-grow">
+            <a class="dl-actor-name" data-action="openSheet">{{actor.name}}</a>
+            {{#if actor.owners}}<span class="dl-muted"> — {{actor.owners}}</span>{{/if}}
+          </span>
+          <span class="dl-tt-pool" data-tooltip="{{localize 'DOGMALITER.Talents.PointsSharedHint'}}">
+            <i class="fa-solid fa-star" inert></i>
+            <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="shared" data-amount="-1" aria-label="-1"><i class="fa-solid fa-minus" inert></i></button>
+            <input type="text" value="{{actor.shared}}" data-change="talentPoints" data-pool="shared" spellcheck="false"
+                   aria-label="{{localize 'DOGMALITER.Talents.PointsShared'}}"/>
+            <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="shared" data-amount="1" aria-label="+1"><i class="fa-solid fa-plus" inert></i></button>
+          </span>
+        </header>
+        <div class="dl-tt-actor-trees">
+          {{#each actor.trees as |tree|}}
+            <div class="dl-tt-actor-tree {{#if tree.assigned}}is-on{{/if}}" data-tree-id="{{tree.id}}">
+              <label class="dl-chip">
+                <input type="checkbox" data-change="talentAssign" {{checked tree.assigned}}/>
+                <span>{{tree.name}}</span>
+              </label>
+              {{#if (or tree.assigned tree.spent)}}
+                <span class="dl-muted">{{localize 'DOGMALITER.Talents.SpentShort' spent=tree.spent learnt=tree.learnt}}</span>
+              {{/if}}
+              {{#if tree.own}}{{#if tree.assigned}}
+                <span class="dl-tt-pool" data-tooltip="{{localize 'DOGMALITER.Talents.PointsOwnHint'}}">
+                  <i class="fa-solid fa-coins" inert></i>
+                  <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="{{tree.id}}" data-amount="-1" aria-label="-1"><i class="fa-solid fa-minus" inert></i></button>
+                  <input type="text" value="{{tree.points}}" data-change="talentPoints" data-pool="{{tree.id}}" spellcheck="false"/>
+                  <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="{{tree.id}}" data-amount="1" aria-label="+1"><i class="fa-solid fa-plus" inert></i></button>
+                </span>
+              {{/if}}{{/if}}
+              <span class="dl-grow"></span>
+              {{#if tree.assigned}}
+                <button type="button" class="dl-icon-button" data-action="talentOpen" aria-label="{{localize 'DOGMALITER.Talents.OpenTree'}}"
+                        data-tooltip="{{localize 'DOGMALITER.Talents.OpenTree'}}"><i class="fa-solid fa-eye" inert></i></button>
+              {{/if}}
+              {{#if (or tree.assigned tree.spent)}}
+                <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="talentReset" aria-label="{{localize 'DOGMALITER.Talents.Reset'}}"
+                        data-tooltip="{{localize 'DOGMALITER.Talents.Reset'}}"><i class="fa-solid fa-rotate-left" inert></i></button>
+              {{/if}}
+            </div>
+          {{/each}}
+          {{#each actor.orphans as |tree|}}
+            <div class="dl-tt-actor-tree" data-tree-id="{{tree.id}}">
+              <span class="dl-muted"><i class="fa-solid fa-ghost" inert></i> {{localize 'DOGMALITER.Talents.DeletedTree'}} — {{localize 'DOGMALITER.Talents.SpentShort' spent=tree.spent learnt=tree.learnt}}</span>
+              <span class="dl-grow"></span>
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="talentReset" aria-label="{{localize 'DOGMALITER.Talents.Reset'}}"
+                      data-tooltip="{{localize 'DOGMALITER.Talents.Reset'}}"><i class="fa-solid fa-rotate-left" inert></i></button>
+            </div>
+          {{/each}}
+        </div>
+      </article>
+    {{else}}
+      <p class="dl-empty">{{localize 'DOGMALITER.Talents.NoActors'}}</p>
+    {{/each}}
+  </div>
+</section>

@@ -1,0 +1,45 @@
+{{!-- An actor's talent trees: module/apps/talent-viewer.mjs. The canvas
+      (module/apps/talent-canvas.mjs) is drawn into [data-stage]. --}}
+<section class="dl-tt-viewer">
+  <header class="dl-tt-vhead">
+    <img class="dl-tt-vhead-img" src="{{actorImg}}" alt=""/>
+    <div class="dl-tt-vhead-name">
+      <strong>{{actorName}}</strong>
+      {{#if tree}}<span class="dl-muted">{{tree.name}}</span>{{/if}}
+    </div>
+    <span class="dl-grow"></span>
+    {{#if tree}}
+      <span class="dl-tt-points" data-tooltip="{{#if poolOwn}}{{localize 'DOGMALITER.Talents.PointsOwnHint'}}{{else}}{{localize 'DOGMALITER.Talents.PointsSharedHint'}}{{/if}}">
+        <i class="fa-solid fa-star" inert></i> <strong>{{points}}</strong> {{localize 'DOGMALITER.Talents.PointsLeft'}}
+      </span>
+      <span class="dl-tt-spent">{{localize 'DOGMALITER.Talents.Spent'}}: {{spent}}</span>
+      <button type="button" class="dl-icon-button" data-action="fit" aria-label="{{localize 'DOGMALITER.Talents.Fit'}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.Fit'}}"><i class="fa-solid fa-expand" inert></i></button>
+      {{#if isGM}}
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="resetTree" aria-label="{{localize 'DOGMALITER.Talents.Reset'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.ResetHint'}}"><i class="fa-solid fa-rotate-left" inert></i></button>
+        <button type="button" class="dl-icon-button" data-action="editTree" aria-label="{{localize 'DOGMALITER.Talents.Edit'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.Edit'}}"><i class="fa-solid fa-pen" inert></i></button>
+      {{/if}}
+    {{/if}}
+  </header>
+
+  {{#if (gt tabs.length 1)}}
+    <nav class="dl-tt-tabs">
+      {{#each tabs as |tab|}}
+        <a class="dl-tt-tab {{#if tab.active}}active{{/if}}" data-action="treeTab" data-tree-id="{{tab.id}}">
+          {{tab.name}}{{#if tab.own}} <span class="dl-tt-tab-points">{{tab.points}}</span>{{/if}}
+        </a>
+      {{/each}}
+    </nav>
+  {{/if}}
+
+  {{#if tree}}
+    <div class="dl-tt-stage-host" data-stage></div>
+    <footer class="dl-tt-status">
+      <span class="dl-grow">{{#if editable}}{{localize 'DOGMALITER.Talents.ViewerHelp'}}{{#if isGM}} · {{localize 'DOGMALITER.Talents.ViewerHelpGm'}} · {{localize 'DOGMALITER.Talents.ViewerHelpReveal'}}{{/if}}{{else}}{{localize 'DOGMALITER.Talents.ViewerReadOnly'}}{{/if}}</span>
+    </footer>
+  {{else}}
+    <p class="dl-empty">{{localize 'DOGMALITER.Talents.NoTreesShort'}}</p>
+  {{/if}}
+</section>

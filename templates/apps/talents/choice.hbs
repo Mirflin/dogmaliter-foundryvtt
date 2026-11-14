@@ -1,0 +1,54 @@
+{{!-- Learning a rank with options: module/apps/talent-pickers.mjs. A card
+      per option; a click selects it; a skill's name opens its description. --}}
+<section class="dl-tt-choice-body">
+  <header class="dl-tt-choice-head">
+    <span class="dl-tt-choice-icon">{{{icon}}}</span>
+    <div>
+      <strong>{{name}}</strong>
+      <div class="dl-muted">{{localize 'DOGMALITER.Talents.ChoiceText' rank=rank}}</div>
+    </div>
+  </header>
+
+  <div class="dl-tt-opt-grid">
+    {{#each cards as |card|}}
+      <article class="dl-tt-opt-card {{#if card.selected}}is-selected{{/if}}" data-action="select" data-index="{{card.index}}">
+        <h3 class="dl-tt-opt-title"><i class="fa-solid fa-circle-check dl-tt-opt-mark" inert></i> {{card.label}}</h3>
+        {{#if card.bonuses.length}}
+          <div class="dl-tt-opt-section">
+            <span class="dl-label">{{localize 'DOGMALITER.Talents.Bonuses'}}</span>
+            <div class="dl-tt-chips">{{#each card.bonuses as |b|}}<span class="dl-tt-tip-chip">{{b}}</span>{{/each}}</div>
+          </div>
+        {{/if}}
+        {{#if card.skills.length}}
+          <div class="dl-tt-opt-section">
+            <span class="dl-label">{{localize 'DOGMALITER.Talents.Skills'}}</span>
+            {{#each card.skills as |skill|}}
+              <div class="dl-tt-opt-skill">
+                <div class="dl-tt-line">
+                  <img src="{{skill.img}}" alt=""/>
+                  <a class="dl-grow dl-tt-opt-skill-name" data-action="skillToggle"
+                     data-tooltip="{{localize 'DOGMALITER.Talents.SkillReadHint'}}">{{skill.name}} <i class="fa-solid fa-chevron-down dl-tt-opt-caret" inert></i></a>
+                  <button type="button" class="dl-icon-button" data-action="skillOpen" data-uuid="{{skill.uuid}}"
+                          aria-label="{{localize 'DOGMALITER.Talents.SkillOpen'}}" data-tooltip="{{localize 'DOGMALITER.Talents.SkillOpen'}}">
+                    <i class="fa-solid fa-book" inert></i></button>
+                </div>
+                <div class="dl-skill-meta">
+                  {{#if skill.roll}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-dice-d20" inert></i> {{skill.roll}}</span>{{/if}}
+                  {{#if skill.cooldown}}<span class="dl-skill-chip"><i class="fa-solid fa-hourglass-half" inert></i> {{skill.cooldown}}</span>{{/if}}
+                  {{#each skill.costs as |cost|}}<span class="dl-skill-chip dl-skill-chip--cost"><i class="fa-solid fa-coins" inert></i> {{cost}}</span>{{/each}}
+                  {{#each skill.requirements as |req|}}<span class="dl-skill-chip"><i class="fa-solid fa-lock" inert></i> {{req}}</span>{{/each}}
+                </div>
+                <div class="dl-tt-opt-desc">{{#if skill.description}}{{{skill.description}}}{{else}}<p class="dl-muted">{{localize 'DOGMALITER.Talents.NoDescription'}}</p>{{/if}}</div>
+              </div>
+            {{/each}}
+          </div>
+        {{/if}}
+      </article>
+    {{/each}}
+  </div>
+
+  <footer class="dl-tt-choice-foot">
+    <button type="button" class="dl-button" data-action="confirm"><i class="fa-solid fa-star" inert></i> {{localize 'DOGMALITER.Talents.Learn'}}</button>
+    <button type="button" class="dl-button dl-button--quiet" data-action="cancel">{{localize 'DOGMALITER.Skills.Cancel'}}</button>
+  </footer>
+</section>

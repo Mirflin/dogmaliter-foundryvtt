@@ -1,0 +1,328 @@
+{{!-- The talent editor's right-hand inspector (module/apps/talent-editor.mjs):
+      the tree's settings, one talent, or one connection. Fields carry
+      data-field - the path of their value in what is selected. --}}
+
+{{!-- Bonuses and skills of a rank or of one option: `reward` has path, bonuses, skills; `ctx` the root. --}}
+{{#*inline "dlTtReward"}}
+  <div class="dl-tt-reward" data-reward-drop="{{reward.path}}">
+    {{#each reward.bonuses as |bonus|}}
+      <div class="dl-tt-bonus">
+        <select class="dl-tt-key" data-field="{{bonus.path}}.key" aria-label="{{localize 'DOGMALITER.Talents.AddBonus'}}">
+          {{selectOptions ../ctx.bonusKeyChoices selected=bonus.key localize=true}}
+        </select>
+        {{#if bonus.isAttribute}}
+          <input type="text" class="dl-tt-bonus-name" list="dl-tt-attributes" data-field="{{bonus.path}}.name"
+                 value="{{bonus.name}}" placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" spellcheck="false"/>
+        {{/if}}
+        {{#unless bonus.isAttribute}}
+          <select class="dl-tt-fieldsel" data-field="{{bonus.path}}.field">
+            {{selectOptions ../ctx.fieldChoices selected=bonus.field localize=true}}
+          </select>
+        {{/unless}}
+        <input type="number" class="dl-tt-num" data-field="{{bonus.path}}.amount" value="{{bonus.amount}}" step="1"/>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="bonusRemove" data-path="{{../reward.path}}" data-index="{{bonus.index}}"
+                aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+      </div>
+    {{/each}}
+    {{#each reward.skills as |skill|}}
+      <div class="dl-tt-line dl-tt-skill">
+        <img src="{{skill.img}}" alt=""/>
+        <a class="dl-grow" data-action="skillOpen" data-uuid="{{skill.uuid}}">{{skill.name}}</a>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="skillRemove" data-path="{{../reward.path}}" data-index="{{skill.index}}"
+                aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+      </div>
+    {{/each}}
+    <div class="dl-tt-line dl-tt-line--wrap dl-tt-reward-add">
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="bonusAdd" data-path="{{reward.path}}">
+        <i class="fa-solid fa-arrow-up" inert></i> {{localize 'DOGMALITER.Talents.AddBonus'}}
+      </button>
+      {{#if ctx.hasSkills}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="skillAdd" data-path="{{reward.path}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.AddSkillHint'}}">
+          <i class="fa-solid fa-magnifying-glass" inert></i> {{localize 'DOGMALITER.Talents.AddSkill'}}
+        </button>
+        <button type="button" class="dl-icon-button" data-action="skillLibrary"
+                aria-label="{{localize 'DOGMALITER.Skills.LibraryTitle'}}" data-tooltip="{{localize 'DOGMALITER.Talents.LibraryHint'}}">
+          <i class="fa-solid fa-book-open" inert></i></button>
+      {{/if}}
+    </div>
+  </div>
+{{/inline}}
+
+{{#if (eq type 'tree')}}
+  <h3 class="dl-tt-ins-title"><i class="fa-solid fa-sitemap" inert></i> {{localize 'DOGMALITER.Talents.TreeSettings'}}</h3>
+
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.TreeName'}}</span>
+    <input type="text" data-field="name" value="{{tree.name}}" spellcheck="false"/>
+  </label>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.Description'}}</span>
+    <textarea class="dl-textarea" data-field="description" rows="3">{{tree.description}}</textarea>
+  </label>
+  <div class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.Background'}}</span>
+    <div class="dl-tt-line">
+      <input type="text" class="dl-grow" data-field="img" value="{{tree.img}}" spellcheck="false"
+             placeholder="{{localize 'DOGMALITER.Talents.BackgroundNone'}}"/>
+      <button type="button" class="dl-icon-button" data-action="imgPick" aria-label="{{localize 'DOGMALITER.Talents.PickFile'}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.PickFile'}}"><i class="fa-solid fa-image" inert></i></button>
+    </div>
+  </div>
+  <div class="dl-tt-line dl-tt-line--wrap">
+    <label class="dl-tt-color">
+      <input type="color" data-field="bgColor" value="{{tree.bgColor}}"/>
+      <span>{{localize 'DOGMALITER.Talents.BgColor'}}</span>
+    </label>
+    <label class="dl-tt-color">
+      <input type="color" data-field="accent" value="{{tree.accent}}"/>
+      <span>{{localize 'DOGMALITER.Talents.Accent'}}</span>
+    </label>
+    <label class="dl-tt-color">
+      <input type="color" data-field="lineColor" value="{{tree.lineColor}}"/>
+      <span>{{localize 'DOGMALITER.Talents.LineColor'}}</span>
+    </label>
+  </div>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.Pool'}}</span>
+    <select data-field="pool">{{selectOptions poolChoices selected=tree.pool localize=true}}</select>
+    <span class="dl-hint">{{localize 'DOGMALITER.Talents.PoolHint'}}</span>
+  </label>
+
+  <div class="dl-tt-field">
+    <span class="dl-label">
+      {{localize 'DOGMALITER.Talents.Assigned'}}
+      <span class="dl-title-actions">
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="actorsAll" data-all="1">{{localize 'DOGMALITER.Talents.AllPlayers'}}</button>
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="actorsAll" data-all="0">{{localize 'DOGMALITER.Panel.ViewNone'}}</button>
+      </span>
+    </span>
+    <div class="dl-tt-actors">
+      {{#each actors as |actor|}}
+        <label class="dl-tt-actor">
+          <input type="checkbox" data-actor-toggle="{{actor.id}}" {{checked actor.checked}}/>
+          <img src="{{actor.img}}" alt=""/>
+          <span class="dl-grow">{{actor.name}}{{#if actor.owners}} <span class="dl-muted">— {{actor.owners}}</span>{{/if}}</span>
+        </label>
+      {{else}}
+        <p class="dl-muted">{{localize 'DOGMALITER.Skills.NoActors'}}</p>
+      {{/each}}
+    </div>
+    <span class="dl-hint">{{localize 'DOGMALITER.Talents.AssignedHint'}}</span>
+  </div>
+{{/if}}
+
+{{#if (eq type 'link')}}
+  <h3 class="dl-tt-ins-title"><i class="fa-solid fa-diagram-project" inert></i> {{localize 'DOGMALITER.Talents.Link'}}</h3>
+  <p class="dl-tt-link-desc"><strong>{{fromName}}</strong> <i class="fa-solid fa-arrow-right" inert></i> <strong>{{toName}}</strong></p>
+  <p class="dl-hint">{{localize 'DOGMALITER.Talents.LinkHint'}}</p>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkStyle'}}</span>
+    <select data-field="style">{{selectOptions styleChoices selected=link.style localize=true}}</select>
+  </label>
+  <div class="dl-tt-line">
+    <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="linkReverse">
+      <i class="fa-solid fa-right-left" inert></i> {{localize 'DOGMALITER.Talents.LinkReverse'}}
+    </button>
+    <button type="button" class="dl-button dl-button--small dl-button--danger" data-action="deleteSelected">
+      <i class="fa-solid fa-trash" inert></i> {{localize 'DOGMALITER.Talents.Delete'}}
+    </button>
+  </div>
+{{/if}}
+
+{{#if (eq type 'node')}}
+  <h3 class="dl-tt-ins-title">
+    <i class="fa-solid fa-star" inert></i> {{localize 'DOGMALITER.Talents.Node'}}
+    <span class="dl-title-actions">
+      <button type="button" class="dl-icon-button" data-action="duplicateNode" aria-label="{{localize 'DOGMALITER.Talents.Duplicate'}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.Duplicate'}} (Ctrl+D)"><i class="fa-solid fa-clone" inert></i></button>
+      <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="deleteSelected" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.Delete'}} (Del)"><i class="fa-solid fa-trash" inert></i></button>
+    </span>
+  </h3>
+
+  {{!-- Look --}}
+  <details class="dl-tt-section" open>
+    <summary>{{localize 'DOGMALITER.Talents.SectionLook'}}</summary>
+    <div class="dl-tt-line">
+      <button type="button" class="dl-tt-icon-pick" data-action="iconPick" aria-label="{{localize 'DOGMALITER.Talents.PickIcon'}}"
+              data-tooltip="{{localize 'DOGMALITER.Talents.PickIcon'}}">
+        {{#if isFontIcon}}<i class="{{node.icon}}" inert></i>{{else}}<img src="{{node.icon}}" alt=""/>{{/if}}
+      </button>
+      <label class="dl-tt-field dl-grow">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Name'}}</span>
+        <input type="text" data-field="name" value="{{node.name}}" spellcheck="false"/>
+      </label>
+    </div>
+    <label class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Icon'}}</span>
+      <input type="text" data-field="icon" value="{{node.icon}}" spellcheck="false"/>
+      <span class="dl-hint">{{localize 'DOGMALITER.Talents.IconHint'}}</span>
+    </label>
+    <label class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Description'}}</span>
+      <textarea class="dl-textarea" data-field="description" rows="4">{{node.description}}</textarea>
+    </label>
+    <div class="dl-tt-grid">
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.KindLabel'}}</span>
+        <select data-field="kind">{{selectOptions kindChoices selected=node.kind localize=true}}</select>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.ShapeLabel'}}</span>
+        <select data-field="shape">{{selectOptions shapeChoices selected=node.shape localize=true blank=(localize 'DOGMALITER.Talents.ByKind')}}</select>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Size'}}</span>
+        <input type="number" data-field="size" value="{{node.size}}" min="0" max="240" step="2"
+               placeholder="{{localize 'DOGMALITER.Talents.ByKind'}}"/>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Color'}}</span>
+        <span class="dl-tt-line">
+          <input type="color" data-field="color" value="{{#if node.color}}{{node.color}}{{else}}#c9a54a{{/if}}"/>
+          {{#if node.color}}<button type="button" class="dl-icon-button" data-action="colorReset" aria-label="{{localize 'DOGMALITER.Talents.ColorReset'}}"
+                  data-tooltip="{{localize 'DOGMALITER.Talents.ColorReset'}}"><i class="fa-solid fa-rotate-left" inert></i></button>{{/if}}
+        </span>
+      </label>
+    </div>
+    <label class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Visibility'}}</span>
+      <select data-field="hidden">{{selectOptions hiddenChoices selected=node.hidden localize=true}}</select>
+      <span class="dl-hint">{{localize 'DOGMALITER.Talents.VisibilityHint'}}</span>
+    </label>
+  </details>
+
+  {{!-- Ranks and cost --}}
+  <details class="dl-tt-section" open>
+    <summary>{{localize 'DOGMALITER.Talents.SectionRules'}}</summary>
+    <div class="dl-tt-grid">
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.MaxRank'}}</span>
+        <input type="number" data-field="maxRank" value="{{node.maxRank}}" min="1" max="20" step="1"/>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Cost'}}</span>
+        <input type="number" data-field="cost" value="{{node.cost}}" min="0" step="1"/>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.MinSpent'}}</span>
+        <input type="number" data-field="minSpent" value="{{node.minSpent}}" min="0" step="1"/>
+      </label>
+      <label class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Group'}}</span>
+        <input type="text" data-field="group" value="{{node.group}}" list="dl-tt-groups" spellcheck="false"
+               placeholder="{{localize 'DOGMALITER.Talents.GroupNone'}}"/>
+      </label>
+    </div>
+    <span class="dl-hint">{{localize 'DOGMALITER.Talents.GroupHint'}}</span>
+
+    <div class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Incoming'}}</span>
+      {{#if incoming.length}}
+        <div class="dl-tt-chips">
+          {{#each incoming as |l|}}
+            <span class="dl-tt-chip"><a data-action="linkSelect" data-link-id="{{l.id}}">{{l.name}}</a>
+              <button type="button" data-action="linkRemove" data-link-id="{{l.id}}" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button></span>
+          {{/each}}
+        </div>
+        <label class="dl-check">
+          <input type="checkbox" data-field="requireAll" {{checked node.requireAll}}/>
+          {{localize 'DOGMALITER.Talents.RequireAll'}}
+        </label>
+      {{else}}
+        <span class="dl-hint">{{localize 'DOGMALITER.Talents.Root'}}</span>
+      {{/if}}
+    </div>
+    {{#if outgoing.length}}
+      <div class="dl-tt-field">
+        <span class="dl-label">{{localize 'DOGMALITER.Talents.Outgoing'}}</span>
+        <div class="dl-tt-chips">
+          {{#each outgoing as |l|}}
+            <span class="dl-tt-chip"><a data-action="linkSelect" data-link-id="{{l.id}}">{{l.name}}</a>
+              <button type="button" data-action="linkRemove" data-link-id="{{l.id}}" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button></span>
+          {{/each}}
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Requirements'}}</span>
+      {{#each requirements as |req|}}
+        <div class="dl-tt-line">
+          <input type="text" class="dl-grow" list="dl-tt-attributes" data-field="requirements.{{req.index}}.name" value="{{req.name}}"
+                 placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" spellcheck="false"/>
+          <select class="dl-tt-op" data-field="requirements.{{req.index}}.op">{{selectOptions @root.opChoices selected=req.op}}</select>
+          <input type="number" class="dl-tt-num" data-field="requirements.{{req.index}}.min" value="{{req.min}}" step="1"/>
+          <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="reqRemove" data-index="{{req.index}}"
+                  aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+        </div>
+      {{/each}}
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="reqAdd">
+        <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Skills.AddRequirement'}}
+      </button>
+    </div>
+  </details>
+
+  {{!-- What each rank gives --}}
+  <details class="dl-tt-section" open>
+    <summary>{{localize 'DOGMALITER.Talents.SectionRewards'}}</summary>
+    <p class="dl-hint">{{localize 'DOGMALITER.Talents.RewardsHint'}}</p>
+    {{#unless hasSkills}}<p class="dl-hint">{{localize 'DOGMALITER.Talents.NoSkillsYet'}}</p>{{/unless}}
+    {{#each ranks as |rank|}}
+      <div class="dl-tt-rank-block">
+        <div class="dl-tt-rank-head">
+          <strong>{{localize 'DOGMALITER.Talents.RankN' n=rank.number}}</strong>
+          {{#if rank.canCopy}}
+            <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="rankCopy" data-rank="{{rank.index}}">
+              <i class="fa-solid fa-copy" inert></i> {{localize 'DOGMALITER.Talents.RankCopy'}}
+            </button>
+          {{/if}}
+        </div>
+
+        {{!-- What the rank always gives --}}
+        {{> dlTtReward reward=rank ctx=@root}}
+
+        {{!-- A choice: the player picks one of these when learning the rank --}}
+        {{#each rank.options as |option|}}
+          <div class="dl-tt-option">
+            <div class="dl-tt-line">
+              <i class="fa-solid fa-code-branch dl-muted" inert></i>
+              <input type="text" class="dl-grow" data-field="{{option.path}}.label" value="{{option.label}}" spellcheck="false"
+                     placeholder="{{localize 'DOGMALITER.Talents.OptionN' n=option.number}}"
+                     aria-label="{{localize 'DOGMALITER.Talents.OptionName'}}"/>
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="optionRemove" data-rank="{{rank.index}}" data-index="{{@index}}"
+                      aria-label="{{localize 'DOGMALITER.Talents.OptionRemove'}}" data-tooltip="{{localize 'DOGMALITER.Talents.OptionRemove'}}">
+                <i class="fa-solid fa-trash" inert></i></button>
+            </div>
+            {{> dlTtReward reward=option ctx=@root}}
+          </div>
+        {{/each}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="optionAdd" data-rank="{{rank.index}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.OptionAddHint'}}">
+          <i class="fa-solid fa-code-branch" inert></i> {{localize 'DOGMALITER.Talents.OptionAdd'}}
+        </button>
+        {{#if (gt rank.options.length 1)}}<p class="dl-hint">{{localize 'DOGMALITER.Talents.OptionsHint'}}</p>{{/if}}
+      </div>
+    {{/each}}
+  </details>
+
+  {{!-- Sound --}}
+  <details class="dl-tt-section">
+    <summary>{{localize 'DOGMALITER.Talents.SectionSound'}}</summary>
+    <div class="dl-tt-line">
+      <input type="text" class="dl-grow" data-field="sound" value="{{node.sound}}" spellcheck="false"
+             placeholder="{{localize 'DOGMALITER.Skills.SoundPlaceholder'}}"/>
+      <button type="button" class="dl-icon-button" data-action="soundPick" aria-label="{{localize 'DOGMALITER.Skills.PickSound'}}"
+              data-tooltip="{{localize 'DOGMALITER.Skills.PickSound'}}"><i class="fa-solid fa-file-audio" inert></i></button>
+      <input type="range" class="dl-tt-volume" min="0" max="1" step="0.05" data-field="soundVolume" value="{{node.soundVolume}}"
+             aria-label="{{localize 'DOGMALITER.Skills.Volume'}}"/>
+      <button type="button" class="dl-icon-button" data-action="soundTest" aria-label="{{localize 'DOGMALITER.Skills.TestSound'}}"
+              data-tooltip="{{localize 'DOGMALITER.Skills.TestSound'}}"><i class="fa-solid fa-play" inert></i></button>
+    </div>
+    <p class="dl-hint">{{localize 'DOGMALITER.Talents.SoundHint'}}</p>
+  </details>
+
+  <datalist id="dl-tt-attributes">{{#each attributeNames as |name|}}<option value="{{name}}"></option>{{/each}}</datalist>
+  <datalist id="dl-tt-groups">{{#each groups as |g|}}<option value="{{g}}"></option>{{/each}}</datalist>
+{{/if}}

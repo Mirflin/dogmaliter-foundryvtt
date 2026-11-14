@@ -13,6 +13,9 @@
  *                 requirements (met or not), tags, description; "Use" pays
  *                 and posts it. A skill dropped on the sheet - from the
  *                 compendium, the GM panel - is added once, not twice.
+ *   Talents     - the talent trees the GM gave this actor
+ *                 (module/rules/talents.mjs): points left, what is learnt,
+ *                 "Open" shows the tree (module/apps/talent-viewer.mjs).
  *
  * The "Roll" button in the header opens the stat check
  * (macros/stat-roll.js), "Reaction" the block / dodge macro (macros/reaction.js),
@@ -36,6 +39,9 @@ const BaseActorSheet = foundry.appv1?.sheets?.ActorSheet ?? ActorSheet;
 const TextEditorImpl = foundry.applications?.ux?.TextEditor?.implementation ?? TextEditor;
 
 import { check as checkSkill, cooldownLabel, giveSkill, rollLabel, useSkill } from '../rules/skills.mjs';
+import { concealed, revealedIn, pointsFor, pointsIn, ranksIn, spentIn, textHtml, treesOf } from '../rules/talents.mjs';
+import { openTalentViewer } from '../apps/talent-viewer.mjs';
+import { attributeTooltip, resourceTooltip, valueShares } from '../rules/stat-breakdown.mjs';
 
 /** The description's field, which is also the name of its editor on the sheet. */
 const DESCRIPTION = 'system.biography';
@@ -74,8 +80,18 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     context.portrait = isDefault(actor.img) ? null : actor.img;
     const tokenSrc = actor.prototypeToken?.texture?.src;
     context.token = isDefault(tokenSrc) ? null : tokenSrc;
-    context.attributes = actor.attributeList;
-    context.resources = actor.resourceList;
+    // The Attributes page: the groups (main characteristics, attack types,
+    // combat), then the rest, each in the order the owner dragged them into. Hovering a row shows
+    // what its value is made of: the base, each talent's bonus, effects
+    // (module/rules/stat-breakdown.mjs).
+    const shares = valueShares(actor);
+    const withTooltip = (attribute) => ({ ...attribute, tooltip: attributeTooltip(actor, attribute, shares) });
+    const ordered = actor.orderedAttributes;
+    context.attributeGroups = Object.entries(CONFIG.DOGMALITER.attributeGroups)
+      .map(([key, group]) => ({ key, ...group, rows: ordered[key].map(withTooltip) }))
+      .filter((group) => group.rows.length);
+    context.attributes = ordered.other.map(withTooltip);
+    context.resources = actor.resourceList.map((resource) => ({ ...resource, tooltip: resourceTooltip(actor, resource.key, shares) }));
     // Who sees a resource's bar above the token, and the number on it.
     context.viewerChoices = {
       none: 'DOGMALITER.Sheet.ShowNone',
@@ -118,6 +134,25 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
       .sort()
       .map((tag) => ({ tag, selected: tag === this._skillTag }));
     context.skillSearch = this._skillSearch ?? '';
+    // The Talents page: the trees the GM gave this actor.
+    const trees = treesOf(actor);
+    context.talentTrees = trees.map((tree) => {
+      const ranks = ranksIn(actor, tree.id);
+      const hidden = concealed(tree, ranks, revealedIn(actor, tree.id));
+      const visible = tree.nodes.filter((node) => !hidden.has(node.id));
+      return {
+        id: tree.id,
+        name: tree.name,
+        description: textHtml(tree.description),
+        own: tree.pool === 'own',
+        points: pointsFor(actor, tree),
+        spent: spentIn(actor, tree.id),
+        learnt: visible.filter((node) => (ranks[node.id] ?? 0) > 0).length,
+        total: visible.length,
+      };
+    });
+    context.talentPoints = pointsIn(actor, 'shared');
+    context.talentShared = trees.some((tree) => tree.pool !== 'own');
     context.editable = this.isEditable;
     // What the description looks like to someone who cannot edit it: links,
     // inline rolls and the like turned into their live form.
@@ -185,6 +220,11 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     super.activateListeners(html);
     // Anyone who can see the sheet may open an item to read it.
     html.on('click', '[data-action="item-open"]', this._onItemOpen.bind(this));
+    // Anyone who can see the sheet may look at its talent trees (only an owner learns).
+    html.on('click', '[data-action="talents-open"]', (event) => {
+      event.preventDefault();
+      openTalentViewer(this.actor, event.currentTarget.dataset.treeId || null);
+    });
     // The Skills page's search and tag filter: anyone who can see the sheet;
     // they only hide rows, nothing is saved.
     html.on('input', '[data-skill-search]', (event) => {
@@ -209,6 +249,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     html.on('click', '[data-action="skill-use"]', this._onSkillUse.bind(this));
     html.on('click', '[data-action="stat-roll"]', this._onStatRoll.bind(this));
     html.on('click', '[data-action="reaction-roll"]', this._onReactionRoll.bind(this));
+    this._activateAttributeDrag(html[0] ?? html);
 
     // A row that was just added gets the cursor in its name field. Done here,
     // after the re-render the new row caused, because before it the row is
@@ -232,6 +273,65 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     const id = foundry.utils.randomID();
     this._focusAttribute = id;
     await this.actor.addAttribute({ id });
+  }
+
+  /**
+   * Attribute rows move by dragging their grip, within their own group
+   * (main characteristics / the rest - the main ones stay on top). Only the
+   * order changes (`actor.setAttributeOrder`), nothing else. The events stop
+   * here, so the sheet's own drop (items, skills) never sees them.
+   * @param {HTMLElement} root
+   */
+  _activateAttributeDrag(root) {
+    const TYPE = 'application/x-dogmaliter-attribute';
+    let dragged = null;
+    const clear = () => root.querySelectorAll('.r20-attr-row.is-drop-before, .r20-attr-row.is-drop-after')
+      .forEach((row) => row.classList.remove('is-drop-before', 'is-drop-after'));
+    const targetOf = (event) => {
+      const row = event.target.closest?.('.r20-attr-row[data-attribute-id]');
+      if (!row || !dragged || row === dragged || row.parentElement !== dragged.parentElement) return null;
+      const box = row.getBoundingClientRect();
+      return { row, after: event.clientY > box.top + box.height / 2 };
+    };
+
+    root.querySelectorAll('[data-attribute-grip]').forEach((grip) => {
+      grip.addEventListener('dragstart', (event) => {
+        event.stopPropagation();
+        dragged = grip.closest('.r20-attr-row');
+        dragged.classList.add('is-dragging');
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(TYPE, dragged.dataset.attributeId);
+        event.dataTransfer.setDragImage(dragged, 16, 16);
+      });
+      grip.addEventListener('dragend', () => {
+        dragged?.classList.remove('is-dragging');
+        dragged = null;
+        clear();
+      });
+    });
+
+    root.querySelectorAll('.r20-attr-list').forEach((list) => {
+      list.addEventListener('dragover', (event) => {
+        if (!dragged) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = 'move';
+        clear();
+        const target = targetOf(event);
+        target?.row.classList.add(target.after ? 'is-drop-after' : 'is-drop-before');
+      });
+      list.addEventListener('drop', (event) => {
+        if (!dragged) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const target = targetOf(event);
+        clear();
+        if (!target) return;
+        target.row.parentElement.insertBefore(dragged, target.after ? target.row.nextSibling : target.row);
+        const ids = [...root.querySelectorAll('.r20-attr-row[data-attribute-id]')].map((row) => row.dataset.attributeId);
+        this.actor.setAttributeOrder(ids);
+      });
+    });
   }
 
   /**
