@@ -1293,3 +1293,99 @@
   border-color: rgba(201, 165, 74, 0.6);
   color: #ffd27a;
 }
+
+/* Talent rules: a connection's rank, talents that close each other, a closed talent */
+.dogmaliter .dl-tt-link-rank circle {
+  fill: #14181b;
+  stroke: var(--dl-tt-line, #c9a54a);
+  stroke-width: 1.5;
+}
+.dogmaliter .dl-tt-link-rank text {
+  fill: #f1e3b5;
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.dogmaliter .dl-tt-link.is-locked .dl-tt-link-rank circle {
+  stroke: #5c6b74;
+}
+.dogmaliter .dl-tt-exclude {
+  fill: none;
+  stroke: rgba(217, 83, 79, 0.75);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  pointer-events: none;
+}
+.dogmaliter .dl-tt-node.is-closed .dl-tt-frame {
+  filter: grayscale(1) brightness(0.55);
+}
+.dogmaliter .dl-tt-badge--closed {
+  color: #ff7a73;
+}
+.dogmaliter .dl-tt-gm-menu {
+  position: absolute;
+  z-index: 50;
+  min-width: 230px;
+  padding: 4px;
+  background: #1b2024;
+  border: 1px solid #37424a;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.dogmaliter .dl-tt-gm-menu header {
+  padding: 4px 8px 6px;
+  color: #8c9ba4;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid #37424a;
+  margin-bottom: 4px;
+}
+.dogmaliter .dl-tt-gm-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  color: #e6edf0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.dogmaliter .dl-tt-gm-menu button:hover:not(:disabled) {
+  background: rgba(22, 163, 168, 0.18);
+}
+.dogmaliter .dl-tt-gm-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dogmaliter .dl-tt-gm-menu button.is-danger {
+  color: #ff8a83;
+}
+.dogmaliter .dl-tt-gm-menu button i {
+  width: 16px;
+  text-align: center;
+}
+.dogmaliter .dl-tt-parent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 3px 0;
+}
+.dogmaliter .dl-tt-parent .dl-tt-num {
+  width: 52px;
+}
+.dogmaliter .dl-tt-parent .dl-grow {
+  min-width: 0;
+}
+
+.dogmaliter.dl-talent-viewer .window-content {
+  position: relative;
+}

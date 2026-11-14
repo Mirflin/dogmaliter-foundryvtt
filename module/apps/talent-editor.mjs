@@ -19,7 +19,7 @@
  */
 
 import {
-  BONUS_FIELDS, HIDDEN_MODES, KINDS, SHAPES, blankBonus, blankNode, blankOption, blankRank, blankTree, cleanNode, cleanTree,
+  BONUS_FIELDS, HIDDEN_MODES, KINDS, PARENT_MODES, SHAPES, blankBonus, blankNode, blankOption, blankRank, blankTree, cleanNode, cleanTree,
   exportTree, getTree, rewardLabels, saveTree,
 } from '../rules/talents.mjs';
 import { TalentCanvas } from './talent-canvas.mjs';
@@ -37,7 +37,7 @@ const TEMPLATES = 'systems/dogmaliter/templates/apps/talents';
 const GRID = 20;
 
 /** Fields whose change shows on the canvas. */
-const VISUAL = new Set(['name', 'icon', 'kind', 'shape', 'size', 'color', 'hidden', 'maxRank', 'accent', 'lineColor', 'img', 'bgColor', 'style']);
+const VISUAL = new Set(['name', 'icon', 'kind', 'shape', 'size', 'color', 'hidden', 'maxRank', 'accent', 'lineColor', 'img', 'bgColor', 'style', 'minRank']);
 
 /** The inspector's width: remembered per user and browser. */
 const INSPECTOR_KEY = 'dogmaliter.talentInspectorWidth';
@@ -80,6 +80,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
       linkSelect: DogmaLiterTalentEditor.#onLinkSelect,
       linkRemove: DogmaLiterTalentEditor.#onLinkRemove,
       nodeSelect: DogmaLiterTalentEditor.#onNodeSelect,
+      excludeRemove: DogmaLiterTalentEditor.#onExcludeRemove,
       imgPick: DogmaLiterTalentEditor.#onImgPick,
       iconPick: DogmaLiterTalentEditor.#onIconPick,
       soundPick: DogmaLiterTalentEditor.#onSoundPick,
@@ -287,6 +288,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
         link: target,
         fromName: this.#nodeName(target.from),
         toName: this.#nodeName(target.to),
+        fromMaxRank: tree.nodes.find((n) => n.id === target.from)?.maxRank ?? 1,
         styleChoices: { straight: 'DOGMALITER.Talents.LinkStraight', curve: 'DOGMALITER.Talents.LinkCurve' },
       };
     }
@@ -329,7 +331,24 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
             })),
           };
         }),
-        incoming: tree.links.filter((l) => l.to === node.id).map((l) => ({ id: l.id, name: this.#nodeName(l.from) })),
+        incoming: tree.links.filter((l) => l.to === node.id).map((l) => ({
+          id: l.id,
+          from: l.from,
+          name: this.#nodeName(l.from),
+          minRank: Math.max(1, Number(l.minRank) || 1),
+          maxRank: tree.nodes.find((n) => n.id === l.from)?.maxRank ?? 1,
+          required: (node.required ?? []).includes(l.from),
+        })),
+        parentChoices: PARENT_MODES,
+        chosenMode: node.parents === 'chosen',
+        // Closes: its own list (removable here), and those whose list has it (shown, removed there).
+        excludes: tree.nodes
+          .filter((n) => n.id !== node.id && ((node.excludes ?? []).includes(n.id) || (n.excludes ?? []).includes(node.id)))
+          .map((n) => ({ id: n.id, name: n.name, own: (node.excludes ?? []).includes(n.id) })),
+        excludeChoices: tree.nodes
+          .filter((n) => n.id !== node.id && !(node.excludes ?? []).includes(n.id) && !(n.excludes ?? []).includes(node.id))
+          .map((n) => ({ id: n.id, name: n.name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
         outgoing: tree.links.filter((l) => l.from === node.id).map((l) => ({ id: l.id, name: this.#nodeName(l.to) })),
         groups: [...new Set(tree.nodes.map((n) => n.group).filter(Boolean))],
         attributeNames: attributeNames(),
@@ -455,6 +474,26 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
   /** An inspector field changed: into the draft (`data-field`, a path in the selected thing). */
   #onField(event) {
     const input = event.target;
+    // A node's parents: a connection's rank, a parent ticked as required, a talent it closes.
+    if (input.dataset.linkField || input.dataset.requiredToggle !== undefined || input.dataset.excludeAdd !== undefined) {
+      if (event.type !== 'change') return;
+      const node = this.#selected.type === 'node' ? this.#target() : null;
+      if (input.dataset.linkField) {
+        const link = this.#draft.links.find((l) => l.id === input.dataset.linkId);
+        if (link) link[input.dataset.linkField] = Math.max(1, Math.round(Number(input.value) || 1));
+      } else if (node && input.dataset.requiredToggle !== undefined) {
+        const required = new Set(node.required ?? []);
+        if (input.checked) required.add(input.dataset.requiredToggle);
+        else required.delete(input.dataset.requiredToggle);
+        node.required = [...required];
+      } else if (node && input.value) {
+        node.excludes = [...new Set([...(node.excludes ?? []), input.value])];
+        this.#renderInspector();
+      }
+      this.#markDirty();
+      this.#draw();
+      return;
+    }
     if (input.dataset.actorToggle) {
       if (event.type !== 'change') return;
       const actors = new Set(this.#draft.actors);
@@ -479,7 +518,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
     if (this.#selected.type === 'node' && event.type === 'change') {
       // Ranks follow the max rank; a node's values are kept in shape.
       Object.assign(target, cleanNode(target));
-      if (path === 'maxRank' || field === 'key' || path === 'icon') this.#renderInspector();
+      if (path === 'maxRank' || field === 'key' || path === 'icon' || path === 'parents') this.#renderInspector();
     }
     if (VISUAL.has(path) || this.#selected.type === 'tree') this.#draw();
     if (path === 'name' && this.#selected.type === 'tree') {
@@ -631,6 +670,16 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
 
   static #onNodeSelect(event, target) {
     this.#select('node', target.dataset.nodeId);
+  }
+
+  /** Stop a talent closing another. */
+  static #onExcludeRemove(event, target) {
+    const node = this.#selected.type === 'node' ? this.#target() : null;
+    if (!node) return;
+    node.excludes = (node.excludes ?? []).filter((id) => id !== target.dataset.nodeId);
+    this.#markDirty();
+    this.#draw();
+    this.#renderInspector();
   }
 
   static #onImgPick() {

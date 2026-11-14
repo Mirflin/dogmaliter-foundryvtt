@@ -22,9 +22,13 @@
  *     (0 = by kind), color ('' = the tree's), x, y,
  *     hidden ('' - always seen; 'parent' - hidden until a talent leading
  *     into it is learnt; 'gm' - hidden until the GM reveals it, to each
- *     character separately: `isRevealed`), maxRank, cost (points per rank), requireAll (every incoming
- *     connection must be learnt, not any one), minSpent (points spent in the
- *     tree first), group (only one talent of a group can be learnt),
+ *     character separately: `isRevealed`), maxRank, cost (points per rank),
+ *     parents ('any' - one talent leading into it is enough; 'all' - every
+ *     one; 'chosen' - the ones in `required`, all of them), required
+ *     [nodeId], requireAll (the old spelling of parents 'all'), minSpent
+ *     (points spent in the tree first), group (only one talent of a group
+ *     can be learnt), excludes [nodeId] (learning this one closes those, and
+ *     the other way round: either can be learnt, not both),
  *     requirements [{name, op, min}] - attributes, as a skill's,
  *     sound, soundVolume,
  *     ranks [{ bonuses: [{key, name, field, amount}], skills: [uuid],
@@ -35,8 +39,9 @@
  *         them when learning the rank (on top of the rank's own bonuses
  *         and skills, which always come).
  *
- *   link = { id, from, to, style ('straight' | 'curve') } - `to` can be
- *     learnt once `from` is (any incoming one, or all with requireAll).
+ *   link = { id, from, to, style ('straight' | 'curve'), minRank } - `to`
+ *     can be learnt once `from` has at least `minRank` ranks (1: learnt at
+ *     all) - any incoming one, every one, or the chosen ones (`parents`).
  *     A talent with no incoming connections is a root: open from the start.
  *
  * An actor's progress - `flags.dogmaliter.talents`:
@@ -93,6 +98,13 @@ export const HIDDEN_MODES = {
   gm: 'DOGMALITER.Talents.HiddenMode.gm',
 };
 
+/** Which of the talents leading into a talent must be learnt. */
+export const PARENT_MODES = {
+  any: 'DOGMALITER.Talents.ParentMode.any',
+  all: 'DOGMALITER.Talents.ParentMode.all',
+  chosen: 'DOGMALITER.Talents.ParentMode.chosen',
+};
+
 /** What a bonus changes: the current value, the max, or both. */
 export const BONUS_FIELDS = {
   value: 'DOGMALITER.Talents.Field.value',
@@ -135,8 +147,11 @@ export function blankNode(x = 0, y = 0) {
     maxRank: 1,
     cost: 1,
     requireAll: false,
+    parents: 'any',
+    required: [],
     minSpent: 0,
     group: '',
+    excludes: [],
     requirements: [],
     sound: '',
     soundVolume: 0.8,
@@ -180,7 +195,11 @@ export function cleanNode(node = {}) {
   out.hidden = out.hidden === true ? 'parent' : out.hidden in HIDDEN_MODES ? out.hidden : '';
   out.maxRank = Math.clamp(Math.round(num(out.maxRank, 1)), 1, 20);
   out.cost = Math.max(0, Math.round(num(out.cost, 1)));
-  out.requireAll = !!out.requireAll;
+  // Before the modes: a tick, requireAll (every parent, not any one).
+  out.parents = node.parents in PARENT_MODES ? node.parents : node.requireAll ? 'all' : 'any';
+  out.requireAll = out.parents === 'all';
+  out.required = [...new Set((Array.isArray(out.required) ? out.required : []).filter((id) => typeof id === 'string' && id))];
+  out.excludes = [...new Set((Array.isArray(out.excludes) ? out.excludes : []).filter((id) => typeof id === 'string' && id && id !== out.id))];
   out.minSpent = Math.max(0, Math.round(num(out.minSpent)));
   out.group = String(out.group ?? '').trim();
   out.requirements = (Array.isArray(out.requirements) ? out.requirements : [])
@@ -244,7 +263,19 @@ export function cleanTree(tree = {}) {
       seen.add(key);
       return true;
     })
-    .map((link) => ({ id: String(link.id || foundry.utils.randomID()), from: link.from, to: link.to, style: link.style === 'curve' ? 'curve' : 'straight' }));
+    .map((link) => ({
+      id: String(link.id || foundry.utils.randomID()),
+      from: link.from,
+      to: link.to,
+      style: link.style === 'curve' ? 'curve' : 'straight',
+      minRank: Math.clamp(Math.round(num(link.minRank, 1)), 1, out.nodes.find((n) => n.id === link.from)?.maxRank ?? 1),
+    }));
+  // Chosen parents and exclusions only point at talents that are there (and lead in).
+  for (const node of out.nodes) {
+    const parents = new Set(out.links.filter((link) => link.to === node.id).map((link) => link.from));
+    node.required = node.required.filter((id) => parents.has(id));
+    node.excludes = node.excludes.filter((id) => ids.has(id));
+  }
   return out;
 }
 
@@ -390,19 +421,57 @@ function incoming(tree, node) {
 }
 
 /**
+ * The connections into a node that must be met, and whether one is enough:
+ * `{links, any}` - every incoming one ('all'), the chosen ones ('chosen';
+ * none chosen: as 'any'), or any one of them ('any').
+ */
+function neededLinks(tree, node) {
+  const links = tree.links.filter((link) => link.to === node.id && tree.nodes.some((n) => n.id === link.from));
+  if (node.parents === 'all' || node.requireAll) return { links, any: false };
+  if (node.parents === 'chosen') {
+    const chosen = links.filter((link) => (node.required ?? []).includes(link.from));
+    if (chosen.length) return { links: chosen, any: false };
+  }
+  return { links, any: true };
+}
+
+/** Is a connection met: its talent at the rank it asks for (at least 1)? */
+function linkMet(link, ranks) {
+  return (ranks[link.from] ?? 0) >= Math.max(1, num(link.minRank, 1));
+}
+
+/** Are the talents leading into a node learnt as far as it needs (true for a root)? */
+function parentsMet(tree, node, ranks) {
+  const { links, any } = neededLinks(tree, node);
+  if (!links.length) return true;
+  return any ? links.some((link) => linkMet(link, ranks)) : links.every((link) => linkMet(link, ranks));
+}
+
+/** "Сила (ранг 2)" for a connection that asks for more than rank 1. */
+function linkLabel(tree, link) {
+  const name = tree.nodes.find((n) => n.id === link.from)?.name ?? '?';
+  const min = Math.max(1, num(link.minRank, 1));
+  return min > 1 ? game.i18n.format('DOGMALITER.Talents.WithRank', { name, rank: min }) : name;
+}
+
+/** The learnt talents that close this one (it excludes them, or they it). */
+export function closedBy(tree, node, ranks) {
+  return tree.nodes.filter(
+    (other) => other.id !== node.id && (ranks[other.id] ?? 0) > 0 && ((node.excludes ?? []).includes(other.id) || (other.excludes ?? []).includes(node.id))
+  );
+}
+
+/**
  * What the tree's shape demands of a node, measured against some ranks and
  * points spent: its incoming connections and the points spent first.
  * @returns {string[]} the reasons it is not met - empty when it is
  */
 function structuralReasons(tree, node, ranks, spent) {
   const reasons = [];
-  const before = incoming(tree, node);
-  if (before.length) {
-    const learnt = before.filter((n) => (ranks[n.id] ?? 0) > 0);
-    if (node.requireAll ? learnt.length < before.length : !learnt.length) {
-      const missing = before.filter((n) => !(ranks[n.id] > 0)).map((n) => n.name);
-      reasons.push(game.i18n.format(node.requireAll ? 'DOGMALITER.Talents.Why.NeedAll' : 'DOGMALITER.Talents.Why.NeedAny', { list: missing.join(', ') }));
-    }
+  if (!parentsMet(tree, node, ranks)) {
+    const { links, any } = neededLinks(tree, node);
+    const missing = links.filter((link) => !linkMet(link, ranks)).map((link) => linkLabel(tree, link));
+    reasons.push(game.i18n.format(any ? 'DOGMALITER.Talents.Why.NeedAny' : 'DOGMALITER.Talents.Why.NeedAll', { list: missing.join(', ') }));
   }
   if (node.minSpent > spent) reasons.push(game.i18n.format('DOGMALITER.Talents.Why.MinSpent', { min: node.minSpent, spent }));
   return reasons;
@@ -412,17 +481,15 @@ function structuralReasons(tree, node, ranks, spent) {
  * Does a player see this talent? One not hidden: always. Any hidden one:
  * once it is learnt, or once the GM has revealed it to this character
  * (`revealed`). Besides that, a 'parent' one: once what leads into it is
- * learnt (any of its incoming talents, or all of them with requireAll) - one
- * with nothing leading into it waits for the GM. A 'gm' one: only the GM.
+ * learnt as far as it needs (`parentsMet`) - one with nothing leading into
+ * it waits for the GM. A 'gm' one: only the GM.
  * @param {Set<string>} [revealed]   the node ids the GM revealed to the character
  */
 export function isRevealed(tree, node, ranks, revealed = new Set()) {
   if (!node.hidden || (ranks[node.id] ?? 0) > 0 || revealed.has(node.id)) return true;
   if (node.hidden !== 'parent') return false;
-  const before = incoming(tree, node);
-  if (!before.length) return false;
-  const learnt = before.filter((n) => (ranks[n.id] ?? 0) > 0).length;
-  return node.requireAll ? learnt === before.length : learnt > 0;
+  if (!incoming(tree, node).length) return false;
+  return parentsMet(tree, node, ranks);
 }
 
 /** The hidden talents of a tree the GM has revealed to this actor. */
@@ -456,6 +523,7 @@ export function nodeStatus(actor, tree, node, { ranks = ranksIn(actor, tree.id),
   const rank = ranks[node.id] ?? 0;
   const points = pointsFor(actor, tree);
   const reasons = [];
+  let closers = [];
   if (rank < node.maxRank) {
     reasons.push(...structuralReasons(tree, node, ranks, spent));
     for (const requirement of node.requirements.filter((r) => r.name.trim())) {
@@ -466,6 +534,10 @@ export function nodeStatus(actor, tree, node, { ranks = ranksIn(actor, tree.id),
           value: Number.isFinite(value) ? value : '—',
         }));
       }
+    }
+    if (!rank) {
+      closers = closedBy(tree, node, ranks);
+      if (closers.length) reasons.push(game.i18n.format('DOGMALITER.Talents.Why.Closed', { list: closers.map((n) => n.name).join(', ') }));
     }
     if (node.group && !rank) {
       const taken = tree.nodes.find((n) => n.id !== node.id && lower(n.group) === lower(node.group) && (ranks[n.id] ?? 0) > 0);
@@ -496,6 +568,8 @@ export function nodeStatus(actor, tree, node, { ranks = ranksIn(actor, tree.id),
     canBuy: rank < node.maxRank && !reasons.length && !pointsShort,
     canRefund: rank > 0 && !refundReason,
     refundReason,
+    // Closed by a learnt talent it excludes (or that excludes it).
+    closed: closers.length > 0,
   };
 }
 
@@ -814,6 +888,18 @@ async function removeGrantedSkills(actor, matches, sources = []) {
   });
   if (granted.length) await actor.deleteEmbeddedDocuments('Item', granted.map((item) => item.id));
   return granted.length;
+}
+
+/**
+ * GM: take back every rank of one talent - points back, bonuses and skills
+ * taken back - whatever stands on it (those stay learnt).
+ * @returns {Promise<boolean>}
+ */
+export async function refundTalent(actor, treeId, nodeId) {
+  const tree = getTree(treeId);
+  const node = tree?.nodes.find((n) => n.id === nodeId);
+  if (!actor || !node || !(ranksIn(actor, treeId)[nodeId] > 0)) return false;
+  return refundNodes(actor, treeId, new Set([nodeId]), game.i18n.format('DOGMALITER.Talents.LogRefund', { name: node.name }));
 }
 
 /**

@@ -4,11 +4,14 @@
  * a canvas (module/apps/talent-canvas.mjs).
  *
  *   click a talent         learn its next rank
- *   right-click a talent   take back its last rank
+ *   right-click a talent   player: take back its last rank (when nothing
+ *                          stands on it); GM: a menu - take back the last
+ *                          rank, the whole talent (what stands on it stays),
+ *                          or the branch (it and every learnt talent that
+ *                          stands on it), reveal / hide it - points back
  *   Ctrl / Alt + click     (GM) reveal a hidden talent to this character,
  *                          or hide it from them again - each character apart
- *   Shift + right-click    (GM) reset the branch: this talent and every
- *                          learnt talent that stands on it, points back
+ *   Shift + right-click    (GM) reset the branch straight away
  *   "Reset tree"           (GM) the whole tree, points back
  *   hover                  description, cost, what each rank gives, and why
  *                          it cannot be learnt yet
@@ -18,7 +21,7 @@
  */
 
 import {
-  concealed, getTrees, iconHtml, isRevealed, revealedIn, setRevealed, learn, nodeStatus, optionLabel, pointsFor, ranksIn, refund, resetBranch, resetTree, rewardLabels, spentIn, textHtml, treesOf,
+  concealed, getTrees, iconHtml, isRevealed, revealedIn, setRevealed, learn, nodeStatus, optionLabel, pointsFor, ranksIn, refund, refundTalent, resetBranch, resetTree, rewardLabels, spentIn, textHtml, treesOf,
 } from '../rules/talents.mjs';
 import { TalentCanvas } from './talent-canvas.mjs';
 
@@ -118,7 +121,11 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
       onView: (view) => (this.#views[tree.id] = view),
       tooltip: (id) => this.#tooltip(tree, id, status[id]),
       onNodeClick: (id, event) => ((event.ctrlKey || event.altKey || event.metaKey) && game.user.isGM ? this.#toggleReveal(tree, id) : this.#learn(tree, id)),
-      onNodeContext: (id, event) => (event.shiftKey && game.user.isGM ? this.#resetBranch(tree, id) : this.#refund(tree, id)),
+      onNodeContext: (id, event) => {
+        if (!game.user.isGM) return this.#refund(tree, id);
+        if (event.shiftKey) return this.#resetBranch(tree, id);
+        return this.#gmMenu(tree, id, event);
+      },
     });
     this.#canvas.draw(tree, { status, hide, concealed: marked });
   }
@@ -144,6 +151,55 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
     const on = !revealedIn(this.actor, tree.id).has(nodeId);
     await setRevealed(this.actor, tree.id, nodeId, on);
     ui.notifications.info(game.i18n.format(on ? 'DOGMALITER.Talents.RevealedTo' : 'DOGMALITER.Talents.HiddenFrom', { name: node.name, actor: this.actor.name }));
+  }
+
+  /**
+   * GM: what can be done to one talent of this character - a small menu at
+   * the pointer. Any rank can be taken back, whatever stands on it.
+   */
+  #gmMenu(tree, nodeId, event) {
+    this.element.querySelector('.dl-tt-gm-menu')?.remove();
+    const node = tree.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const rank = ranksIn(this.actor, tree.id)[nodeId] ?? 0;
+    const t = (key, data) => escape(data ? game.i18n.format(key, data) : game.i18n.localize(key));
+    const shown = revealedIn(this.actor, tree.id).has(nodeId);
+    const items = [
+      { id: 'rank', icon: 'fa-rotate-left', label: t('DOGMALITER.Talents.Gm.RefundRank'), off: !rank },
+      { id: 'talent', icon: 'fa-eraser', label: t('DOGMALITER.Talents.Gm.RefundTalent', { ranks: rank }), off: !rank },
+      { id: 'branch', icon: 'fa-code-branch', label: t('DOGMALITER.Talents.ResetBranch'), off: !rank, danger: true },
+    ];
+    if (node.hidden) items.push({ id: 'reveal', icon: shown ? 'fa-eye-slash' : 'fa-eye', label: t(shown ? 'DOGMALITER.Talents.Gm.Hide' : 'DOGMALITER.Talents.Gm.Reveal') });
+    const menu = document.createElement('div');
+    menu.className = 'dl-tt-gm-menu';
+    menu.innerHTML = `<header>${escape(node.name)} · ${rank}/${node.maxRank}</header>${items
+      .map((item) => `<button type="button" data-gm="${item.id}" class="${item.danger ? 'is-danger' : ''}" ${item.off ? 'disabled' : ''}><i class="fa-solid ${item.icon}" inert></i> ${item.label}</button>`)
+      .join('')}`;
+    const host = this.element.querySelector('.window-content') ?? this.element;
+    host.append(menu);
+    const box = host.getBoundingClientRect();
+    const x = Math.min(event.clientX - box.left + host.scrollLeft, host.clientWidth - menu.offsetWidth - 4);
+    const y = Math.min(event.clientY - box.top + host.scrollTop, host.clientHeight - menu.offsetHeight - 4);
+    menu.style.left = `${Math.max(4, x)}px`;
+    menu.style.top = `${Math.max(4, y)}px`;
+    const close = () => {
+      menu.remove();
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', escapeKey, true);
+    };
+    const outside = (e) => !menu.contains(e.target) && close();
+    const escapeKey = (e) => e.key === 'Escape' && close();
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', escapeKey, true);
+    menu.addEventListener('click', async (e) => {
+      const action = e.target.closest('[data-gm]')?.dataset.gm;
+      if (!action) return;
+      close();
+      if (action === 'rank') await refund(this.actor, tree.id, nodeId, { force: true });
+      else if (action === 'talent') await refundTalent(this.actor, tree.id, nodeId);
+      else if (action === 'branch') await this.#resetBranch(tree, nodeId);
+      else if (action === 'reveal') await this.#toggleReveal(tree, nodeId);
+    });
   }
 
   /** GM: a talent and everything that stands on it, refunded - after asking. */

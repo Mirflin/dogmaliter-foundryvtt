@@ -120,6 +120,11 @@
     <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkStyle'}}</span>
     <select data-field="style">{{selectOptions styleChoices selected=link.style localize=true}}</select>
   </label>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.MinRank'}}</span>
+    <input type="number" data-field="minRank" value="{{link.minRank}}" min="1" max="{{fromMaxRank}}" step="1"/>
+  </label>
+  <span class="dl-hint">{{localize 'DOGMALITER.Talents.MinRankHint'}}</span>
   <div class="dl-tt-line">
     <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="linkReverse">
       <i class="fa-solid fa-right-left" inert></i> {{localize 'DOGMALITER.Talents.LinkReverse'}}
@@ -220,16 +225,26 @@
     <div class="dl-tt-field">
       <span class="dl-label">{{localize 'DOGMALITER.Talents.Incoming'}}</span>
       {{#if incoming.length}}
-        <div class="dl-tt-chips">
-          {{#each incoming as |l|}}
-            <span class="dl-tt-chip"><a data-action="linkSelect" data-link-id="{{l.id}}">{{l.name}}</a>
-              <button type="button" data-action="linkRemove" data-link-id="{{l.id}}" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button></span>
-          {{/each}}
-        </div>
-        <label class="dl-check">
-          <input type="checkbox" data-field="requireAll" {{checked node.requireAll}}/>
-          {{localize 'DOGMALITER.Talents.RequireAll'}}
-        </label>
+        {{!-- Which of them must be learnt, and to what rank each. --}}
+        <select data-field="parents" aria-label="{{localize 'DOGMALITER.Talents.ParentsMode'}}">
+          {{selectOptions parentChoices selected=node.parents localize=true}}
+        </select>
+        {{#each incoming as |l|}}
+          <div class="dl-tt-parent">
+            {{#if ../chosenMode}}
+              <input type="checkbox" data-required-toggle="{{l.from}}" {{checked l.required}}
+                     aria-label="{{localize 'DOGMALITER.Talents.RequiredParent'}}" data-tooltip="{{localize 'DOGMALITER.Talents.RequiredParent'}}"/>
+            {{/if}}
+            <a class="dl-grow" data-action="linkSelect" data-link-id="{{l.id}}">{{l.name}}</a>
+            <span class="dl-hint">{{localize 'DOGMALITER.Talents.MinRankShort'}}</span>
+            <input type="number" class="dl-tt-num" min="1" max="{{l.maxRank}}" step="1" value="{{l.minRank}}"
+                   data-link-id="{{l.id}}" data-link-field="minRank"
+                   aria-label="{{localize 'DOGMALITER.Talents.MinRank'}}" data-tooltip="{{localize 'DOGMALITER.Talents.MinRankHint'}}"/>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="linkRemove" data-link-id="{{l.id}}"
+                    aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+        {{/each}}
+        {{#if chosenMode}}<span class="dl-hint">{{localize 'DOGMALITER.Talents.ChosenHint'}}</span>{{/if}}
       {{else}}
         <span class="dl-hint">{{localize 'DOGMALITER.Talents.Root'}}</span>
       {{/if}}
@@ -245,6 +260,27 @@
         </div>
       </div>
     {{/if}}
+
+    {{!-- Talents this one closes (and that close it): only one side can be learnt. --}}
+    <div class="dl-tt-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Talents.Excludes'}}</span>
+      {{#if excludes.length}}
+        <div class="dl-tt-chips">
+          {{#each excludes as |x|}}
+            <span class="dl-tt-chip"><a data-action="nodeSelect" data-node-id="{{x.id}}">{{x.name}}</a>
+              {{#if x.own}}<button type="button" data-action="excludeRemove" data-node-id="{{x.id}}" aria-label="{{localize 'DOGMALITER.Talents.Delete'}}"><i class="fa-solid fa-xmark" inert></i></button>
+              {{else}}<i class="fa-solid fa-arrow-left dl-muted" data-tooltip="{{localize 'DOGMALITER.Talents.ExcludedBy'}}" inert></i>{{/if}}</span>
+          {{/each}}
+        </div>
+      {{/if}}
+      {{#if excludeChoices.length}}
+        <select data-exclude-add aria-label="{{localize 'DOGMALITER.Talents.ExcludeAdd'}}">
+          <option value="">{{localize 'DOGMALITER.Talents.ExcludeAdd'}}</option>
+          {{#each excludeChoices as |c|}}<option value="{{c.id}}">{{c.name}}</option>{{/each}}
+        </select>
+      {{/if}}
+      <span class="dl-hint">{{localize 'DOGMALITER.Talents.ExcludesHint'}}</span>
+    </div>
 
     <div class="dl-tt-field">
       <span class="dl-label">{{localize 'DOGMALITER.Talents.Requirements'}}</span>

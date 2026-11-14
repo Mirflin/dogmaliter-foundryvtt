@@ -458,7 +458,8 @@
         "Group": "Excludes \"{name}\"",
         "Hidden": "This talent is hidden",
         "Points": "Not enough points: needs {cost}, have {points}",
-        "Needed": "Cannot be taken back - these depend on it: {list}"
+        "Needed": "Cannot be taken back - these depend on it: {list}",
+        "Closed": "Closed by a learnt talent: {list}"
       },
       "NotOwner": "Only the character's owner can learn talents.",
       "Maxed": "\"{name}\" is fully learnt.",
@@ -552,7 +553,7 @@
         "Learn": "Click: learn ({cost} pts)",
         "Refund": "Right-click: take back the last rank",
         "Cost": "Cost per rank: {cost} pts",
-        "Branch": "GM: Shift+right-click resets the branch",
+        "Branch": "GM: right-click - a menu (take back a rank, the talent or the branch); Shift+right-click - the branch at once",
         "Reveal": "GM: Ctrl+click reveals it to {actor}",
         "Unreveal": "GM: revealed to {actor} · Ctrl+click hides it again"
       },
@@ -612,7 +613,7 @@
       "BranchReset": "Reset: {list}",
       "LogBranch": "branch reset: {name}",
       "ResetHint": "Reset the whole tree for the character (points come back)",
-      "ViewerHelpGm": "GM: Shift+right-click resets the branch",
+      "ViewerHelpGm": "GM: right-click a talent - a menu (take back a rank, the whole talent or the branch, show / hide); Shift+right-click - the branch at once; Ctrl+click - show / hide",
       "HiddenMode": {
         "none": "Always seen",
         "parent": "Hidden until the talent before it is learnt",
@@ -637,7 +638,29 @@
       "NoDescription": "No description.",
       "NodesCount": "Talents in the tree",
       "SpentTotal": "spent {spent}",
-      "SpentTotalHint": "Points spent in this tree by all characters"
+      "SpentTotalHint": "Points spent in this tree by all characters",
+      "ParentMode": {
+        "any": "Any one parent",
+        "all": "Every parent",
+        "chosen": "The ticked parents"
+      },
+      "ParentsMode": "Which parents are needed",
+      "RequiredParent": "Required parent",
+      "MinRankShort": "rank ≥",
+      "MinRank": "Parent's rank needed",
+      "MinRankHint": "How many ranks this parent needs for the connection to open the talent (1: learnt at all).",
+      "ChosenHint": "Tick the parents that must be learnt; the others are optional.",
+      "Excludes": "Closes talents",
+      "ExcludedBy": "That talent closes this one (removed in its settings)",
+      "ExcludeAdd": "Add a talent it closes…",
+      "ExcludesHint": "Once this talent is learnt the ones listed cannot be - and the other way round: learning any of them closes this one.",
+      "WithRank": "{name} (rank {rank})",
+      "Gm": {
+        "RefundRank": "Take back the last rank",
+        "RefundTalent": "Take back the whole talent ({ranks} ranks)",
+        "Hide": "Hide from the character",
+        "Reveal": "Show to the character"
+      }
     },
     "Outcome": {
       "Title": "Outcome (in combat)",

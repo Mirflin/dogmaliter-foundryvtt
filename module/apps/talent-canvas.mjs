@@ -108,6 +108,7 @@ export class TalentCanvas {
       `kind-${node.kind}`,
       status ? `is-${status.state}` : '',
       status?.canBuy ? 'can-buy' : '',
+      status?.closed ? 'is-closed' : '',
       this.#isConcealed(node) ? 'is-hidden' : '',
       this.decor.selected === node.id ? 'is-selected' : '',
       this.decor.connectFrom === node.id ? 'is-connect-from' : '',
@@ -116,9 +117,10 @@ export class TalentCanvas {
     const rank = status && node.maxRank > 1 ? `<span class="dl-tt-rank">${status.rank}/${node.maxRank}</span>` : '';
     const rankSingle = !status && node.maxRank > 1 ? `<span class="dl-tt-rank">${node.maxRank}</span>` : '';
     const hidden = this.#isConcealed(node) ? '<span class="dl-tt-badge" ><i class="fa-solid fa-eye-slash" inert></i></span>' : '';
+    const closed = status?.closed ? '<span class="dl-tt-badge dl-tt-badge--closed"><i class="fa-solid fa-ban" inert></i></span>' : '';
     return `<div class="${classes}" data-node-id="${escape(node.id)}" style="left:${node.x}px;top:${node.y}px;--dl-tt-size:${size}px;${color}">
       <div class="dl-tt-frame"><div class="dl-tt-inner">${iconHtml(node.icon)}</div></div>
-      ${rank}${rankSingle}${hidden}
+      ${rank}${rankSingle}${hidden}${closed}
       <span class="dl-tt-name">${escape(node.name)}</span>
     </div>`;
   }
@@ -140,18 +142,36 @@ export class TalentCanvas {
       const b = byId.get(link.to);
       if (!a || !b) continue;
       const { d, mid, angle } = linkGeometry(a, b, link.style);
+      // A connection that asks for more than rank 1 counts once its talent has that.
+      const minRank = Math.max(1, Number(link.minRank) || 1);
       let state = '';
       if (status) {
-        const from = status[a.id]?.rank > 0;
+        const from = (status[a.id]?.rank ?? 0) >= minRank;
         const to = status[b.id]?.rank > 0;
         state = from && to ? 'is-active' : from ? 'is-reachable' : 'is-locked';
       }
+      const badge = minRank > 1
+        ? `<g class="dl-tt-link-rank" transform="translate(${mid.x} ${mid.y})"><circle r="11"/><text dy="4">≥${minRank}</text></g>`
+        : '';
       const selected = this.decor.selectedLink === link.id ? 'is-selected' : '';
       const arrow = this.decor.arrows
         ? `<path class="dl-tt-arrow" d="M -7 -6 L 7 0 L -7 6 Z" transform="translate(${mid.x} ${mid.y}) rotate(${angle})"/>`
         : '';
       paths.push(`<g class="dl-tt-link ${state} ${selected}" data-link-id="${escape(link.id)}">
-        <path class="dl-tt-link-hit" d="${d}"/><path class="dl-tt-link-line" d="${d}"/>${arrow}</g>`);
+        <path class="dl-tt-link-hit" d="${d}"/><path class="dl-tt-link-line" d="${d}"/>${arrow}${badge}</g>`);
+    }
+    // In the editor: talents that close each other, a dashed red line.
+    if (this.decor.arrows) {
+      const drawn = new Set();
+      for (const node of tree.nodes) {
+        for (const id of node.excludes ?? []) {
+          const other = byId.get(id);
+          const key = [node.id, id].sort().join('|');
+          if (!other || drawn.has(key)) continue;
+          drawn.add(key);
+          paths.unshift(`<path class="dl-tt-exclude" d="M ${node.x} ${node.y} L ${other.x} ${other.y}"/>`);
+        }
+      }
     }
     this.svg.innerHTML = paths.join('');
   }
