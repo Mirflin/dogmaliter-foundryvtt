@@ -17,6 +17,7 @@
             {{#if skill.sound}}<span class="dl-skill-chip" data-tooltip="{{skill.sound}}"><i class="fa-solid fa-volume-high" inert></i></span>{{/if}}
             {{#each skill.costs as |cost|}}<span class="dl-skill-chip dl-skill-chip--cost"><i class="fa-solid fa-coins" inert></i> {{cost}}</span>{{/each}}
             {{#each skill.requirements as |req|}}<span class="dl-skill-chip"><i class="fa-solid fa-lock" inert></i> {{req}}</span>{{/each}}
+            {{#each skill.outcomes as |outcome|}}<span class="dl-skill-chip dl-skill-chip--outcome" data-tooltip="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}"><i class="{{outcome.icon}}" inert></i> {{outcome.label}}</span>{{/each}}
           </div>
           {{#if skill.excerpt}}<p class="dl-hint dl-sl-card-text">{{skill.excerpt}}</p>{{/if}}
           <footer class="dl-sl-card-actions">

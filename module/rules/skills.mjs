@@ -28,14 +28,17 @@
  *                         the character's turns; the combat's end clears it.
  *                         Out of combat skills have no cooldown, and cost no
  *                         charges (module/rules/charges.mjs).
+ *   system.outcomes       [{type, target, ...}] - what else it does, in a
+ *                         started combat only: an effect for some turns, or
+ *                         skills out of their cooldown (module/rules/outcomes.mjs)
  *
  * The GM makes them on the GM panel's Skills page; they are kept in a world
  * compendium, "Навыки" (`world.dogmaliter-skills`, created the first time).
  * A character gets one by having it dropped on their sheet, or by the panel's
  * "give" button: a copy, which remembers where it came from. Using it (the
  * sheet's Skills page) checks the requirements, asks for the multiplier if
- * it should, takes the cost, rolls, posts a chat card and fires the `skill`
- * sound trigger.
+ * it should, takes the cost, rolls, does its outcomes (in combat), posts a
+ * chat card and fires the `skill` sound trigger.
  *
  * Changing a skill in the compendium changes every copy characters have
  * (same source; one with no source, by its old name) - its cooldown stays.
@@ -46,6 +49,7 @@
 import * as charges from './charges.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
+import { applyOutcomes, canApply } from './outcomes.mjs';
 
 export const PACK_NAME = 'dogmaliter-skills';
 const PACK_ID = `world.${PACK_NAME}`;
@@ -147,7 +151,8 @@ function available(actor, cost) {
     // Out of combat charges are not spent: as good as endless.
     return charge.limited && charges.inCombat(actor) ? charge.value : Infinity;
   }
-  return Number(actor.findAttribute(cost.name)?.value) || 0;
+  // What is stored: an effect's bonus is not there to be spent.
+  return Number(actor.findAttribute(cost.name)?.base) || 0;
 }
 
 /**
@@ -223,6 +228,7 @@ export async function useSkill(actor, item) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.CannotPay', { name: item.name, list: short.map((c) => c.label).join(', ') }));
     return false;
   }
+  if (!canApply(actor, item)) return false;
 
   // The roll: the skill's formula, with the actor's roll data (@Attribute), and
   // the multiplier asked for when the skill says so. Asked before paying, so
@@ -282,7 +288,8 @@ export async function useSkill(actor, item) {
       }
       const attribute = actor.findAttribute(cost.name);
       const path = `system.attributes.${attribute.id}.value`;
-      const current = path in update ? update[path] : attribute.value;
+      // What is stored: an effect's bonus is not there to be spent.
+      const current = path in update ? update[path] : attribute.base;
       update[path] = String((Number(current) || 0) - cost.amount);
       spends.push({
         id: foundry.utils.randomID(),
@@ -310,6 +317,9 @@ export async function useSkill(actor, item) {
     logNote(actor, game.i18n.format('DOGMALITER.Skills.LogCooldown', { name: item.name, turns: cooldown }));
   }
 
+  // Effects, cooldowns reset - in combat only.
+  const outcomeLines = await applyOutcomes(actor, item);
+
   const tags = item.system.tags ?? [];
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -321,6 +331,7 @@ export async function useSkill(actor, item) {
         ${tags.length ? `<p class="dl-skill-card-tags">${tags.map((t) => `<span>${escape(t)}</span>`).join('')}</p>` : ''}
         ${paidLabels.length ? `<p><strong>${escape(game.i18n.localize('DOGMALITER.Skills.Paid'))}:</strong> ${paidLabels.map(escape).join(', ')}</p>` : ''}
         ${roll ? `<div class="dl-skill-card-roll">${await roll.render()}</div>` : ''}
+        ${outcomeLines.length ? `<ul class="dl-skill-card-outcomes">${outcomeLines.map((line) => `<li>${escape(line)}</li>`).join('')}</ul>` : ''}
         <div class="dl-skill-card-text">${item.system.description ?? ''}</div>
       </div>`,
   });
@@ -422,13 +433,12 @@ export async function restoreSpends(actor, combatId = null) {
   if (!due.length) return 0;
   const update = { 'flags.dogmaliter.spends': spends.filter((spend) => !due.includes(spend)) };
   for (const spend of due) {
-    const attribute = actor.system.attributes?.[spend.attribute]?.name !== undefined
-      ? { id: spend.attribute, value: actor.system.attributes[spend.attribute].value }
-      : actor.findAttribute(spend.name);
-    // The attribute is gone: nothing to give back to.
+    // By id, or by name if it was made anew; gone: nothing to give back to.
+    const attribute = actor.attributeList.find((a) => a.id === spend.attribute) ?? actor.findAttribute(spend.name);
     if (!attribute) continue;
     const path = `system.attributes.${attribute.id}.value`;
-    const current = path in update ? update[path] : attribute.value;
+    // As stored (`base`): a skill effect's bonus must not be written in.
+    const current = path in update ? update[path] : attribute.base;
     update[path] = String((Number(current) || 0) + Number(spend.amount));
   }
   await actor.update(update, { dogmaliterReason: game.i18n.localize('DOGMALITER.Skills.LogRestored') });

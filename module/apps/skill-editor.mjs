@@ -2,17 +2,19 @@
  * One skill being made or edited (module/rules/skills.mjs), in a window of
  * its own - opened from the skill library (module/apps/skill-library.mjs):
  * name, picture, description, tags, folder, roll, cooldown, sound, cost,
- * requirements. "Save" writes it to the skills compendium (making the
+ * requirements, outcomes (module/rules/outcomes.mjs). "Save" writes it to the skills compendium (making the
  * compendium the first time) and closes; the copies characters have follow
  * by themselves.
  *
  * The fields carry `data-draft` - the path of their value in the draft - and
  * the draft follows them as they are typed in; the window is only redrawn
- * when rows come or go, or a cost's kind changes what it needs.
+ * when rows come or go, or a cost's or an outcome's kind changes what it
+ * needs.
  */
 
 import { SKILL_IMG, costDuration, ensurePack, pack } from '../rules/skills.mjs';
 import { playSound } from '../audio/triggers.mjs';
+import { findStatus, statusList } from '../rules/outcomes.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -22,7 +24,21 @@ const Picker = () => foundry.applications?.apps?.FilePicker?.implementation ?? F
 /** A new skill's fields. */
 const blankDraft = (folder = '') => ({
   name: '', img: SKILL_IMG, description: '', tags: '', folder, cost: [], requirements: [],
-  roll: '', askMultiplier: false, cooldown: 0, sound: '', soundVolume: 0.8,
+  roll: '', askMultiplier: false, cooldown: 0, sound: '', soundVolume: 0.8, outcomes: [],
+});
+
+/** An outcome row: the fields of every kind, so changing the kind loses nothing. */
+const blankOutcome = (outcome = {}) => ({
+  type: outcome.type in CONFIG.DOGMALITER.outcomeTypes ? outcome.type : 'effect',
+  target: outcome.target in CONFIG.DOGMALITER.outcomeTargets ? outcome.target : 'self',
+  status: outcome.status ?? '',
+  name: outcome.name ?? '',
+  img: outcome.img ?? '',
+  turns: Number(outcome.turns) || 1,
+  mods: (outcome.mods ?? []).map((mod) => ({ name: mod.name ?? '', amount: Number(mod.amount) || 0 })),
+  scope: outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all',
+  value: outcome.value ?? '',
+  reduce: Math.max(0, Number(outcome.reduce) || 0),
 });
 
 /** Plain text (the draft's description) as HTML paragraphs, and back. */
@@ -71,6 +87,9 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     actions: {
       costAdd: DogmaLiterSkillEditor.#onCostAdd,
       reqAdd: DogmaLiterSkillEditor.#onReqAdd,
+      outcomeAdd: DogmaLiterSkillEditor.#onOutcomeAdd,
+      modAdd: DogmaLiterSkillEditor.#onModAdd,
+      outcomeImgPick: DogmaLiterSkillEditor.#onOutcomeImgPick,
       rowRemove: DogmaLiterSkillEditor.#onRowRemove,
       imgPick: DogmaLiterSkillEditor.#onImgPick,
       soundPick: DogmaLiterSkillEditor.#onSoundPick,
@@ -110,6 +129,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       soundVolume: Number(item.system.soundVolume ?? 0.8),
       cost: foundry.utils.deepClone(item.system.cost ?? []).map((cost) => ({ key: cost.key, name: cost.name ?? '', amount: Number(cost.amount) || 1, duration: costDuration(cost) })),
       requirements: foundry.utils.deepClone(item.system.requirements ?? []).map((r) => ({ name: r.name ?? '', op: r.op || '>=', min: Number(r.min) || 0 })),
+      outcomes: foundry.utils.deepClone(item.system.outcomes ?? []).map(blankOutcome),
     };
   }
 
@@ -125,11 +145,25 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         editing: !!this.uuid,
         cost: draft.cost.map((cost, index) => ({ ...cost, index, isAttribute: cost.key === 'attribute' })),
         requirements: draft.requirements.map((requirement, index) => ({ ...requirement, index })),
+        outcomes: draft.outcomes.map((outcome, index) => ({
+          ...outcome,
+          index,
+          isEffect: outcome.type === 'effect',
+          isCustom: !findStatus(outcome.status),
+          needsValue: outcome.scope !== 'all',
+          shownImg: findStatus(outcome.status)?.img || outcome.img || draft.img || SKILL_IMG,
+          mods: outcome.mods.map((mod, modIndex) => ({ ...mod, index: modIndex })),
+        })),
       },
       folderChoices: Object.fromEntries(folders.map((folder) => [folder.id, folder.name])),
       opChoices: CONFIG.DOGMALITER.requirementOps,
       durationChoices: CONFIG.DOGMALITER.costDurations,
       costChoices: Object.fromEntries(Object.entries(CONFIG.DOGMALITER.skillCosts).map(([key, { label }]) => [key, label])),
+      outcomeTypeChoices: Object.fromEntries(Object.entries(CONFIG.DOGMALITER.outcomeTypes).map(([key, { label }]) => [key, label])),
+      outcomeTargetChoices: CONFIG.DOGMALITER.outcomeTargets,
+      outcomeScopeChoices: CONFIG.DOGMALITER.outcomeScopes,
+      // The token HUD's statuses, by name.
+      statusChoices: Object.fromEntries(statusList().sort((a, b) => a.name.localeCompare(b.name)).map((status) => [status.id, status.name])),
       attributeNames: attributeNames(),
     });
   }
@@ -144,8 +178,8 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       const { type } = event.target;
       const value = type === 'checkbox' ? event.target.checked : type === 'number' ? Number(event.target.value) || 0 : event.target.value;
       foundry.utils.setProperty(this.#draft, path, value);
-      // A cost's kind decides whether it needs an attribute name: redraw then.
-      if (event.type === 'change' && path.endsWith('.key')) this.render();
+      // A cost's or an outcome's kind decides what fields it needs: redraw then.
+      if (event.type === 'change' && /\.(key|type|scope|status)$/.test(path)) this.render();
     };
     this.element.addEventListener('input', follow);
     this.element.addEventListener('change', follow);
@@ -165,9 +199,38 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     this.render();
   }
 
-  /** Remove a cost or requirement row (data-list: cost | requirements, data-index). */
+  /** A new outcome: an effect with the first of the token's statuses. */
+  static #onOutcomeAdd() {
+    this.#draft.outcomes.push(blankOutcome({ status: statusList()[0]?.id ?? '' }));
+    this.render();
+  }
+
+  /** A modifier for an effect outcome (data-index: the outcome). */
+  static #onModAdd(event, target) {
+    this.#draft.outcomes[Number(target.dataset.index)]?.mods.push({ name: '', amount: 1 });
+    this.render();
+  }
+
+  /** An effect outcome's own picture (data-index: the outcome). */
+  static #onOutcomeImgPick(event, target) {
+    const outcome = this.#draft.outcomes[Number(target.dataset.index)];
+    if (!outcome) return;
+    new (Picker())({
+      type: 'image',
+      current: outcome.img || this.#draft.img,
+      callback: (path) => {
+        outcome.img = path;
+        this.render();
+      },
+    }).render(true);
+  }
+
+  /**
+   * Remove a row (data-list: the path of its list in the draft - cost,
+   * requirements, outcomes, outcomes.0.mods; data-index).
+   */
   static #onRowRemove(event, target) {
-    this.#draft[target.dataset.list]?.splice(Number(target.dataset.index), 1);
+    foundry.utils.getProperty(this.#draft, target.dataset.list)?.splice(Number(target.dataset.index), 1);
     this.render();
   }
 
@@ -232,6 +295,31 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
           op: requirement.op in CONFIG.DOGMALITER.requirementOps ? requirement.op : '>=',
           min: Number(requirement.min) || 0,
         })),
+      outcomes: draft.outcomes
+        .map((outcome) => {
+          const base = { type: outcome.type, target: outcome.target in CONFIG.DOGMALITER.outcomeTargets ? outcome.target : 'self' };
+          if (outcome.type === 'effect') {
+            const status = findStatus(outcome.status)?.id ?? '';
+            return {
+              ...base,
+              status,
+              name: status ? '' : outcome.name.trim(),
+              img: status ? '' : outcome.img.trim(),
+              turns: Math.max(1, Math.round(Number(outcome.turns) || 1)),
+              mods: outcome.mods
+                .filter((mod) => mod.name.trim() && Number(mod.amount))
+                .map((mod) => ({ name: mod.name.trim(), amount: Number(mod.amount) })),
+            };
+          }
+          if (outcome.type === 'resetCooldown') {
+            const scope = outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all';
+            const value = scope === 'all' ? '' : outcome.value.trim();
+            const reduce = Math.max(0, Math.round(Number(outcome.reduce) || 0));
+            return scope === 'all' || value ? { ...base, scope, value, reduce } : null;
+          }
+          return null;
+        })
+        .filter(Boolean),
       tags: [...new Set(draft.tags.split(',').map((tag) => tag.trim()).filter(Boolean))],
       roll,
       askMultiplier: !!roll && !!draft.askMultiplier,

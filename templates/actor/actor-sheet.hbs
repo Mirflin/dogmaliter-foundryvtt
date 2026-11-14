@@ -147,9 +147,12 @@
         {{else}}<span></span>{{/if}}
         <input type="text" name="system.attributes.{{attr.id}}.name" value="{{attr.name}}"
                placeholder="{{localize 'DOGMALITER.Sheet.AttributeName'}}" spellcheck="false"/>
-        <input type="text" name="system.attributes.{{attr.id}}.value" value="{{attr.value}}"
+        {{!-- The field is what is stored; a skill effect's bonus sits beside it,
+              or the sheet would save it into the value. --}}
+        <input type="text" name="system.attributes.{{attr.id}}.value" value="{{attr.base}}"
                placeholder="{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}" data-dtype="String" spellcheck="false"/>
         <div class="r20-attr-max">
+          {{#if attr.bonusLabel}}<span class="r20-attr-bonus {{#if (lt attr.bonus 0)}}is-bad{{/if}}">{{attr.bonusLabel}}</span>{{/if}}
           <span class="r20-attr-slash" aria-hidden="true">/</span>
           <input type="text" name="system.attributes.{{attr.id}}.max" value="{{attr.max}}"
                  placeholder="{{localize 'DOGMALITER.Sheet.AttributeMax'}}" data-dtype="String" spellcheck="false"/>
@@ -243,6 +246,24 @@
           </select>
         </div>
       {{/if}}
+      {{#if skillEffects.length}}
+        <div class="r20-effects">
+          <span class="r20-label">{{localize 'DOGMALITER.Outcome.ActiveEffects'}}</span>
+          {{#each skillEffects as |effect|}}
+            <span class="r20-effect" data-effect-id="{{effect.id}}" title="{{effect.tooltip}}">
+              <img src="{{effect.img}}" alt=""/>
+              <span class="r20-effect-name">{{effect.name}}</span>
+              <span class="r20-effect-turns"><i class="fas fa-hourglass-half"></i> {{effect.turns}}</span>
+              {{#if effect.mods}}<span class="r20-effect-mods">{{effect.mods}}</span>{{/if}}
+              {{#if @root.editable}}
+                <button type="button" class="r20-icon-button" data-action="effect-remove"
+                        title="{{localize 'DOGMALITER.Outcome.RemoveEffect'}}"
+                        aria-label="{{localize 'DOGMALITER.Outcome.RemoveEffect'}}"><i class="fas fa-xmark"></i></button>
+              {{/if}}
+            </span>
+          {{/each}}
+        </div>
+      {{/if}}
       <ol class="r20-skill-list">
         {{#each skills as |skill|}}
           <li class="r20-skill {{#unless skill.canUse}}is-blocked{{/unless}}" data-item-id="{{skill.id}}"
@@ -261,7 +282,7 @@
                         aria-label="{{localize 'DOGMALITER.Skills.Remove'}}"><i class="fas fa-trash"></i></button>
               {{/if}}
             </div>
-            {{#if (or skill.costs.length skill.requirements.length skill.roll skill.cooldownLabel)}}
+            {{#if (or skill.costs.length skill.requirements.length skill.roll skill.cooldownLabel skill.outcomes.length)}}
               <div class="r20-skill-meta">
                 {{#if skill.cooldown}}<span class="r20-chip is-bad"><i class="fas fa-hourglass-half"></i> {{localize 'DOGMALITER.Skills.CooldownLeft'}}: {{skill.cooldown}}</span>
                 {{else if skill.cooldownLabel}}<span class="r20-chip"><i class="fas fa-hourglass-half"></i> {{skill.cooldownLabel}}</span>{{/if}}
@@ -269,6 +290,10 @@
                 {{#if skill.costs.length}}
                   <span class="r20-label">{{localize 'DOGMALITER.Skills.Cost'}}</span>
                   {{#each skill.costs as |cost|}}<span class="r20-chip {{#unless cost.ok}}is-bad{{/unless}}">{{cost.label}}</span>{{/each}}
+                {{/if}}
+                {{#if skill.outcomes.length}}
+                  <span class="r20-label" title="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}">{{localize 'DOGMALITER.Outcome.Title'}}</span>
+                  {{#each skill.outcomes as |outcome|}}<span class="r20-chip r20-chip--outcome" title="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}"><i class="{{outcome.icon}}"></i> {{outcome.label}}</span>{{/each}}
                 {{/if}}
                 {{#if skill.requirements.length}}
                   <span class="r20-label">{{localize 'DOGMALITER.Skills.Requirements'}}</span>

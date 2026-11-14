@@ -1147,6 +1147,58 @@
 .dogmaliter .r20-chip--roll {
   color: #e3c56b;
 }
+.dogmaliter .r20-chip--outcome {
+  color: #b48ce0;
+}
+/* Skill effects (module/rules/outcomes.mjs): above the skills, and an
+   attribute's bonus beside its field. */
+.dogmaliter .r20-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.dogmaliter .r20-effects .r20-label {
+  margin: 0 4px 0 0;
+}
+.dogmaliter .r20-effect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  background: #23292d;
+  border: 1px solid #6c4f8f;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.dogmaliter .r20-effect img {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 3px;
+}
+.dogmaliter .r20-effect .r20-icon-button {
+  width: 20px;
+  height: 20px;
+}
+.dogmaliter .r20-effect-name {
+  font-weight: 700;
+}
+.dogmaliter .r20-effect-turns,
+.dogmaliter .r20-effect-mods {
+  color: #8c9ba4;
+  font-size: 11px;
+}
+.dogmaliter .r20-attr-bonus {
+  flex: 0 0 auto;
+  color: #3fbf6f;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dogmaliter .r20-attr-bonus.is-bad {
+  color: #e06b72;
+}
 .dogmaliter.dl-panel .window-content {
   display: flex;
   flex-direction: column;
@@ -1642,6 +1694,12 @@
 .dogmaliter .dl-attr-max {
   color: #8c9ba4;
   font-size: 12px;
+  white-space: nowrap;
+}
+.dogmaliter .dl-attr-bonus {
+  color: #b48ce0;
+  font-size: 11px;
+  font-weight: 700;
   white-space: nowrap;
 }
 .dogmaliter .dl-bar {
@@ -2154,6 +2212,31 @@
 }
 .dogmaliter .dl-skill-chip--roll {
   color: #e3c56b;
+}
+.dogmaliter .dl-skill-chip--outcome {
+  color: #b48ce0;
+}
+.dogmaliter .dl-skill-outcome {
+  margin-bottom: 6px;
+  padding: 6px 6px 0;
+  border-left: 2px solid #6c4f8f;
+}
+.dogmaliter .dl-skill-outcome > .dl-button {
+  margin-bottom: 6px;
+}
+.dogmaliter .dl-skill-line--nested {
+  margin-left: 24px;
+}
+.dogmaliter .dl-skill-img-pick--small {
+  width: 30px;
+  height: 30px;
+}
+.dogmaliter .dl-skill-status-img {
+  display: inline-block;
+  cursor: default;
+}
+.dogmaliter .dl-skill-status-img:hover {
+  border-color: #37424a;
 }
 .dogmaliter .dl-skill-volume {
   flex: 0 0 90px;
@@ -2678,6 +2761,10 @@
 
 .dl-skill-card-roll {
   margin: 6px 0;
+}
+.dl-skill-card-outcomes {
+  margin: 4px 0;
+  padding-left: 18px;
 }
 
 /* Talent trees (module/rules/talents.mjs) - plain CSS, selectors carry .dogmaliter themselves */

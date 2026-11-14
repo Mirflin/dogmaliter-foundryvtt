@@ -10,7 +10,9 @@
  *   skills     what skills spent of it (`flags.dogmaliter.spends`,
  *              module/rules/skills.mjs), one line per skill and duration:
  *              until the combat ends, or for good
- *   effects    active effects changing it (the difference between the
+ *   effects    skill effects adding to it while they last (module/rules/
+ *              outcomes.mjs - one line each, with the turns left), and any
+ *              other active effect (the rest of the difference between the
  *              stored value and the prepared one)
  *   total      what the sheet shows
  *
@@ -21,6 +23,7 @@
 
 import { getTree, progress } from './talents.mjs';
 import { spendsOf } from './skills.mjs';
+import { skillEffects } from './outcomes.mjs';
 
 const lower = (text) => String(text ?? '').trim().toLowerCase();
 const isNumber = (value) => value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value));
@@ -78,6 +81,26 @@ export function valueShares(actor) {
   return shares;
 }
 
+/**
+ * The skill effects adding to an attribute's value:
+ * [{kind: 'effect', label, sub, amount}].
+ */
+function skillEffectShares(actor, path) {
+  const id = /^system\.attributes\.([^.]+)\.value$/.exec(path)?.[1];
+  const name = lower(actor.system.attributes?.[id]?.name);
+  if (!name) return [];
+  const rows = [];
+  for (const effect of skillEffects(actor)) {
+    if (effect.disabled) continue;
+    const data = effect.getFlag('dogmaliter', 'skillEffect') ?? {};
+    const amount = (data.mods ?? []).filter((mod) => lower(mod?.name) === name).reduce((sum, mod) => sum + num(mod.amount), 0);
+    if (!amount) continue;
+    const turns = num(data.turns);
+    rows.push({ kind: 'effect', label: effect.name, sub: game.i18n.format('DOGMALITER.Outcome.TurnsLeft', { turns }), amount });
+  }
+  return rows;
+}
+
 /** The active effects that change `path` on this actor. */
 function effectsOn(actor, path) {
   return (actor.appliedEffects ?? []).filter((effect) => (effect.system?.changes ?? effect.changes ?? []).some((change) => change?.key === path)).map((effect) => effect.name);
@@ -95,13 +118,16 @@ export function breakdown(actor, path, shares = valueShares(actor)) {
   const total = foundry.utils.getProperty(actor, path);
   const sources = (shares.get(path) ?? []).filter((entry) => entry.amount);
   const numeric = isNumber(stored) || stored === '' || stored === undefined;
-  const effectAmount = isNumber(total) && isNumber(stored) ? round(Number(total) - Number(stored)) : 0;
+  const fromSkills = skillEffectShares(actor, path);
+  // Whatever else is between the stored value and the prepared one: other active effects.
+  const difference = isNumber(total) && isNumber(stored) ? Number(total) - Number(stored) : 0;
+  const effectAmount = round(difference - fromSkills.reduce((sum, entry) => sum + entry.amount, 0));
   const effectNames = effectsOn(actor, path);
   return {
     numeric,
     base: numeric ? round(num(stored) - sources.reduce((sum, entry) => sum + entry.amount, 0)) : stored,
     total: total ?? '',
-    sources,
+    sources: [...sources, ...fromSkills],
     effects: { names: effectNames, amount: effectAmount, shown: !!effectAmount || effectNames.length > 0 },
   };
 }
@@ -115,7 +141,7 @@ function section(title, data) {
   } else {
     rows.push(row('DOGMALITER.Sheet.BreakdownBase', data.base, 'is-base'));
     for (const entry of data.sources) {
-      const icon = entry.kind === 'skill' ? 'fa-book' : 'fa-sitemap';
+      const icon = { skill: 'fa-book', effect: 'fa-wand-sparkles' }[entry.kind] ?? 'fa-sitemap';
       rows.push(
         `<div class="dl-stat-tip-row is-${entry.kind}"><span><i class="fa-solid ${icon}" inert></i> ${escape(entry.label)}<small>${escape(entry.sub)}</small></span><b>${signed(entry.amount)}</b></div>`
       );

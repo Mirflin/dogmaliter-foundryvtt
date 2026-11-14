@@ -9,7 +9,7 @@
  *   skills     bottom left, above the charges: the actor's skills as
  *              squares, two to a row, in a tall panel of a fixed height
  *              (there even with no skills), scrolling when there are many; the name
- *              on hover, the turns of cooldown on the square; a click uses it
+ *              and what it does on hover, the turns of cooldown on the square; a click uses it
  *              (module/rules/skills.mjs).
  *   charges    bottom left, above the players list: Атака, Блок, Уворот
  *              (module/rules/charges.mjs) - those it has with a max. - / +
@@ -25,6 +25,7 @@
 
 import * as charges from '../rules/charges.mjs';
 import { check as checkSkill, useSkill } from '../rules/skills.mjs';
+import { outcomeChips } from '../rules/outcomes.mjs';
 
 const PANELS = {
   resources: {
@@ -119,7 +120,9 @@ async function render() {
     .map((item) => {
       const state = checkSkill(actor, item);
       const cost = state.costs.map((c) => c.label).join(', ');
-      return { id: item.id, name: item.name, img: item.img, cooldown: state.cooldown, canUse: state.canUse, tooltip: cost ? `${item.name} — ${cost}` : item.name };
+      const outcomes = outcomeChips(item).map((o) => o.label).join('; ');
+      const tooltip = [cost ? `${item.name} — ${cost}` : item.name, outcomes].filter(Boolean).join(' · ');
+      return { id: item.id, name: item.name, img: item.img, cooldown: state.cooldown, canUse: state.canUse, tooltip };
     });
   // Shown for any selected actor, with no skills too: the panel keeps its place and size.
   await draw(PANELS.skills, actor ? { ...base, skills } : null);
@@ -197,6 +200,12 @@ export function registerTokenResources() {
   for (const hook of ['createItem', 'updateItem', 'deleteItem']) {
     Hooks.on(hook, (item) => {
       if (item.parent?.getActiveTokens?.().some((token) => token.controlled)) refresh();
+    });
+  }
+  // A skill effect's bonus can meet a skill's requirement, or stop meeting it.
+  for (const hook of ['createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect']) {
+    Hooks.on(hook, (effect) => {
+      if (effect.parent?.getActiveTokens?.().some((token) => token.controlled)) refresh();
     });
   }
   // Combat starting or ending changes what charges and cooldowns count.

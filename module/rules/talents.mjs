@@ -548,7 +548,8 @@ function applyBonuses(actor, bonuses, sign, work) {
       // Taking back from an attribute that is gone: nothing to take.
       if (!existing && sign < 0) continue;
       entry = existing
-        ? { id: existing.id, name: existing.name, value: existing.value, max: existing.max, created: false }
+        // As stored (`base`): a skill effect's bonus must not be written in.
+        ? { id: existing.id, name: existing.name, value: existing.base ?? existing.value, max: existing.max, created: false }
         : { id: foundry.utils.randomID(), name, value: '', max: '', created: true };
     }
     if (doValue) entry.value = String(num(entry.value) + amount);

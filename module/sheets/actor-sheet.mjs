@@ -10,8 +10,14 @@
  *                 and delete each one. "Send" fires the
  *                 `dogmaliter.sendItem` hook (see `_onItemSend`).
  *   Skills      - the actor's skills (module/rules/skills.mjs): cost,
- *                 requirements (met or not), tags, description; "Use" pays
- *                 and posts it. A skill dropped on the sheet - from the
+ *                 requirements (met or not), tags, outcomes, description;
+ *                 "Use" pays and posts it. Above them, the skill effects the
+ *                 actor has in combat (module/rules/outcomes.mjs), with the
+ *                 turns left.
+ *
+ * An attribute's field shows the value as stored; a skill effect's bonus is
+ * shown beside it, not in it - the sheet saves every field at once, and the
+ * bonus would be saved with it. A skill dropped on the sheet - from the
  *                 compendium, the GM panel - is added once, not twice.
  *   Talents     - the talent trees the GM gave this actor
  *                 (module/rules/talents.mjs): points left, what is learnt,
@@ -42,6 +48,7 @@ import { check as checkSkill, cooldownLabel, giveSkill, rollLabel, useSkill } fr
 import { concealed, revealedIn, pointsFor, pointsIn, ranksIn, spentIn, textHtml, treesOf } from '../rules/talents.mjs';
 import { openTalentViewer } from '../apps/talent-viewer.mjs';
 import { attributeTooltip, resourceTooltip, valueShares } from '../rules/stat-breakdown.mjs';
+import { effectInfo, outcomeChips, removeEffect, skillEffects } from '../rules/outcomes.mjs';
 
 /** The description's field, which is also the name of its editor on the sheet. */
 const DESCRIPTION = 'system.biography';
@@ -85,13 +92,20 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     // what its value is made of: the base, each talent's bonus, effects
     // (module/rules/stat-breakdown.mjs).
     const shares = valueShares(actor);
-    const withTooltip = (attribute) => ({ ...attribute, tooltip: attributeTooltip(actor, attribute, shares) });
+    // The value field shows what is stored; a skill effect's bonus is shown
+    // beside it (module/rules/outcomes.mjs).
+    const withTooltip = (attribute) => ({
+      ...attribute,
+      bonusLabel: attribute.bonus ? `(${attribute.bonus > 0 ? '+' : ''}${attribute.bonus})` : '',
+      tooltip: attributeTooltip(actor, attribute, shares),
+    });
     const ordered = actor.orderedAttributes;
     context.attributeGroups = Object.entries(CONFIG.DOGMALITER.attributeGroups)
       .map(([key, group]) => ({ key, ...group, rows: ordered[key].map(withTooltip) }))
       .filter((group) => group.rows.length);
     context.attributes = ordered.other.map(withTooltip);
     context.resources = actor.resourceList.map((resource) => ({ ...resource, tooltip: resourceTooltip(actor, resource.key, shares) }));
+    context.skillEffects = skillEffects(actor).map(effectInfo);
     // Who sees a resource's bar above the token, and the number on it.
     context.viewerChoices = {
       none: 'DOGMALITER.Sheet.ShowNone',
@@ -125,6 +139,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
           search: [item.name, (item.system.tags ?? []).join(' '), item.system.description ?? ''].join(' ').replace(/<[^>]+>/g, ' '),
           roll: rollLabel(item),
           cooldownLabel: cooldownLabel(item),
+          outcomes: outcomeChips(item),
           ...checkSkill(actor, item),
           description: await TextEditorImpl.enrichHTML(item.system.description ?? '', { relativeTo: item }),
         }))
@@ -247,6 +262,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     html.on('click', '[data-action="item-send"]', this._onItemSend.bind(this));
     html.on('click', '[data-action="item-delete"]', this._onItemDelete.bind(this));
     html.on('click', '[data-action="skill-use"]', this._onSkillUse.bind(this));
+    html.on('click', '[data-action="effect-remove"]', this._onEffectRemove.bind(this));
     html.on('click', '[data-action="stat-roll"]', this._onStatRoll.bind(this));
     html.on('click', '[data-action="reaction-roll"]', this._onReactionRoll.bind(this));
     this._activateAttributeDrag(html[0] ?? html);
@@ -430,6 +446,16 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     event.preventDefault();
     const item = this._inventoryItem(event);
     if (item) await useSkill(this.actor, item);
+  }
+
+  /**
+   * End a skill effect before its turns run out.
+   * @param {Event} event
+   */
+  async _onEffectRemove(event) {
+    event.preventDefault();
+    const id = event.currentTarget.closest('[data-effect-id]')?.dataset.effectId;
+    if (id) await removeEffect(this.actor, id);
   }
 
   /**

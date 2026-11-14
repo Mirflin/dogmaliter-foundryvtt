@@ -22,6 +22,13 @@
  * (edited on the GM panel), unless it is created with attributes of its own
  * (a copy, an import).
  *
+ * Skill effects (module/rules/outcomes.mjs) add to attributes while they
+ * last - in the prepared data only: `system.attributes.<id>.value` is the
+ * value with them, `_source` keeps the stored one. `attributeList` gives
+ * both (`value`, `base`) and the difference (`bonus`). Anything that
+ * changes a value by some amount starts from `base`, or the bonus would be
+ * stored and outlast the effect.
+ *
  * @extends {Actor}
  */
 export class DogmaLiterActor extends Actor {
@@ -64,6 +71,28 @@ export class DogmaLiterActor extends Actor {
       await this.update(Object.fromEntries(missing.map(([id, attribute]) => [`system.attributes.${id}`, attribute])));
     }
     return missing.length;
+  }
+
+  /** @override - the skill effects' modifiers on top of the attributes. */
+  prepareDerivedData() {
+    super.prepareDerivedData();
+    this.attributeBonus = {};
+    const attributes = this.system.attributes ?? {};
+    for (const effect of this.effects ?? []) {
+      const data = effect.flags?.dogmaliter?.skillEffect;
+      if (!data || effect.disabled) continue;
+      for (const mod of data.mods ?? []) {
+        const amount = Number(mod?.amount);
+        const wanted = String(mod?.name ?? '').trim().toLowerCase();
+        const id = Object.keys(attributes).find((key) => String(attributes[key]?.name ?? '').trim().toLowerCase() === wanted);
+        if (!id || !amount) continue;
+        // Only a number can take a bonus.
+        const value = Number(attributes[id].value);
+        if (attributes[id].value === '' || !Number.isFinite(value)) continue;
+        attributes[id].value = String(value + amount);
+        this.attributeBonus[id] = (this.attributeBonus[id] ?? 0) + amount;
+      }
+    }
   }
 
   /**
@@ -120,7 +149,8 @@ export class DogmaLiterActor extends Actor {
 
   /**
    * The actor's attributes in the order they were added, as
-   * `[{id, name, value, max, key}]`.
+   * `[{id, name, value, max, key, base, bonus}]`: `value` with the skill
+   * effects' bonuses, `base` as stored, `bonus` the difference (0 for none).
    * @returns {object[]}
    */
   get attributeList() {
@@ -129,13 +159,18 @@ export class DogmaLiterActor extends Actor {
       // under system.attributes (the template's old `level`, say) is not an
       // attribute the player added, and is left alone.
       .filter(([, attribute]) => attribute && typeof attribute === 'object' && 'name' in attribute)
-      .map(([id, attribute]) => ({
-        id,
-        name: attribute.name ?? '',
-        value: attribute.value ?? '',
-        max: attribute.max ?? '',
-        key: this.constructor.attributeKey(attribute.name),
-      }));
+      .map(([id, attribute]) => {
+        const bonus = this.attributeBonus?.[id] ?? 0;
+        return {
+          id,
+          name: attribute.name ?? '',
+          value: attribute.value ?? '',
+          max: attribute.max ?? '',
+          key: this.constructor.attributeKey(attribute.name),
+          base: bonus ? this._source.system?.attributes?.[id]?.value ?? '' : attribute.value ?? '',
+          bonus,
+        };
+      });
   }
 
   /**

@@ -19,6 +19,9 @@
     {{#if skill.roll}}
       <p><strong>{{localize 'DOGMALITER.Skills.Roll'}}:</strong> <span class="dl-skill-chip">{{skill.roll}}</span></p>
     {{/if}}
+    {{#if skill.outcomes.length}}
+      <p><strong>{{localize 'DOGMALITER.Outcome.Title'}}:</strong> {{#each skill.outcomes as |outcome|}}<span class="dl-skill-chip">{{outcome}}</span>{{/each}}</p>
+    {{/if}}
     {{#if skill.tags.length}}
       <p><strong>{{localize 'DOGMALITER.Skills.Tags'}}:</strong> {{#each skill.tags as |tag|}}<span class="dl-skill-chip">{{tag}}</span>{{/each}}</p>
     {{/if}}

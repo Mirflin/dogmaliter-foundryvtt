@@ -591,6 +591,14 @@
   white-space: nowrap;
 }
 
+// A skill effect's bonus (module/rules/outcomes.mjs) - the field is the stored value.
+.dl-attr-bonus {
+  color: #b48ce0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .dl-bar {
   display: block;
   height: 4px;
@@ -1216,6 +1224,40 @@
 
 .dl-skill-chip--roll {
   color: #e3c56b;
+}
+
+.dl-skill-chip--outcome {
+  color: #b48ce0;
+}
+
+// One outcome in the skill editor, its modifiers indented under it.
+.dl-skill-outcome {
+  margin-bottom: 6px;
+  padding: 6px 6px 0;
+  border-left: 2px solid #6c4f8f;
+
+  > .dl-button {
+    margin-bottom: 6px;
+  }
+}
+
+.dl-skill-line--nested {
+  margin-left: 24px;
+}
+
+.dl-skill-img-pick--small {
+  width: 30px;
+  height: 30px;
+}
+
+// A token status's picture: shown, not picked.
+.dl-skill-status-img {
+  display: inline-block;
+  cursor: default;
+
+  &:hover {
+    border-color: $r20-line;
+  }
 }
 
 .dl-skill-volume {
