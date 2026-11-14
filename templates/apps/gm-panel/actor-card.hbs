@@ -45,7 +45,8 @@
         <label class="dl-attr {{#if attr.low}}is-low{{/if}}">
           <span class="dl-attr-name">{{attr.name}}</span>
           <span class="dl-attr-value">
-            <input type="text" value="{{attr.value}}" data-change="attribute" data-attribute-id="{{attr.id}}" spellcheck="false"/>
+            <input type="text" value="{{attr.value}}" data-change="attribute" data-attribute-id="{{attr.id}}" spellcheck="false"
+                   {{#if attr.temporary}}disabled data-tooltip="{{localize 'DOGMALITER.Outcome.TemporaryHint'}}"{{/if}}/>
             {{#if attr.bonus}}<span class="dl-attr-bonus" data-tooltip="{{localize 'DOGMALITER.Outcome.BonusHint'}}">{{attr.bonus}}</span>{{/if}}
             {{#if attr.max}}<span class="dl-attr-max">/ {{attr.max}}</span>{{/if}}
           </span>

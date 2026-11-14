@@ -141,6 +141,18 @@
           move by their grip, within their group - only the look changes.
           Hover a row: base + bonuses. --}}
     {{#*inline "r20AttrRow"}}
+      {{#if attr.temporary}}
+        {{!-- A skill effect's temporary attribute: not stored, so no fields
+              (the sheet saves every field); it goes when the effect ends. --}}
+        <li class="r20-attr-row is-temporary" data-tooltip-html="{{attr.tooltip}}" data-tooltip-class="dl-stat-tooltip">
+          <span class="r20-attr-temp-icon"><i class="fas fa-hourglass-half" inert></i></span>
+          <span class="r20-attr-temp-name">{{attr.name}}</span>
+          <span class="r20-attr-temp-value">{{attr.value}}</span>
+          <span class="r20-attr-temp-note">{{localize 'DOGMALITER.Outcome.Temporary'}}</span>
+          <code class="r20-attr-key">{{#if attr.key}}@{{attr.key}}{{else}}&mdash;{{/if}}</code>
+          <span></span>
+        </li>
+      {{else}}
       <li class="r20-attr-row" data-attribute-id="{{attr.id}}" data-tooltip-html="{{attr.tooltip}}" data-tooltip-class="dl-stat-tooltip">
         {{#if editable}}
           <span class="r20-attr-grip" data-attribute-grip draggable="true" aria-label="{{localize 'DOGMALITER.Sheet.AttributeMove'}}"><i class="fas fa-grip-vertical" inert></i></span>
@@ -164,6 +176,7 @@
                   aria-label="{{localize 'DOGMALITER.Sheet.DeleteAttribute'}}"><i class="fas fa-trash"></i></button>
         {{else}}<span></span>{{/if}}
       </li>
+      {{/if}}
     {{/inline}}
     <div class="tab r20-attributes" data-group="primary" data-tab="attributes">
       <div class="r20-attr-row r20-attr-headings">

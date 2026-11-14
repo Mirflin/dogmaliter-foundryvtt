@@ -120,7 +120,9 @@ export function breakdown(actor, path, shares = valueShares(actor)) {
   const numeric = isNumber(stored) || stored === '' || stored === undefined;
   const fromSkills = skillEffectShares(actor, path);
   // Whatever else is between the stored value and the prepared one: other active effects.
-  const difference = isNumber(total) && isNumber(stored) ? Number(total) - Number(stored) : 0;
+  // Nothing stored (a skill effect's temporary attribute) counts as 0.
+  const storedNumber = isNumber(stored) ? Number(stored) : stored === '' || stored === undefined ? 0 : null;
+  const difference = isNumber(total) && storedNumber !== null ? Number(total) - storedNumber : 0;
   const effectAmount = round(difference - fromSkills.reduce((sum, entry) => sum + entry.amount, 0));
   const effectNames = effectsOn(actor, path);
   return {

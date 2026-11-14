@@ -35,6 +35,7 @@ const blankOutcome = (outcome = {}) => ({
   name: outcome.name ?? '',
   img: outcome.img ?? '',
   turns: Number(outcome.turns) || 1,
+  amount: Number(outcome.amount) || 1,
   mods: (outcome.mods ?? []).map((mod) => ({ name: mod.name ?? '', amount: Number(mod.amount) || 0 })),
   scope: outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all',
   value: outcome.value ?? '',
@@ -149,6 +150,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
           ...outcome,
           index,
           isEffect: outcome.type === 'effect',
+          isAttribute: outcome.type === 'attribute',
           isCustom: !findStatus(outcome.status),
           needsValue: outcome.scope !== 'all',
           shownImg: findStatus(outcome.status)?.img || outcome.img || draft.img || SKILL_IMG,
@@ -310,6 +312,11 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
                 .filter((mod) => mod.name.trim() && Number(mod.amount))
                 .map((mod) => ({ name: mod.name.trim(), amount: Number(mod.amount) })),
             };
+          }
+          if (outcome.type === 'attribute') {
+            const name = outcome.name.trim();
+            const amount = Number(outcome.amount) || 0;
+            return name && amount ? { ...base, name, amount, turns: Math.max(1, Math.round(Number(outcome.turns) || 1)) } : null;
           }
           if (outcome.type === 'resetCooldown') {
             const scope = outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all';

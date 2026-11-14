@@ -434,7 +434,9 @@ export async function restoreSpends(actor, combatId = null) {
   const update = { 'flags.dogmaliter.spends': spends.filter((spend) => !due.includes(spend)) };
   for (const spend of due) {
     // By id, or by name if it was made anew; gone: nothing to give back to.
-    const attribute = actor.attributeList.find((a) => a.id === spend.attribute) ?? actor.findAttribute(spend.name);
+    const found = actor.attributeList.find((a) => a.id === spend.attribute) ?? actor.findAttribute(spend.name);
+    // Gone (or only a skill effect's temporary one): nothing to give back to.
+    const attribute = found?.temporary ? null : found;
     if (!attribute) continue;
     const path = `system.attributes.${attribute.id}.value`;
     // As stored (`base`): a skill effect's bonus must not be written in.

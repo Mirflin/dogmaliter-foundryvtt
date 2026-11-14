@@ -680,7 +680,11 @@
       "Reduce": "By turns",
       "ReduceHint": "How many turns to take off the cooldown; 0 ends it",
       "ReduceLabel": "Cooldown −{turns} t.: {what}",
-      "LogReduce": "Cooldown −{turns} turns: {list}"
+      "LogReduce": "Cooldown −{turns} turns: {list}",
+      "TypeAttribute": "Attribute for N turns",
+      "AttributeHint": "The attribute changes by the amount while it lasts; a target without that attribute has it while the effect lasts, and loses it after.",
+      "Temporary": "temporary",
+      "TemporaryHint": "A skill effect's temporary attribute - it goes when the effect ends"
     }
   },
   "TYPES": {

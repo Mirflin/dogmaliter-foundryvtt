@@ -9,6 +9,11 @@
  *       it off. `status` empty = an effect of the skill's own: `name` (empty:
  *       the skill's) and `img` (empty: its picture). `mods`, optional, add to
  *       attributes (by name) while it lasts.
+ *   {type: 'attribute', target, name, amount, turns}
+ *       an attribute (by name) changed by `amount` for `turns` turns - a
+ *       skill effect called "<name> +2" with that one modifier. A bearer
+ *       that has no such attribute has it while the effect lasts (with the
+ *       value `amount`): module/documents/actor.mjs, `prepareDerivedData`.
  *   {type: 'resetCooldown', target, scope, value, reduce}
  *       the target's skills on cooldown: every one (`all`), the ones with the
  *       tag `value` (`tag`), or the one named `value` (`name`) - their
@@ -91,6 +96,7 @@ export function outcomes(skill) {
   return (skill.system?.outcomes ?? []).filter((outcome) => {
     if (!outcome || !(outcome.type in CONFIG.DOGMALITER.outcomeTypes)) return false;
     if (outcome.type === 'effect') return Number(outcome.turns) > 0;
+    if (outcome.type === 'attribute') return Number(outcome.turns) > 0 && String(outcome.name ?? '').trim() && Number(outcome.amount);
     if (outcome.type === 'resetCooldown') return outcome.scope === 'all' || String(outcome.value ?? '').trim();
     return false;
   });
@@ -108,6 +114,10 @@ export function outcomeLabel(outcome, skill) {
     const name = findStatus(outcome.status)?.name ?? (String(outcome.name ?? '').trim() || skill?.name || '');
     const modText = modsLabel(outcome.mods);
     return `${game.i18n.format('DOGMALITER.Outcome.EffectLabel', { name, turns: Number(outcome.turns) })}${modText ? `: ${modText}` : ''}${target}`;
+  }
+  if (outcome.type === 'attribute') {
+    const name = `${String(outcome.name).trim()} ${signed(Number(outcome.amount))}`;
+    return `${game.i18n.format('DOGMALITER.Outcome.EffectLabel', { name, turns: Number(outcome.turns) })}${target}`;
   }
   const what = outcome.scope === 'all' ? game.i18n.localize('DOGMALITER.Outcome.ScopeAllShort') : String(outcome.value).trim();
   const reduce = Number(outcome.reduce) || 0;
@@ -304,6 +314,24 @@ export async function applyOutcomes(actor, item) {
             caster: actor.uuid,
             turns: Math.max(1, Math.round(Number(outcome.turns))),
             mods: mods(outcome.mods),
+          },
+        });
+      } else if (outcome.type === 'attribute') {
+        // A skill effect of its own, named after the change, with that one modifier.
+        const mod = { name: String(outcome.name).trim(), amount: Number(outcome.amount) };
+        const name = `${mod.name} ${signed(mod.amount)}`;
+        await onActor(target, 'effect', {
+          status: '',
+          name,
+          img: item.img,
+          origin: item.uuid,
+          description: name,
+          flag: {
+            key: `${source}|attribute:${lower(mod.name)}`,
+            skill: item.name,
+            caster: actor.uuid,
+            turns: Math.max(1, Math.round(Number(outcome.turns))),
+            mods: [mod],
           },
         });
       } else if (outcome.type === 'resetCooldown') {

@@ -27,7 +27,11 @@
  * value with them, `_source` keeps the stored one. `attributeList` gives
  * both (`value`, `base`) and the difference (`bonus`). Anything that
  * changes a value by some amount starts from `base`, or the bonus would be
- * stored and outlast the effect.
+ * stored and outlast the effect. A modifier for an attribute the actor does
+ * not have gives it one while the effect lasts - a *temporary* attribute
+ * (`temporary: true`, id `tmp…`, value = the modifier), in the prepared data
+ * only: nothing is stored, the sheet shows it read-only, and anything that
+ * writes an attribute treats it as missing.
  *
  * @extends {Actor}
  */
@@ -65,7 +69,7 @@ export class DogmaLiterActor extends Actor {
    */
   async addMissingAttributes() {
     const missing = Object.entries(this.constructor.defaultAttributeData()).filter(
-      ([, attribute]) => !this.findAttribute(attribute.name)
+      ([, attribute]) => !this.findAttribute(attribute.name) || this.findAttribute(attribute.name).temporary
     );
     if (missing.length) {
       await this.update(Object.fromEntries(missing.map(([id, attribute]) => [`system.attributes.${id}`, attribute])));
@@ -73,19 +77,37 @@ export class DogmaLiterActor extends Actor {
     return missing.length;
   }
 
+  /**
+   * The id a temporary attribute (see the top of this file) gets: the same
+   * for the same name every time, so the sheet keeps it in place.
+   * @param {string} name   lower-cased
+   * @returns {string}
+   */
+  static temporaryAttributeId(name) {
+    let hash = 0;
+    for (const char of name) hash = (Math.imul(hash, 31) + char.codePointAt(0)) >>> 0;
+    return `tmp${hash.toString(36)}`;
+  }
+
   /** @override - the skill effects' modifiers on top of the attributes. */
   prepareDerivedData() {
     super.prepareDerivedData();
     this.attributeBonus = {};
-    const attributes = this.system.attributes ?? {};
+    this.system.attributes ??= {};
+    const attributes = this.system.attributes;
     for (const effect of this.effects ?? []) {
       const data = effect.flags?.dogmaliter?.skillEffect;
       if (!data || effect.disabled) continue;
       for (const mod of data.mods ?? []) {
         const amount = Number(mod?.amount);
         const wanted = String(mod?.name ?? '').trim().toLowerCase();
-        const id = Object.keys(attributes).find((key) => String(attributes[key]?.name ?? '').trim().toLowerCase() === wanted);
-        if (!id || !amount) continue;
+        if (!wanted || !amount) continue;
+        let id = Object.keys(attributes).find((key) => String(attributes[key]?.name ?? '').trim().toLowerCase() === wanted);
+        // None by that name: one for as long as the effect lasts, starting at 0.
+        if (!id) {
+          id = this.constructor.temporaryAttributeId(wanted);
+          attributes[id] = { name: String(mod.name).trim(), value: '0', max: '', temporary: true };
+        }
         // Only a number can take a bonus.
         const value = Number(attributes[id].value);
         if (attributes[id].value === '' || !Number.isFinite(value)) continue;
@@ -169,6 +191,7 @@ export class DogmaLiterActor extends Actor {
           key: this.constructor.attributeKey(attribute.name),
           base: bonus ? this._source.system?.attributes?.[id]?.value ?? '' : attribute.value ?? '',
           bonus,
+          temporary: !!attribute.temporary,
         };
       });
   }
@@ -259,7 +282,8 @@ export class DogmaLiterActor extends Actor {
    */
   async updateAttribute(name, changes = {}) {
     const existing = this.findAttribute(name);
-    if (!existing) return this.addAttribute({ name, value: changes.value ?? '', max: changes.max ?? '' });
+    // A temporary one (a skill effect's) is not stored: a real one is made.
+    if (!existing || existing.temporary) return this.addAttribute({ name, value: changes.value ?? '', max: changes.max ?? '' });
     const update = {};
     for (const field of ['name', 'value', 'max']) {
       if (field in changes) update[`system.attributes.${existing.id}.${field}`] = changes[field];

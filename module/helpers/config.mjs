@@ -63,11 +63,12 @@ DOGMALITER.costDurations = {
 
 /**
  * What else using a skill does - in a started combat only
- * (module/rules/outcomes.mjs): an effect for some turns, or skills taken out
- * of their cooldown.
+ * (module/rules/outcomes.mjs): an effect for some turns, an attribute raised
+ * (or given) for some turns, or skills taken out of their cooldown.
  */
 DOGMALITER.outcomeTypes = {
   effect: { label: 'DOGMALITER.Outcome.TypeEffect', icon: 'fa-solid fa-wand-sparkles' },
+  attribute: { label: 'DOGMALITER.Outcome.TypeAttribute', icon: 'fa-solid fa-arrow-up-right-dots' },
   resetCooldown: { label: 'DOGMALITER.Outcome.TypeResetCooldown', icon: 'fa-solid fa-arrows-rotate' },
 };
 

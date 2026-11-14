@@ -4197,3 +4197,30 @@
 .dl-stat-tip-row.is-skill b {
   color: #ff9a8a;
 }
+
+/* A skill effect's temporary attribute (module/documents/actor.mjs) */
+.dogmaliter .r20-attr-row.is-temporary {
+  min-height: 32px;
+  padding: 2px 0;
+  border: 1px dashed rgba(143, 211, 255, 0.45);
+  border-radius: 4px;
+  background: rgba(143, 211, 255, 0.06);
+}
+.dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-icon {
+  display: flex;
+  justify-content: center;
+  color: #8fd3ff;
+}
+.dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-name,
+.dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-value {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-value {
+  color: #8fd3ff;
+}
+.dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-note {
+  color: #8c9ba4;
+  font-size: 11px;
+  font-style: italic;
+}

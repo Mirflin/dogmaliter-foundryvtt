@@ -166,6 +166,18 @@
           <button type="button" class="dl-button dl-button--small dl-button--quiet dl-skill-line--nested" data-action="modAdd" data-index="{{outcome.index}}">
             <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Outcome.AddMod'}}
           </button>
+        {{else if outcome.isAttribute}}
+          {{!-- An attribute changed for some turns; one the bearer lacks, they have meanwhile. --}}
+          <div class="dl-skill-line">
+            <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="outcomes.{{outcome.index}}.name" value="{{outcome.name}}" spellcheck="false"
+                   placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+            <input type="number" class="dl-skill-number" step="1" data-draft="outcomes.{{outcome.index}}.amount" value="{{outcome.amount}}"
+                   aria-label="{{localize 'DOGMALITER.Outcome.ModAmount'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.ModAmount'}}"/>
+            <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Turns'}}</span>
+            <input type="number" class="dl-skill-number" min="1" step="1" data-draft="outcomes.{{outcome.index}}.turns" value="{{outcome.turns}}"
+                   aria-label="{{localize 'DOGMALITER.Outcome.Turns'}}"/>
+          </div>
+          <p class="dl-hint dl-skill-line--nested">{{localize 'DOGMALITER.Outcome.AttributeHint'}}</p>
         {{else}}
           <div class="dl-skill-line">
             <select data-draft="outcomes.{{outcome.index}}.scope" aria-label="{{localize 'DOGMALITER.Outcome.Scope'}}">

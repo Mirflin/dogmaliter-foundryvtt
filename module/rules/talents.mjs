@@ -544,7 +544,9 @@ function applyBonuses(actor, bonuses, sign, work) {
     const key = `a:${lower(name)}`;
     let entry = work.get(key);
     if (!entry) {
-      const existing = actor.findAttribute(name);
+      const found = actor.findAttribute(name);
+      // A temporary attribute (a skill effect's) is not stored: as good as missing.
+      const existing = found?.temporary ? null : found;
       // Taking back from an attribute that is gone: nothing to take.
       if (!existing && sign < 0) continue;
       entry = existing
