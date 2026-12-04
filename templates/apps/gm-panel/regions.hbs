@@ -2,6 +2,10 @@
       carries data-region-id, each behavior row data-behavior-id; the controls
       in them act on that region / behavior. --}}
 <section class="dl-tab {{#if active}}active{{/if}}" data-tab="regions">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabRegions'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.RegionsIntro'}}</p>
+  </header>
   {{#if hasScene}}
 
     <div class="dl-card">

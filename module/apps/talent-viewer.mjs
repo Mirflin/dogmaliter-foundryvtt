@@ -21,9 +21,10 @@
  */
 
 import {
-  concealed, getTrees, iconHtml, isRevealed, revealedIn, setRevealed, learn, nodeStatus, optionLabel, pointsFor, ranksIn, refund, refundTalent, resetBranch, resetTree, rewardLabels, spentIn, textHtml, treesOf,
+  concealed, getTrees, iconHtml, isRevealed, linkOpenFor, revealedIn, setRevealed, learn, nodeStatus, optionLabel, pointsOf, ranksIn, refund, refundTalent, resetBranch, resetTree, rewardLabels, spentIn, textHtml, treesOf,
 } from '../rules/talents.mjs';
 import { TalentCanvas } from './talent-canvas.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const escape = (text) => foundry.utils.escapeHTML(String(text ?? ''));
@@ -85,18 +86,20 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
     const trees = this.#trees();
     const tree = this.#tree();
     this.#treeId = tree?.id ?? null;
-    const shared = trees.some((t) => t.pool === 'shared');
+    const points = tree ? pointsOf(this.actor, tree) : { own: 0, shared: null, total: 0 };
     return Object.assign(context, {
       actorName: this.actor.name,
       actorImg: this.actor.img,
       isGM: game.user.isGM,
       editable: this.actor.isOwner,
-      tabs: trees.map((t) => ({ id: t.id, name: t.name, active: t.id === tree?.id, own: t.pool === 'own', points: t.pool === 'own' ? pointsFor(this.actor, t) : null })),
+      // Each tree's own points on its tab.
+      tabs: trees.map((t) => ({ id: t.id, name: t.name, active: t.id === tree?.id, points: pointsOf(this.actor, t).own })),
       tree,
       description: tree?.description ? textHtml(tree.description) : '',
-      points: tree ? pointsFor(this.actor, tree) : 0,
+      points: points.total,
+      ownPoints: points.own,
+      sharedPoints: points.shared,
       poolOwn: tree?.pool === 'own',
-      sharedPoints: shared ? pointsFor(this.actor, { pool: 'shared' }) : null,
       spent: tree ? spentIn(this.actor, tree.id) : 0,
     });
   }
@@ -111,8 +114,8 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
     // Players do not see a hidden talent until what leads into it is learnt;
     // the GM sees it, marked, while it is still hidden from the player.
     const revealed = revealedIn(this.actor, tree.id);
-    const hide = concealed(tree, ranks, revealed);
-    const marked = new Set(tree.nodes.filter((n) => !isRevealed(tree, n, ranks, revealed)).map((n) => n.id));
+    const hide = concealed(tree, ranks, revealed, this.actor);
+    const marked = new Set(tree.nodes.filter((n) => !isRevealed(tree, n, ranks, revealed, this.actor)).map((n) => n.id));
     const spent = spentIn(this.actor, tree.id);
     const status = Object.fromEntries(tree.nodes.map((node) => [node.id, nodeStatus(this.actor, tree, node, { ranks, spent })]));
     this.#canvas = new TalentCanvas(stage, {
@@ -127,7 +130,9 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
         return this.#gmMenu(tree, id, event);
       },
     });
-    this.#canvas.draw(tree, { status, hide, concealed: marked });
+    // Connections whose attribute requirements the character does not meet: greyed.
+    const closedLinks = new Set(tree.links.filter((link) => !linkOpenFor(this.actor, link)).map((link) => link.id));
+    this.#canvas.draw(tree, { status, hide, concealed: marked, closedLinks });
   }
 
   async #learn(tree, nodeId) {
@@ -206,7 +211,7 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
   async #resetBranch(tree, nodeId) {
     const node = tree.nodes.find((n) => n.id === nodeId);
     if (!node || !(ranksIn(this.actor, tree.id)[nodeId] > 0)) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Talents.ResetBranch') },
       content: `<p>${game.i18n.format('DOGMALITER.Talents.ResetBranchConfirm', { name: escape(node.name), actor: escape(this.actor.name) })}</p>`,
     });
@@ -264,7 +269,7 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
     return `
       <div class="dl-tt-tip-head">
         <span class="dl-tt-tip-icon">${iconHtml(node.icon)}</span>
-        <span><strong>${escape(node.name)}</strong><br><span class="dl-muted">${escape(kind)}${node.hidden && !isRevealed(tree, node, ranksIn(this.actor, tree.id), revealedIn(this.actor, tree.id)) ? ` · ${t('DOGMALITER.Talents.HiddenShort')}` : ''}</span></span>
+        <span><strong>${escape(node.name)}</strong><br><span class="dl-muted">${escape(kind)}${node.hidden && !isRevealed(tree, node, ranksIn(this.actor, tree.id), revealedIn(this.actor, tree.id), this.actor) ? ` · ${t('DOGMALITER.Talents.HiddenShort')}` : ''}</span></span>
         <span class="dl-tt-tip-rankbox">${status.rank}/${node.maxRank}</span>
       </div>
       ${node.description ? `<div class="dl-tt-tip-text">${textHtml(node.description)}</div>` : ''}
@@ -282,7 +287,7 @@ export class DogmaLiterTalentViewer extends HandlebarsApplicationMixin(Applicati
   static async #onResetTree() {
     const tree = this.#tree();
     if (!tree || !game.user.isGM) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Talents.Reset') },
       content: `<p>${game.i18n.format('DOGMALITER.Talents.ResetConfirm', { actor: escape(this.actor.name), tree: escape(tree.name) })}</p>`,
     });

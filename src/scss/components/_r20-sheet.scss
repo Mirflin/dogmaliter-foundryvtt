@@ -16,6 +16,32 @@ $r20-cyan-deep: #0e7479; // buttons, selections
 $r20-cyan-soft: rgba(22, 163, 168, 0.2);
 $r20-danger: #e06b72;
 
+&.r20-sheet {
+  container: r20-sheet / inline-size;
+}
+
+// The window's own head, in the panels' colours.
+&.r20-sheet .window-header {
+  background: $r20-panel-2;
+  border-bottom: 1px solid $r20-line;
+  color: $r20-text;
+
+  .window-title {
+    font-family: $font-primary;
+    font-weight: 700;
+  }
+
+  a.header-button,
+  .header-button {
+    color: $r20-muted;
+
+    &:hover {
+      color: $r20-text;
+      text-shadow: none;
+    }
+  }
+}
+
 &.r20-sheet .window-content {
   padding: 0;
   background: $r20-bg;
@@ -68,78 +94,241 @@ $r20-danger: #e06b72;
   }
 }
 
-.r20-header {
-  flex: 0 0 auto;
+// The layout: the left side (who, resources, pages, rolls) and the page.
+.r20 {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.r20-side {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px 10px;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
   background: $r20-panel;
+  border-right: 1px solid $r20-line;
+  scrollbar-color: $r20-line $r20-panel;
+  scrollbar-width: thin;
+}
+
+.r20-side-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 10px;
   border-bottom: 1px solid $r20-line;
+  text-align: center;
 
   .r20-name {
-    flex: 1 1 auto;
     height: auto;
+    padding: 4px 6px;
     background: transparent;
     border-color: transparent;
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 700;
+    text-align: center;
 
     &:hover {
       border-color: $r20-line;
     }
-  }
 
-  // The stat check.
-  .r20-button {
-    flex: 0 0 auto;
-    margin: 0;
+    &:focus {
+      background: $r20-bg;
+    }
   }
 }
 
-// Health / mana / AP, under the header on every page. A switched-off one
-// shrinks to its name and checkbox.
+.r20-side-portrait {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px $r20-bg, 0 0 0 4px $r20-cyan-deep;
+
+  &[data-edit] {
+    cursor: pointer;
+  }
+}
+
+.r20-side-owner {
+  color: $r20-muted;
+  font-size: 11px;
+}
+
+// Health / mana / AP, on every page.
 .r20-resources {
-  flex: 0 0 auto;
   display: flex;
-  gap: 8px;
-  padding: 8px 14px;
-  background: $r20-panel;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
   border-bottom: 1px solid $r20-line;
 }
 
 .r20-resource {
   display: flex;
-  flex: 1 1 0;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  padding: 4px 8px 5px;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-left: 3px solid var(--r20-resource-color, #{$r20-cyan});
+  border-radius: 3px;
+
+  .r20-label {
+    margin: 0;
+    font-size: 10px;
+  }
+
+  .r20-resource-values input[type='number'] {
+    height: 26px;
+  }
+}
+
+.r20-nav {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  height: auto;
+  margin: 0;
+  padding: 10px 8px;
+  border: none;
+}
+
+.r20-nav-item {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: $r20-muted;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: none;
+
+  &:hover {
+    background: $r20-panel-2;
+    color: $r20-text;
+    text-shadow: none;
+  }
+
+  &.active {
+    background: $r20-bg;
+    border-color: $r20-line;
+    box-shadow: inset 3px 0 0 $r20-cyan;
+    color: $r20-cyan;
+    text-shadow: none;
+  }
+}
+
+.r20-nav-icon {
+  flex: 0 0 18px;
+  text-align: center;
+}
+
+.r20-nav-label {
+  flex: 1 1 auto;
+  text-align: left;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.r20-nav-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  background: $r20-panel-2;
+  border-radius: 9px;
+  color: $r20-text;
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.r20-side-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid $r20-line;
+
+  .r20-button {
+    justify-content: center;
+    width: 100%;
+    margin: 0;
+    padding: 8px 12px;
+  }
+}
+
+.r20-button.r20-button--quiet {
+  background: transparent;
+  border-color: $r20-line;
+  color: $r20-text;
+
+  &:hover {
+    background: $r20-panel-2;
+    border-color: $r20-cyan;
+  }
+}
+
+// The resource switches and who sees them (Main page).
+.r20-card {
+  padding: 10px 12px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+}
+
+.r20-resource-setting {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   padding: 6px 8px;
   background: $r20-bg;
   border: 1px solid $r20-line;
-  border-top: 2px solid var(--r20-resource-color, #{$r20-cyan});
+  border-left: 3px solid var(--r20-resource-color, #{$r20-cyan});
   border-radius: 3px;
 
-  &.is-off {
-    flex: 0 0 auto;
-    justify-content: center;
-    border-top-color: $r20-line;
-    opacity: 0.7;
+  & + .r20-resource-setting {
+    margin-top: 6px;
   }
 
-  .r20-label {
+  &.is-off {
+    border-left-color: $r20-line;
+    opacity: 0.75;
+  }
+
+  .r20-hint {
+    grid-column: span 2;
     margin: 0;
   }
 
   select {
     width: 100%;
-    height: 24px;
+    height: 26px;
     padding: 0 4px;
     background: $r20-panel;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-muted;
-    font-size: 11px;
+    color: $r20-text;
+    font-size: 12px;
 
     option {
       background: $r20-panel;
@@ -170,7 +359,9 @@ $r20-danger: #e06b72;
 .r20-resource-toggle {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
 
   input[type='checkbox'] {
@@ -204,6 +395,11 @@ $r20-danger: #e06b72;
       border-color: var(--r20-resource-color, #{$r20-cyan});
       outline: none;
     }
+
+    &:disabled {
+      background: transparent;
+      border-color: transparent;
+    }
   }
 }
 
@@ -220,47 +416,70 @@ $r20-danger: #e06b72;
   }
 }
 
-.r20-tabs {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 8px 14px 0;
-  background: $r20-panel;
+.r20-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  scrollbar-color: $r20-line $r20-bg;
+}
+
+// Each page's heading, as on the GM panel's pages.
+.r20-page-head {
+  margin: 0 0 14px;
+  padding: 0 0 10px;
   border-bottom: 1px solid $r20-line;
 
-  .item {
-    flex: 0 0 auto;
-    padding: 7px 14px;
-    border: 1px solid transparent;
-    border-bottom: none;
-    border-radius: 4px 4px 0 0;
-    color: $r20-muted;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    text-shadow: none;
-
-    &:hover {
-      color: $r20-text;
-    }
-
-    &.active {
-      margin-bottom: -1px;
-      background: $r20-bg;
-      border-color: $r20-line;
-      box-shadow: inset 0 2px 0 $r20-cyan;
-      color: $r20-cyan;
-    }
+  .r20-hint {
+    margin: 4px 0 0;
+    font-size: 12px;
   }
 }
 
-.r20-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 14px;
-  scrollbar-color: $r20-line $r20-bg;
+.r20-heading {
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: #fff;
+  font-family: $font-primary;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+// A narrow sheet: the left side shows the icons only.
+@container r20-sheet (max-width: 640px) {
+  .r20 {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .r20-nav-label,
+  .r20-nav-count,
+  .r20-side-owner,
+  .r20-resources,
+  .r20-side-actions .r20-button span {
+    display: none;
+  }
+
+  .r20-side-who {
+    padding: 10px 6px;
+
+    .r20-name {
+      display: none;
+    }
+  }
+
+  .r20-side-portrait {
+    width: 44px;
+    height: 44px;
+  }
+
+  .r20-nav-item {
+    justify-content: center;
+    padding: 6px;
+  }
+
+  .r20-side-actions {
+    padding: 8px 6px;
+  }
 }
 
 .r20-label {
@@ -860,6 +1079,47 @@ $r20-danger: #e06b72;
   }
 }
 
+// Active / passive, beside the name.
+.r20-skill-kind {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  &--active {
+    color: $r20-cyan;
+  }
+
+  &--passive {
+    color: #b48ce0;
+  }
+}
+
+// A passive skill is only shown: quieter.
+.r20-skill--passive {
+  border-left: 3px solid rgba(#b48ce0, 0.6);
+}
+
+// The eye of a skill taken off the bar of skills.
+.r20-skill-head .r20-icon-button.is-off {
+  color: $r20-muted;
+  opacity: 0.6;
+}
+
+.r20-effect-stacks {
+  padding: 0 6px;
+  background: rgba(#b48ce0, 0.2);
+  border-radius: 8px;
+  color: #d2b5f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .r20-skill-tags {
   display: flex;
   gap: 4px;
@@ -947,6 +1207,10 @@ $r20-danger: #e06b72;
 
 .r20-chip--outcome {
   color: #b48ce0;
+}
+
+.r20-chip--passive {
+  color: #8fd19e;
 }
 
 /* Skill effects (module/rules/outcomes.mjs): above the skills, and an

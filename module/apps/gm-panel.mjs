@@ -1,14 +1,16 @@
 /**
- * The GM panel: one window for running the game, five pages.
+ * The GM panel: one window for running the game. Its pages are listed on the
+ * left, as the skill editor's sections are (the Scene page's own sections
+ * under it); at the bottom of that list, the scene, the pause and who is
+ * online.
  *
  *   Scene    - the scene being viewed: switch / activate it, pause, pull the
  *              players over; global light, darkness, token vision, fog,
- *              weather; every light and ambient sound on or off.
- *   Players  - each player: online or not, which scene they are looking at,
- *              their character's resources and attributes (editable: "12",
- *              or "-3" / "+5" to change by that much) and effects. Then the
- *              other tokens on the scene, the same way, with a show/hide
- *              button. Also the list of attributes new actors start with.
+ *              weather; every light, door and ambient sound.
+ *   Groups   - groups of characters (module/rules/groups.mjs): name them,
+ *              add / take out actors (or the tokens selected), see them
+ *              together - resources added up, who is online, who is on the
+ *              scene - select their tokens, put the whole group on the map.
  *   Regions  - draw a new region; every region of the scene: rename,
  *              recolour, show on the map, switch off, delete; its behaviors
  *              (add, switch off, configure, delete), footsteps set up in
@@ -21,7 +23,13 @@
  *              copy, export / import, delete; every character's talent
  *              points ("5" sets, "+2" / "-1" changes), which trees they
  *              have, open their trees, reset a tree.
+ *   Macros   - the system's macros (stat check, reaction): open, run, put
+ *              the file's text back; the attributes new actors start with.
+ *   Hotkeys  - which key opens which window or page (module/helpers/
+ *              hotkeys.mjs): Foundry's own keybindings, set here.
  *
+ * Players' characters and every token - values, effects, skills, who plays
+ * them - are in the effect manager (module/apps/effect-manager.mjs).
  * Skills have a window of their own: module/apps/skill-library.mjs.
  *
  * Opened from the Token controls (the sliders button) or a keybinding (unset
@@ -30,15 +38,18 @@
  * in it is being typed in: then it waits until that field is left.
  */
 
-import { SYSTEM_ID, panelView } from '../helpers/settings.mjs';
+import { SYSTEM_ID } from '../helpers/settings.mjs';
 import { clearLog, getLog } from '../rules/action-log.mjs';
-import { skillEffects } from '../rules/outcomes.mjs';
 import { blankBinding, getBindings, runBinding, setBindings } from '../audio/triggers.mjs';
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
-import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
+import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, macroState, resetSystemMacro } from '../rolls/system-macros.mjs';
+import { HOTKEY_GROUPS, bindingConflicts, bindingLabel, hotkeyBindings, setHotkey } from '../helpers/hotkeys.mjs';
+import { playersFirst } from '../helpers/players-first.mjs';
 import * as talents from '../rules/talents.mjs';
 import { openTalentEditor } from './talent-editor.mjs';
 import { openTalentViewer } from './talent-viewer.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
+import * as groups from '../rules/groups.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -46,13 +57,16 @@ const TEMPLATES = 'systems/dogmaliter/templates/apps/gm-panel';
 
 const fromUuidSyncImpl = foundry.utils.fromUuidSync ?? globalThis.fromUuidSync;
 
-const TABS = [
+/** The pages, in the order of the list on the left. */
+export const TABS = [
   { id: 'scene', icon: 'fa-solid fa-map', label: 'DOGMALITER.Panel.TabScene' },
-  { id: 'players', icon: 'fa-solid fa-users', label: 'DOGMALITER.Panel.TabPlayers' },
+  { id: 'groups', icon: 'fa-solid fa-people-group', label: 'DOGMALITER.Panel.TabGroups' },
   { id: 'regions', icon: 'fa-solid fa-draw-polygon', label: 'DOGMALITER.Panel.TabRegions' },
   { id: 'sounds', icon: 'fa-solid fa-volume-high', label: 'DOGMALITER.Panel.TabSounds' },
   { id: 'log', icon: 'fa-solid fa-list-ul', label: 'DOGMALITER.Panel.TabLog' },
   { id: 'talents', icon: 'fa-solid fa-sitemap', label: 'DOGMALITER.Panel.TabTalents' },
+  { id: 'macros', icon: 'fa-solid fa-code', label: 'DOGMALITER.Panel.TabMacros' },
+  { id: 'hotkeys', icon: 'fa-solid fa-keyboard', label: 'DOGMALITER.Panel.TabHotkeys' },
 ];
 
 /** The Scene page's sub-pages. The ones with a list have a search field. */
@@ -71,7 +85,7 @@ const REFRESH_HOOKS = [
   'createAmbientSound', 'updateAmbientSound', 'deleteAmbientSound',
   'createWall', 'updateWall', 'deleteWall',
   'createToken', 'updateToken', 'deleteToken',
-  'updateActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
+  'updateActor', 'createActor', 'deleteActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
   'updateUser', 'userConnected',
   'createRegion', 'updateRegion', 'deleteRegion',
   'createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior',
@@ -95,80 +109,13 @@ function regionsAt(scene, point) {
 
 const lower = (name) => String(name ?? '').trim().toLowerCase();
 
-/**
- * The attributes the panel shows for an actor - the ones the GM picked, in
- * that order, or (nothing picked yet) every one with a max - with a bar where
- * the max is a number.
- */
-function shownAttributes(actor, view) {
-  const list = actor.attributeList ?? [];
-  const chosen = view.attributes
-    ? view.attributes.map((name) => list.find((attribute) => lower(attribute.name) === lower(name))).filter(Boolean)
-    : list.filter((attribute) => attribute.max !== '');
-  return chosen.map((attribute) => {
-    const value = Number(attribute.value);
-    const max = Number(attribute.max);
-    const hasBar = attribute.max !== '' && Number.isFinite(value) && Number.isFinite(max) && max > 0;
-    const pct = hasBar ? Math.clamp(Math.round((value / max) * 100), 0, 100) : 0;
-    // The field edits what is stored; a skill effect's bonus is shown beside it.
-    const bonus = attribute.bonus ? (attribute.bonus > 0 ? `+${attribute.bonus}` : String(attribute.bonus)) : '';
-    return { ...attribute, value: attribute.base, bonus, hasBar, pct, low: hasBar && pct <= 25 };
-  });
-}
-
-/**
- * Every attribute name there is to pick from: the list new actors start
- * with, in its order, then any other name an actor (or a token on the scene)
- * has, alphabetically. Each name once, whatever its case.
- * @param {Scene|null} scene
- * @returns {{name: string, hasMax: boolean}[]}
- */
-function knownAttributes(scene) {
-  const known = new Map();
-  const add = (name, hasMax) => {
-    const key = lower(name);
-    if (!key) return;
-    if (known.has(key)) known.get(key).hasMax ||= hasMax;
-    else known.set(key, { name: String(name).trim(), hasMax });
-  };
-  const template = (game.settings.get(SYSTEM_ID, 'defaultAttributes') ?? []).map((attribute) => lower(attribute.name));
-  for (const name of template) add(name, false);
-  // Names as the list writes them, not lower-cased.
-  for (const attribute of game.settings.get(SYSTEM_ID, 'defaultAttributes') ?? []) {
-    if (known.has(lower(attribute.name))) known.get(lower(attribute.name)).name = String(attribute.name).trim();
-  }
-  const unlinked = (scene?.tokens.contents ?? []).filter((token) => !token.actorLink).map((token) => token.actor);
-  for (const actor of [...game.actors, ...unlinked]) {
-    for (const attribute of actor?.attributeList ?? []) add(attribute.name, attribute.max !== '');
-  }
-  const rank = (key) => (template.includes(key) ? template.indexOf(key) : Infinity);
-  return [...known.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || known.get(a).name.localeCompare(known.get(b).name))
-    .map(([, entry]) => entry);
-}
-
-/** What a character / token card shows. */
-function actorCard(actor, tokenDoc, view) {
-  return {
-    uuid: actor.uuid,
-    name: tokenDoc?.name ?? actor.name,
-    img: actor.img,
-    tokenId: tokenDoc?.id ?? null,
-    hidden: !!tokenDoc?.hidden,
-    resources: (actor.resourceList ?? []).filter((resource) => resource.enabled && view.resources.includes(resource.key)),
-    attributes: shownAttributes(actor, view),
-    // Skill effects too: v14 counts only effects with a duration as temporary.
-    effects: [...new Set([...(actor.temporaryEffects ?? []), ...skillEffects(actor)])].map((effect) => ({ img: effect.img, name: effect.name })),
-  };
-}
-
 export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @override */
   static DEFAULT_OPTIONS = {
     id: 'dogmaliter-gm-panel',
-    classes: ['dogmaliter', 'dl-panel'],
+    classes: ['dogmaliter', 'dl-panel', 'dl-gm-panel'],
     window: { title: 'DOGMALITER.Panel.Title', icon: 'fa-solid fa-sliders', resizable: true },
-    position: { width: 760, height: 720 },
+    position: { width: 940, height: 720 },
     actions: {
       panelTab: DogmaLiterGmPanel.#onTab,
       sceneSection: DogmaLiterGmPanel.#onSceneSection,
@@ -176,7 +123,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       activateScene: DogmaLiterGmPanel.#onActivateScene,
       togglePause: DogmaLiterGmPanel.#onTogglePause,
       pullAll: DogmaLiterGmPanel.#onPullAll,
-      pullUser: DogmaLiterGmPanel.#onPullUser,
       globalLight: DogmaLiterGmPanel.#onGlobalLight,
       tokenVision: DogmaLiterGmPanel.#onTokenVision,
       darknessPreset: DogmaLiterGmPanel.#onDarknessPreset,
@@ -191,8 +137,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       doorsAll: DogmaLiterGmPanel.#onDoorsAll,
       doorPan: DogmaLiterGmPanel.#onDoorPan,
       openSheet: DogmaLiterGmPanel.#onOpenSheet,
-      panToken: DogmaLiterGmPanel.#onPanToken,
-      tokenHidden: DogmaLiterGmPanel.#onTokenHidden,
       logClear: DogmaLiterGmPanel.#onLogClear,
       footstepsEnabled: DogmaLiterGmPanel.#onFootstepsEnabled,
       footstepToggle: DogmaLiterGmPanel.#onFootstepToggle,
@@ -202,8 +146,11 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       bindingDelete: DogmaLiterGmPanel.#onBindingDelete,
       bindingPick: DogmaLiterGmPanel.#onBindingPick,
       bindingTest: DogmaLiterGmPanel.#onBindingTest,
-      viewAttributes: DogmaLiterGmPanel.#onViewAttributes,
       systemMacroOpen: DogmaLiterGmPanel.#onSystemMacroOpen,
+      systemMacroRun: DogmaLiterGmPanel.#onSystemMacroRun,
+      hotkeyCapture: DogmaLiterGmPanel.#onHotkeyCapture,
+      hotkeyRemove: DogmaLiterGmPanel.#onHotkeyRemove,
+      openEffectManager: DogmaLiterGmPanel.#onOpenEffectManager,
       systemMacroReset: DogmaLiterGmPanel.#onSystemMacroReset,
       templateAdd: DogmaLiterGmPanel.#onTemplateAdd,
       templateDelete: DogmaLiterGmPanel.#onTemplateDelete,
@@ -228,6 +175,13 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       talentReset: DogmaLiterGmPanel.#onTalentReset,
       talentPointsAdd: DogmaLiterGmPanel.#onTalentPointsAdd,
       talentGiveAll: DogmaLiterGmPanel.#onTalentGiveAll,
+      groupCreate: DogmaLiterGmPanel.#onGroupCreate,
+      groupDelete: DogmaLiterGmPanel.#onGroupDelete,
+      groupPlace: DogmaLiterGmPanel.#onGroupPlace,
+      groupSelect: DogmaLiterGmPanel.#onGroupSelect,
+      groupAddSelected: DogmaLiterGmPanel.#onGroupAddSelected,
+      groupRemove: DogmaLiterGmPanel.#onGroupRemove,
+      groupPan: DogmaLiterGmPanel.#onGroupPan,
     },
   };
 
@@ -235,20 +189,32 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   static PARTS = {
     nav: { template: `${TEMPLATES}/nav.hbs` },
     scene: { template: `${TEMPLATES}/scene.hbs`, scrollable: [''] },
-    players: { template: `${TEMPLATES}/players.hbs`, scrollable: [''] },
+    groups: { template: `${TEMPLATES}/groups.hbs`, scrollable: [''] },
     regions: { template: `${TEMPLATES}/regions.hbs`, scrollable: [''] },
-    log: { template: `${TEMPLATES}/log.hbs`, scrollable: [''] },
     sounds: { template: `${TEMPLATES}/sounds.hbs`, scrollable: [''] },
+    log: { template: `${TEMPLATES}/log.hbs`, scrollable: [''] },
     talents: { template: `${TEMPLATES}/talents.hbs`, scrollable: [''] },
+    macros: { template: `${TEMPLATES}/macros.hbs`, scrollable: [''] },
+    hotkeys: { template: `${TEMPLATES}/hotkeys.hbs`, scrollable: [''] },
   };
 
   /** The page shown. */
   #tab = 'scene';
 
+  /** The hotkey row waiting for a key: its action id ('namespace.action'), or null. */
+  #capturing = null;
+
+  /** Show a page (and a section of the Scene page), from outside: a hotkey, say. */
+  showPage(tab, section = null) {
+    if (TABS.some((t) => t.id === tab)) this.#tab = tab;
+    if (section && SCENE_SECTIONS.some((s) => s.id === section)) this.#sceneSection = section;
+    if (this.rendered) this.#showTab();
+  }
+
   /** The Scene page's sub-page shown. */
   #sceneSection = 'controls';
 
-  /** The Log page's kind filter: '' (all), charge, attribute, resource, note. */
+  /** The Log page's kind filter: '' (all), charge, attribute, resource, talent, note. */
   #logKind = '';
 
   /** What is typed in each sub-page's search field. */
@@ -275,6 +241,11 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /*  Context                                     */
   /* -------------------------------------------- */
 
+  /** The page shown. */
+  get page() {
+    return this.#tab;
+  }
+
   /** The scene the panel works on: the one the GM is looking at. */
   get scene() {
     return canvas.scene ?? game.scenes.current ?? null;
@@ -287,13 +258,16 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     context.active = this.#tab === partId;
     switch (partId) {
       case 'nav':
-        context.tabs = TABS.map((tab) => ({ ...tab, active: tab.id === this.#tab }));
+        Object.assign(context, this.#navContext());
         break;
       case 'scene':
         Object.assign(context, this.#sceneContext());
         break;
-      case 'players':
-        Object.assign(context, this.#playersContext());
+      case 'macros':
+        Object.assign(context, await this.#macrosContext());
+        break;
+      case 'hotkeys':
+        Object.assign(context, this.#hotkeysContext());
         break;
       case 'log':
         Object.assign(context, this.#logContext());
@@ -306,6 +280,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         break;
       case 'talents':
         Object.assign(context, this.#talentsContext());
+        break;
+      case 'groups':
+        Object.assign(context, this.#groupsContext());
         break;
     }
     return context;
@@ -386,44 +363,125 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     };
   }
 
-  #playersContext() {
+  /** The list of pages on the left: each with how many things it has; the scene's state at the bottom. */
+  #navContext() {
     const scene = this.scene;
-    const view = panelView();
-    const users = game.users.contents
-      .filter((user) => !user.isGM)
-      .sort((a, b) => b.active - a.active || a.name.localeCompare(b.name));
-    const players = users.map((user) => {
-      const actor = user.character;
-      const tokenDoc = actor ? scene?.tokens.find((token) => token.actorId === actor.id && token.actorLink) : null;
+    const counts = {
+      regions: scene?.regions.size ?? 0,
+      sounds: getBindings().length,
+      log: getLog().length,
+      talents: talents.getTrees().length,
+      groups: groups.getGroups().length,
+      macros: Object.keys(SYSTEM_MACROS).length,
+      hotkeys: HOTKEY_GROUPS.flatMap((group) => group.keys).filter((key) => hotkeyBindings(key).length).length,
+    };
+    const sceneCounts = {
+      scenes: game.scenes.size,
+      lights: scene?.lights.size ?? 0,
+      doors: scene?.walls.filter((wall) => wall.door).length ?? 0,
+      sounds: scene?.sounds.size ?? 0,
+    };
+    const players = game.users.filter((user) => !user.isGM);
+    return {
+      pages: TABS.map((tab) => ({
+        ...tab,
+        current: tab.id === this.#tab,
+        count: counts[tab.id] ?? 0,
+        sections: tab.id === 'scene' && scene
+          ? SCENE_SECTIONS.map((section) => ({
+            ...section,
+            count: sceneCounts[section.id] ?? 0,
+            current: this.#tab === 'scene' && section.id === this.#sceneSection,
+          }))
+          : [],
+      })),
+      status: {
+        scene: scene?.name ?? game.i18n.localize('DOGMALITER.Panel.NoScene'),
+        active: !!scene?.active,
+        paused: game.paused,
+        online: players.filter((user) => user.active).length,
+        players: players.length,
+      },
+    };
+  }
+
+  /**
+   * The Groups page: each group, its members (resources, who plays them,
+   * online, on this scene) and their resources added up.
+   */
+  #groupsContext() {
+    const scene = this.scene;
+    const onScene = (actor) => scene?.tokens.filter((token) => token.actorId === actor.id) ?? [];
+    const list = groups.getGroups().map((group) => {
+      const members = groups.membersOf(group).map((actor) => {
+        const owners = game.users.filter((user) => !user.isGM && actor.testUserPermission(user, 'OWNER'));
+        const tokens = onScene(actor);
+        const resources = (actor.resourceList ?? []).filter((r) => r.enabled).map((r) => ({
+          key: r.key,
+          label: game.i18n.localize(r.label),
+          color: r.color,
+          value: r.value,
+          max: r.max,
+          pct: r.pct,
+          low: r.max > 0 && r.pct <= 25,
+        }));
+        return {
+          id: actor.id,
+          uuid: actor.uuid,
+          name: actor.name,
+          img: actor.img,
+          player: actor.hasPlayerOwner,
+          owners: owners.map((user) => user.name).join(', '),
+          online: owners.some((user) => user.active),
+          onScene: tokens.length,
+          tokenId: tokens[0]?.id ?? null,
+          effects: actor.effects?.size ?? 0,
+          resources,
+          down: resources.some((r) => r.key === 'health' && r.max > 0 && r.value <= 0),
+        };
+      });
+      // The resources added up, in the order they first appear.
+      const totals = new Map();
+      for (const member of members) {
+        for (const r of member.resources) {
+          const total = totals.get(r.key) ?? { key: r.key, label: r.label, color: r.color, value: 0, max: 0 };
+          total.value += Number(r.value) || 0;
+          total.max += Number(r.max) || 0;
+          totals.set(r.key, total);
+        }
+      }
+      const players = members.filter((m) => m.player);
       return {
-        id: user.id,
-        name: user.name,
-        color: user.color?.css ?? user.color ?? '',
-        active: user.active,
-        sceneName: game.scenes.get(user.viewedScene)?.name ?? '—',
-        away: !!scene && user.active && user.viewedScene !== scene.id,
-        actor: actor ? actorCard(actor, tokenDoc, view) : null,
-        characterId: actor?.id ?? '',
-        // Owns no actor at all: can change no values anywhere.
-        ownsNothing: !game.actors.some((a) => a.testUserPermission(user, 'OWNER')),
+        ...group,
+        members,
+        count: members.length,
+        totals: [...totals.values()].map((total) => ({
+          ...total,
+          pct: total.max > 0 ? Math.clamp(Math.round((total.value / total.max) * 100), 0, 100) : 0,
+        })),
+        players: players.length,
+        online: players.filter((m) => m.online).length,
+        onScene: members.filter((m) => m.onScene).length,
+        down: members.filter((m) => m.down).length,
+        candidates: groups.candidatesFor(group).map((actor) => ({ id: actor.id, name: actor.name, player: actor.hasPlayerOwner })),
       };
     });
-    const tokens = (scene?.tokens.contents ?? [])
-      .filter((token) => token.actor && !token.actor.hasPlayerOwner)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((token) => ({ tokenUuid: token.uuid, ...actorCard(token.actor, token, view) }));
     return {
-      // The "what to show" picker. Nothing picked yet: the attributes with a max are ticked.
-      viewResources: Object.entries(CONFIG.DOGMALITER.resources).map(([key, resource]) => ({
-        key,
-        ...resource,
-        checked: view.resources.includes(key),
-      })),
-      viewAttributes: knownAttributes(scene).map((attribute) => ({
-        name: attribute.name,
-        checked: view.attributes ? view.attributes.some((name) => lower(name) === lower(attribute.name)) : attribute.hasMax,
-      })),
-      viewAuto: view.attributes === null,
+      groups: list,
+      selectedCount: canvas.ready ? canvas.tokens.controlled.filter((token) => token.actor).length : 0,
+      sceneName: scene?.name ?? '',
+      search: this.#search,
+    };
+  }
+
+  /** The Macros page: the system's macros, and the attributes new actors start with. */
+  async #macrosContext() {
+    const macros = [];
+    for (const [key, { name, img }] of Object.entries(SYSTEM_MACROS)) {
+      macros.push({ key, name, img, ...(await macroState(key)) });
+    }
+    return {
+      systemMacros: macros,
       defaultAttributes: game.settings.get(SYSTEM_ID, 'defaultAttributes').map((attribute) => ({
         ...attribute,
         group: attribute.group || (attribute.main ? 'main' : ''),
@@ -432,13 +490,25 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         '': 'DOGMALITER.Sheet.GroupNone',
         ...Object.fromEntries(Object.entries(CONFIG.DOGMALITER.attributeGroups).map(([key, group]) => [key, group.label])),
       },
-      systemMacros: Object.entries(SYSTEM_MACROS).map(([key, { name }]) => ({ key, name, exists: !!systemMacro(key) })),
-      players,
-      actorChoices: Object.fromEntries(
-        game.actors.contents.sort((a, b) => a.name.localeCompare(b.name)).map((a) => [a.id, a.name])
-      ),
-      online: users.filter((user) => user.active).length,
-      tokens,
+    };
+  }
+
+  /** The Hotkeys page: every window and page a key can open, with its keys. */
+  #hotkeysContext() {
+    return {
+      capturing: this.#capturing,
+      groups: HOTKEY_GROUPS.map((group) => ({
+        ...group,
+        keys: group.keys.map((key) => {
+          const id = `${key.namespace}.${key.action}`;
+          const bindings = hotkeyBindings(key).map((binding, index) => ({
+            index,
+            label: bindingLabel(binding),
+            conflicts: bindingConflicts(binding, id).join(', '),
+          }));
+          return { ...key, id, bindings, capturing: this.#capturing === id, unset: !bindings.length };
+        }),
+      })),
     };
   }
 
@@ -460,6 +530,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
             to: entry.field === 'enabled' ? game.i18n.localize(entry.to === 'true' ? 'DOGMALITER.Log.On' : 'DOGMALITER.Log.Off') : entry.to,
           }),
           delta: delta ? (delta > 0 ? `+${delta}` : `${delta}`) : '',
+          // A line with no change behind it: a macro's note, a talent learnt or reset.
+          isNote: entry.kind === 'note' || entry.kind === 'talent',
           up: delta > 0,
           search: [entry.actor, entry.user, entry.label, entry.reason].join(' '),
         };
@@ -467,7 +539,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     return {
       entries,
       search: this.#search,
-      kinds: ['', 'charge', 'attribute', 'resource', 'note'].map((kind) => ({
+      kinds: ['', 'charge', 'attribute', 'resource', 'talent', 'note'].map((kind) => ({
         kind,
         label: `DOGMALITER.Log.Kind.${kind || 'all'}`,
         selected: kind === this.#logKind,
@@ -483,7 +555,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     // Players' characters, and any actor that has a tree or progress in one.
     const actors = game.actors.contents
       .filter((actor) => actor.hasPlayerOwner || assigned.has(actor.id) || talents.treeIdsWithProgress(actor).length)
-      .sort((a, b) => b.hasPlayerOwner - a.hasPlayerOwner || a.name.localeCompare(b.name))
+      .sort(playersFirst)
       .map((actor) => ({
         uuid: actor.uuid,
         name: actor.name,
@@ -495,7 +567,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
           name: tree.name,
           assigned: tree.actors.includes(actor.id),
           own: tree.pool === 'own',
-          points: tree.pool === 'own' ? talents.pointsIn(actor, tree.id) : null,
+          points: talents.pointsIn(actor, tree.id),
           spent: talents.spentIn(actor, tree.id),
           learnt: learntIn(actor, tree.id),
         })),
@@ -661,12 +733,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       case 'logKind':
         this.#logKind = input.value;
         return this.#applySearch();
-      case 'playerCharacter':
-        return this.#assignCharacter(input);
-      case 'panelView':
-        return this.#saveView();
-      case 'attribute':
-        return this.#changeAttribute(input);
       case 'binding':
         return this.#saveBinding(input.closest('[data-binding-id]'));
       case 'template':
@@ -680,40 +746,18 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         return;
       case 'regionColor':
         return DogmaLiterGmPanel.#region(input, scene)?.update({ color: input.value });
+      case 'groupName':
+        return groups.renameGroup(input.closest('[data-group-id]')?.dataset.groupId, input.value);
+      case 'groupAdd': {
+        const id = input.closest('[data-group-id]')?.dataset.groupId;
+        if (id && input.value) await groups.addMembers(id, [input.value]);
+        return;
+      }
       case 'behaviorField': {
         const value = ['range', 'number'].includes(input.type) ? Number(input.value) : input.value;
         return DogmaLiterGmPanel.#behavior(input, scene)?.update({ [input.dataset.field]: value });
       }
     }
-  }
-
-  /**
-   * "12" sets the value; "-3" or "+5" changes a numeric value by that much.
-   * A resource (data-resource) is a number; an attribute is stored as text.
-   */
-  async #changeAttribute(input) {
-    const actor = DogmaLiterGmPanel.#actorOf(input);
-    const key = input.dataset.resource;
-    if (key) {
-      const raw = input.value.trim().replace(/\s+/g, '');
-      const number = Number(raw);
-      if (!actor || !raw || !Number.isFinite(number)) return;
-      // Foundry's own bar change, as the token HUD does it: "-3"/"+5" stays
-      // within 0 and the max.
-      await actor.modifyTokenAttribute(key, number, /^[+-]/.test(raw), true);
-      input.value = actor.system[key]?.value ?? '';
-      return;
-    }
-    const attribute = actor?.attributeList.find((a) => a.id === input.dataset.attributeId);
-    if (!attribute) return;
-    const raw = input.value.trim();
-    const delta = Number(raw.replace(/\s+/g, ''));
-    const current = Number(attribute.base);
-    const value = /^[+-]/.test(raw) && Number.isFinite(delta) && attribute.base !== '' && Number.isFinite(current)
-      ? String(current + delta)
-      : raw;
-    input.value = value;
-    await actor.update({ [`system.attributes.${attribute.id}.value`]: value });
   }
 
   /** Talent points typed in: "5" sets, "+2" / "-1" changes. */
@@ -734,7 +778,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     const treeId = input.closest('[data-tree-id]')?.dataset.treeId;
     if (!actor || !treeId) return;
     if (!input.checked && talents.spentIn(actor, treeId) > 0) {
-      const choice = await foundry.applications.api.DialogV2.wait({
+      const choice = await dialogs.wait({
         window: { title: game.i18n.localize('DOGMALITER.Talents.UnassignTitle') },
         content: `<p>${game.i18n.format('DOGMALITER.Talents.UnassignText', {
           actor: foundry.utils.escapeHTML(actor.name),
@@ -766,30 +810,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       binding[field.name] = field.type === 'range' ? Number(field.value) : field.value;
     }
     await setBindings(bindings);
-  }
-
-  /**
-   * Give a player a character: it becomes their character, and they its
-   * owner - which is what lets them change its values. Clearing it leaves
-   * their ownership as it was.
-   */
-  async #assignCharacter(input) {
-    const user = game.users.get(input.closest('[data-user-id]')?.dataset.userId);
-    if (!user) return;
-    const actor = game.actors.get(input.value) ?? null;
-    if (actor && !actor.testUserPermission(user, 'OWNER')) {
-      await actor.update({ [`ownership.${user.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER });
-    }
-    await user.update({ character: actor?.id ?? null });
-  }
-
-  /** Write the ticked resources and attributes of the "what to show" picker to the setting. */
-  async #saveView(attributes = null) {
-    const checked = (selector) => [...this.element.querySelectorAll(`${selector}:checked`)];
-    await game.settings.set(SYSTEM_ID, 'panelView', {
-      resources: checked('[data-view-resource]').map((input) => input.dataset.viewResource),
-      attributes: attributes ?? checked('[data-view-attribute]').map((input) => input.dataset.viewAttribute),
-    });
   }
 
   /** Write the "attributes of new actors" rows to the setting. */
@@ -826,20 +846,30 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /*  Actions: scene                              */
   /* -------------------------------------------- */
 
-  /** Show another page - no redraw, the pages are all there. */
+  /** Show another page (and, from the Scene page's items, one of its sections) - the pages are all there; only the list is redrawn. */
   static #onTab(event, target) {
     this.#tab = target.dataset.tab;
-    for (const element of this.element.querySelectorAll('[data-tab]')) {
-      element.classList.toggle('active', element.dataset.tab === this.#tab);
-    }
+    if (target.dataset.section) this.#sceneSection = target.dataset.section;
+    this.#cancelCapture();
+    this.#showTab();
   }
 
-  /** Show another sub-page of the Scene page - no redraw. */
+  /** Show another section of the Scene page. */
   static #onSceneSection(event, target) {
+    this.#tab = 'scene';
     this.#sceneSection = target.dataset.section;
-    for (const element of this.element.querySelectorAll('[data-section]')) {
+    this.#showTab();
+  }
+
+  /** The page and the Scene page's section shown, as #tab / #sceneSection say. */
+  #showTab() {
+    for (const element of this.element.querySelectorAll('section.dl-tab[data-tab]')) {
+      element.classList.toggle('active', element.dataset.tab === this.#tab);
+    }
+    for (const element of this.element.querySelectorAll('.dl-subsection[data-section]')) {
       element.classList.toggle('active', element.dataset.section === this.#sceneSection);
     }
+    this.render({ parts: ['nav'] });
   }
 
   static #selectedScene(target) {
@@ -864,11 +894,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (this.scene) pullUsers(this.scene, game.users.filter((user) => !user.isSelf));
   }
 
-  static #onPullUser(event, target) {
-    const user = game.users.get(target.closest('[data-user-id]')?.dataset.userId);
-    if (this.scene && user) pullUsers(this.scene, [user]);
-  }
-
   static #onGlobalLight() {
     const scene = this.scene;
     scene?.update({ 'environment.globalLight.enabled': !scene.environment.globalLight.enabled });
@@ -884,7 +909,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   static async #onResetFog() {
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Panel.ResetFog') },
       content: `<p>${game.i18n.localize('DOGMALITER.Panel.ResetFogConfirm')}</p>`,
     });
@@ -970,22 +995,14 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     DogmaLiterGmPanel.#actorOf(target)?.sheet.render(true);
   }
 
-  /** Select the token and centre the view on it. */
-  static #onPanToken(event, target) {
-    const token = canvas.tokens?.get(target.dataset.tokenId);
-    if (!token) return;
-    token.control({ releaseOthers: true });
-    canvas.animatePan({ x: token.center.x, y: token.center.y, duration: 300 });
-  }
-
-  static #onTokenHidden(event, target) {
-    const token = this.scene?.tokens.get(target.dataset.tokenId);
-    token?.update({ hidden: !token.hidden });
+  /** The effect manager - where the characters' values, effects and skills are. */
+  static #onOpenEffectManager(event, target) {
+    game.dogmaliter.effectManager.open(target.dataset.page || null);
   }
 
   /** Empty the action log, after asking. */
   static async #onLogClear() {
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Log.Clear') },
       content: `<p>${game.i18n.localize('DOGMALITER.Log.ClearConfirm')}</p>`,
     });
@@ -1058,17 +1075,6 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   /* -------------------------------------------- */
-  /*  Actions: what the Players page shows        */
-  /* -------------------------------------------- */
-
-  /** Tick every attribute (data-all="1") or none. */
-  static #onViewAttributes(event, target) {
-    const all = target.dataset.all === '1';
-    const names = all ? [...this.element.querySelectorAll('[data-view-attribute]')].map((input) => input.dataset.viewAttribute) : [];
-    this.#saveView(names);
-  }
-
-  /* -------------------------------------------- */
   /*  Actions: the stat check macro               */
   /* -------------------------------------------- */
 
@@ -1077,12 +1083,18 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     (await ensureSystemMacro(target.dataset.macro))?.sheet.render(true);
   }
 
+  /** Run a system macro, as its button on the sheet does. */
+  static async #onSystemMacroRun(event, target) {
+    const macro = await ensureSystemMacro(target.dataset.macro);
+    macro?.execute();
+  }
+
   /** Put the system's text back into a system macro, after asking. */
   static async #onSystemMacroReset(event, target) {
     const key = target.dataset.macro;
     const name = SYSTEM_MACROS[key]?.name;
     if (!name) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Panel.StatMacroReset') },
       content: `<p>${game.i18n.format('DOGMALITER.Panel.StatMacroResetConfirm', { name: foundry.utils.escapeHTML(name) })}</p>`,
     });
@@ -1108,7 +1120,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
 
   /** Give every actor in the world the attributes of the list it does not have yet. */
   static async #onTemplateApply() {
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Panel.TemplateApply') },
       content: `<p>${game.i18n.localize('DOGMALITER.Panel.TemplateApplyConfirm')}</p>`,
     });
@@ -1116,6 +1128,76 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     let added = 0;
     for (const actor of game.actors) added += await actor.addMissingAttributes();
     ui.notifications.info(game.i18n.format('DOGMALITER.Panel.TemplateApplied', { count: added }));
+  }
+
+  /* -------------------------------------------- */
+  /*  Actions: hotkeys                            */
+  /* -------------------------------------------- */
+
+  /** Wait for a key for this row (again: stop waiting). The next key pressed - with Ctrl / Shift / Alt - is added. */
+  static #onHotkeyCapture(event, target) {
+    const id = target.closest('[data-hotkey]')?.dataset.hotkey;
+    if (!id) return;
+    if (this.#capturing === id) return this.#cancelCapture(true);
+    this.#cancelCapture();
+    this.#capturing = id;
+    this.#keyListener = (e) => this.#onCaptureKey(e);
+    window.addEventListener('keydown', this.#keyListener, { capture: true });
+    this.render({ parts: ['hotkeys'] });
+  }
+
+  /** Take a key off a row. */
+  static async #onHotkeyRemove(event, target) {
+    const id = target.closest('[data-hotkey]')?.dataset.hotkey;
+    const key = HOTKEY_GROUPS.flatMap((group) => group.keys).find((k) => `${k.namespace}.${k.action}` === id);
+    if (!key) return;
+    const bindings = hotkeyBindings(key).filter((_, i) => i !== Number(target.dataset.index));
+    await setHotkey(key, bindings);
+    this.render({ parts: ['hotkeys', 'nav'] });
+  }
+
+  /** The waiting keydown listener. */
+  #keyListener = null;
+
+  /** Stop waiting for a key. */
+  #cancelCapture(redraw = false) {
+    if (this.#keyListener) window.removeEventListener('keydown', this.#keyListener, { capture: true });
+    this.#keyListener = null;
+    const was = this.#capturing;
+    this.#capturing = null;
+    if (redraw && was && this.rendered) this.render({ parts: ['hotkeys'] });
+  }
+
+  /** A key while a row waits: Esc stops waiting; a modifier alone waits on; any other key is added. */
+  async #onCaptureKey(event) {
+    const { KeyboardManager } = foundry.helpers.interaction;
+    if (Object.values(KeyboardManager.MODIFIER_CODES).flat().includes(event.code)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const id = this.#capturing;
+    if (event.code === 'Escape' || !id) return this.#cancelCapture(true);
+    if (KeyboardManager.PROTECTED_KEYS.includes(event.code)) {
+      ui.notifications.warn(game.i18n.format('DOGMALITER.Hotkeys.Protected', { key: event.code }));
+      return;
+    }
+    const key = HOTKEY_GROUPS.flatMap((group) => group.keys).find((k) => `${k.namespace}.${k.action}` === id);
+    this.#cancelCapture();
+    if (!key) return;
+    const modifiers = [];
+    if (event.ctrlKey || event.metaKey) modifiers.push(KeyboardManager.MODIFIER_KEYS.CONTROL);
+    if (event.shiftKey) modifiers.push(KeyboardManager.MODIFIER_KEYS.SHIFT);
+    if (event.altKey) modifiers.push(KeyboardManager.MODIFIER_KEYS.ALT);
+    const binding = { key: event.code, modifiers };
+    const same = (b) => b.key === binding.key && [...(b.modifiers ?? [])].sort().join() === [...modifiers].sort().join();
+    const bindings = hotkeyBindings(key);
+    if (!bindings.some(same)) await setHotkey(key, [...bindings, binding]);
+    if (this.rendered) this.render({ parts: ['hotkeys', 'nav'] });
+  }
+
+  /** @override */
+  async _onClose(options) {
+    this.#cancelCapture();
+    return super._onClose?.(options);
   }
 
   /* -------------------------------------------- */
@@ -1157,7 +1239,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   static async #onRegionDelete(event, target) {
     const region = DogmaLiterGmPanel.#region(target, this.scene);
     if (!region) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Panel.RegionDelete') },
       content: `<p>${game.i18n.format('DOGMALITER.Panel.DeleteConfirm', { name: foundry.utils.escapeHTML(region.name) })}</p>`,
     });
@@ -1186,7 +1268,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   static async #onBehaviorDelete(event, target) {
     const behavior = DogmaLiterGmPanel.#behavior(target, this.scene);
     if (!behavior) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Panel.BehaviorDelete') },
       content: `<p>${game.i18n.format('DOGMALITER.Panel.DeleteConfirm', { name: foundry.utils.escapeHTML(behavior.name) })}</p>`,
     });
@@ -1228,7 +1310,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
 
   /** A tree from a JSON file (exported from this or another world). */
   static async #onTalentImport() {
-    const text = await foundry.applications.api.DialogV2.wait({
+    const text = await dialogs.wait({
       window: { title: game.i18n.localize('DOGMALITER.Talents.Import'), icon: 'fa-solid fa-file-import' },
       content: `<div class="form-group"><label>${game.i18n.localize('DOGMALITER.Talents.ImportFile')}</label>
         <input type="file" name="file" accept=".json,application/json"></div>`,
@@ -1262,7 +1344,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     const tree = talents.getTree(talentTreeOf(target));
     if (!tree) return;
     const learners = game.actors.filter((actor) => talents.spentIn(actor, tree.id) > 0);
-    const reset = await foundry.applications.api.DialogV2.wait({
+    const reset = await dialogs.wait({
       window: { title: game.i18n.localize('DOGMALITER.Talents.DeleteTree') },
       content: `<p>${game.i18n.format('DOGMALITER.Talents.DeleteTreeConfirm', { name: foundry.utils.escapeHTML(tree.name) })}</p>
         ${learners.length ? `<label class="dl-check"><input type="checkbox" name="reset" checked> ${game.i18n.format('DOGMALITER.Talents.DeleteTreeReset', { count: learners.length })}</label>` : ''}`,
@@ -1287,7 +1369,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     const actor = DogmaLiterGmPanel.#actorOf(target);
     const treeId = talentTreeOf(target);
     if (!actor || !treeId) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Talents.Reset') },
       content: `<p>${game.i18n.format('DOGMALITER.Talents.ResetConfirm', {
         actor: foundry.utils.escapeHTML(actor.name),
@@ -1313,6 +1395,74 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     for (const actor of actors) await talents.setPoints(actor, 'shared', amount, { relative: true });
     ui.notifications.info(game.i18n.format('DOGMALITER.Talents.GivenAll', { amount, count: actors.length }));
   }
+
+  /* -------------------------------------------- */
+  /*  Actions: groups                             */
+  /* -------------------------------------------- */
+
+  /** The actors of the tokens selected on the map. */
+  static #selectedActors() {
+    if (!canvas.ready) return [];
+    return [...new Set(canvas.tokens.controlled.map((token) => token.actor?.id).filter(Boolean))];
+  }
+
+  /** A new group - of the tokens selected, if any. */
+  static async #onGroupCreate(event, target) {
+    const actorIds = target.dataset.fromSelected ? DogmaLiterGmPanel.#selectedActors() : [];
+    await groups.createGroup(null, actorIds);
+  }
+
+  static async #onGroupDelete(event, target) {
+    const group = groups.getGroup(groupOf(target));
+    if (!group) return;
+    const confirmed = await dialogs.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.Groups.Delete'), icon: 'fa-solid fa-trash' },
+      content: `<p>${game.i18n.format('DOGMALITER.Groups.DeleteConfirm', { name: foundry.utils.escapeHTML?.(group.name) ?? group.name })}</p>`,
+    });
+    if (confirmed) await groups.deleteGroup(group.id);
+  }
+
+  /** Put the group on the map: the windows go, a click on the map places it. */
+  static async #onGroupPlace(event, target) {
+    await groups.placeGroup(groupOf(target));
+  }
+
+  /** Select the group's tokens on this scene. */
+  static #onGroupSelect(event, target) {
+    if (!canvas.ready) return;
+    const ids = new Set(groups.getGroup(groupOf(target))?.actorIds ?? []);
+    const tokens = canvas.tokens.placeables.filter((token) => ids.has(token.actor?.id));
+    if (!tokens.length) return ui.notifications.warn(game.i18n.localize('DOGMALITER.Groups.NoneOnScene'));
+    canvas.tokens.releaseAll();
+    for (const token of tokens) token.control({ releaseOthers: false });
+    const xs = tokens.map((token) => token.center.x);
+    const ys = tokens.map((token) => token.center.y);
+    DogmaLiterGmPanel.#panTo({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 });
+  }
+
+  /** Add the actors of the tokens selected. */
+  static async #onGroupAddSelected(event, target) {
+    const actorIds = DogmaLiterGmPanel.#selectedActors();
+    if (!actorIds.length) return ui.notifications.warn(game.i18n.localize('DOGMALITER.Groups.NoSelection'));
+    await groups.addMembers(groupOf(target), actorIds);
+  }
+
+  static async #onGroupRemove(event, target) {
+    await groups.removeMember(groupOf(target), target.closest('[data-member-id]')?.dataset.memberId);
+  }
+
+  /** Show a member's token on the map (and select it). */
+  static #onGroupPan(event, target) {
+    const token = canvas.tokens?.get(target.closest('[data-token-id]')?.dataset.tokenId);
+    if (!token) return;
+    token.control({ releaseOthers: true });
+    DogmaLiterGmPanel.#panTo(token.center);
+  }
+}
+
+/** The group of the card a control is in. */
+function groupOf(element) {
+  return element.closest('[data-group-id]')?.dataset.groupId ?? null;
 }
 
 /** The tree of the row a control is in. */
@@ -1331,13 +1481,24 @@ export const gmPanel = {
   get app() {
     return panel;
   },
-  open() {
+  /**
+   * Open the panel - on a page (and a section of the Scene page) if given.
+   * @param {string} [page]      'scene', 'groups', 'regions', 'sounds', 'log', 'talents', 'macros', 'hotkeys'
+   * @param {string} [section]   the Scene page's: 'scenes', 'controls', 'lights', 'doors', 'sounds'
+   */
+  open(page = null, section = null) {
     if (!game.user.isGM) return;
     panel ??= new DogmaLiterGmPanel();
+    if (page) panel.showPage(page, section);
     return panel.render({ force: true });
   },
   close() {
     return panel?.close();
+  },
+  /** Open on a page; already showing that page: close. */
+  togglePage(page) {
+    if (panel?.rendered && panel.page === page) return this.close();
+    return this.open(page);
   },
   toggle() {
     return panel?.rendered ? this.close() : this.open();
@@ -1373,4 +1534,8 @@ export function registerGmPanelControls() {
 export function registerGmPanelHooks() {
   if (!game.user.isGM) return;
   for (const hook of REFRESH_HOOKS) Hooks.on(hook, () => gmPanel.refresh());
+  // The Groups page counts the tokens selected.
+  Hooks.on('controlToken', () => {
+    if (panel?.page === 'groups') gmPanel.refresh();
+  });
 }

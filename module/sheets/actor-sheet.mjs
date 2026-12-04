@@ -1,5 +1,8 @@
 /**
- * A Roll20-style character sheet, four pages:
+ * The character sheet, in the GM panel's and the skill editor's layout: on
+ * the left, the portrait and the name, the resources switched on (value and
+ * max, saved in place), the pages with their counts, and the Roll /
+ * Reaction buttons; on the right, the page shown, with its heading. The pages:
  *
  *   Main        - the portrait, the token image, and the description in a
  *                 Word-like rich-text editor.
@@ -9,11 +12,14 @@
  *   Inventory   - every item the actor carries, with buttons to open, send
  *                 and delete each one. "Send" fires the
  *                 `dogmaliter.sendItem` hook (see `_onItemSend`).
- *   Skills      - the actor's skills (module/rules/skills.mjs): cost,
- *                 requirements (met or not), tags, outcomes, description;
- *                 "Use" pays and posts it. Above them, the skill effects the
- *                 actor has in combat (module/rules/outcomes.mjs), with the
- *                 turns left.
+ *   Skills      - the actor's skills (module/rules/skills.mjs): kind, cost,
+ *                 requirements and conditions (met or not), the stat it
+ *                 checks, tags, outcomes, description; an active one has
+ *                 "Use" (pays and posts it) and the eye that shows it on the
+ *                 bar of skills bottom left or takes it off; a passive one
+ *                 is only shown. Search, tag and kind filters. Above them,
+ *                 the skill effects the actor has (module/rules/outcomes.mjs),
+ *                 with the turns left and the stacks.
  *
  * An attribute's field shows the value as stored; a skill effect's bonus is
  * shown beside it, not in it - the sheet saves every field at once, and the
@@ -44,11 +50,13 @@ const BaseActorSheet = foundry.appv1?.sheets?.ActorSheet ?? ActorSheet;
 /** Same move for the text editor helper. */
 const TextEditorImpl = foundry.applications?.ux?.TextEditor?.implementation ?? TextEditor;
 
-import { check as checkSkill, cooldownLabel, giveSkill, rollLabel, useSkill } from '../rules/skills.mjs';
+import { check as checkSkill, cooldownLabel, giveSkill, hiddenInBar, isActive, rollLabel, setShownInBar, statLabel, targetsLabel, useSkill } from '../rules/skills.mjs';
 import { concealed, revealedIn, pointsFor, pointsIn, ranksIn, spentIn, textHtml, treesOf } from '../rules/talents.mjs';
 import { openTalentViewer } from '../apps/talent-viewer.mjs';
 import { attributeTooltip, resourceTooltip, valueShares } from '../rules/stat-breakdown.mjs';
 import { effectInfo, outcomeChips, removeEffect, skillEffects } from '../rules/outcomes.mjs';
+import { passiveLabels } from '../rules/passives.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
 
 /** The description's field, which is also the name of its editor on the sheet. */
 const DESCRIPTION = 'system.biography';
@@ -59,8 +67,8 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ['dogmaliter', 'sheet', 'actor', 'r20-sheet'],
       template: 'systems/dogmaliter/templates/actor/actor-sheet.hbs',
-      width: 620,
-      height: 640,
+      width: 900,
+      height: 760,
       resizable: true,
       submitOnChange: true,
       closeOnSubmit: false,
@@ -134,12 +142,19 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
           id: item.id,
           name: item.name,
           img: item.img,
+          kind: isActive(item) ? 'active' : 'passive',
+          kindLabel: CONFIG.DOGMALITER.skillKinds[isActive(item) ? 'active' : 'passive'].label,
+          kindIcon: CONFIG.DOGMALITER.skillKinds[isActive(item) ? 'active' : 'passive'].icon,
+          inBar: isActive(item) && !hiddenInBar(item),
+          statLabel: statLabel(item),
+          targetsLabel: targetsLabel(item),
           tags: item.system.tags ?? [],
           tagKey: (item.system.tags ?? []).map((tag) => tag.trim().toLowerCase()).join('|'),
           search: [item.name, (item.system.tags ?? []).join(' '), item.system.description ?? ''].join(' ').replace(/<[^>]+>/g, ' '),
           roll: rollLabel(item),
           cooldownLabel: cooldownLabel(item),
           outcomes: outcomeChips(item),
+          passives: passiveLabels(item),
           ...checkSkill(actor, item),
           description: await TextEditorImpl.enrichHTML(item.system.description ?? '', { relativeTo: item }),
         }))
@@ -149,11 +164,13 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
       .sort()
       .map((tag) => ({ tag, selected: tag === this._skillTag }));
     context.skillSearch = this._skillSearch ?? '';
+    context.skillKind = this._skillKind ?? '';
+    context.skillKinds = Object.entries(CONFIG.DOGMALITER.skillKinds).map(([key, kind]) => ({ key, label: kind.label, selected: key === this._skillKind }));
     // The Talents page: the trees the GM gave this actor.
     const trees = treesOf(actor);
     context.talentTrees = trees.map((tree) => {
       const ranks = ranksIn(actor, tree.id);
-      const hidden = concealed(tree, ranks, revealedIn(actor, tree.id));
+      const hidden = concealed(tree, ranks, revealedIn(actor, tree.id), actor);
       const visible = tree.nodes.filter((node) => !hidden.has(node.id));
       return {
         id: tree.id,
@@ -166,6 +183,17 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
         total: visible.length,
       };
     });
+    // The left side: the resources switched on, who plays it, the pages.
+    context.activeResources = context.resources.filter((resource) => resource.enabled);
+    context.owners = game.users.filter((user) => !user.isGM && actor.testUserPermission(user, 'OWNER')).map((user) => user.name).join(', ');
+    const attributeCount = context.attributeGroups.reduce((sum, group) => sum + group.rows.length, 0) + context.attributes.length;
+    context.pages = [
+      { id: 'main', icon: 'fas fa-id-card', label: 'DOGMALITER.Sheet.TabMain', count: 0 },
+      { id: 'attributes', icon: 'fas fa-list-ol', label: 'DOGMALITER.Sheet.TabAttributes', count: attributeCount },
+      { id: 'inventory', icon: 'fas fa-box-open', label: 'DOGMALITER.Sheet.TabInventory', count: context.inventory.length },
+      { id: 'skills', icon: 'fas fa-book', label: 'DOGMALITER.Sheet.TabSkills', count: context.skills.length },
+      { id: 'talents', icon: 'fas fa-sitemap', label: 'DOGMALITER.Sheet.TabTalents', count: trees.length },
+    ];
     context.talentPoints = pointsIn(actor, 'shared');
     context.talentShared = trees.some((tree) => tree.pool !== 'own');
     context.editable = this.isEditable;
@@ -251,6 +279,11 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
       this._skillTag = event.currentTarget.value;
       this._filterSkills(html);
     });
+    html.on('change', '[data-skill-kind]', (event) => {
+      event.stopPropagation();
+      this._skillKind = event.currentTarget.value;
+      this._filterSkills(html);
+    });
     this._filterSkills(html);
     if (!this.isEditable) return;
 
@@ -262,6 +295,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     html.on('click', '[data-action="item-send"]', this._onItemSend.bind(this));
     html.on('click', '[data-action="item-delete"]', this._onItemDelete.bind(this));
     html.on('click', '[data-action="skill-use"]', this._onSkillUse.bind(this));
+    html.on('click', '[data-action="skill-bar"]', this._onSkillBar.bind(this));
     html.on('click', '[data-action="effect-remove"]', this._onEffectRemove.bind(this));
     html.on('click', '[data-action="stat-roll"]', this._onStatRoll.bind(this));
     html.on('click', '[data-action="reaction-roll"]', this._onReactionRoll.bind(this));
@@ -432,9 +466,11 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
   _filterSkills(html) {
     const wanted = (this._skillSearch ?? '').trim().toLowerCase();
     const tag = this._skillTag ?? '';
+    const kind = this._skillKind ?? '';
     for (const row of html[0].querySelectorAll('.r20-skill[data-search-text]')) {
       const wrongTag = !!tag && !row.dataset.tags.split('|').includes(tag);
-      row.hidden = wrongTag || (!!wanted && !row.dataset.searchText.toLowerCase().includes(wanted));
+      const wrongKind = !!kind && row.dataset.kind !== kind;
+      row.hidden = wrongTag || wrongKind || (!!wanted && !row.dataset.searchText.toLowerCase().includes(wanted));
     }
   }
 
@@ -446,6 +482,16 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     event.preventDefault();
     const item = this._inventoryItem(event);
     if (item) await useSkill(this.actor, item);
+  }
+
+  /**
+   * Show an active skill on the bar of skills bottom left, or take it off.
+   * @param {Event} event
+   */
+  async _onSkillBar(event) {
+    event.preventDefault();
+    const item = this._inventoryItem(event);
+    if (item && isActive(item)) await setShownInBar(item, hiddenInBar(item));
   }
 
   /**
@@ -516,7 +562,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     event.preventDefault();
     const item = this._inventoryItem(event);
     if (!item) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Sheet.DeleteItem') },
       content: `<p>${game.i18n.format('DOGMALITER.Sheet.DeleteItemConfirm', {
         name: foundry.utils.escapeHTML(item.name),

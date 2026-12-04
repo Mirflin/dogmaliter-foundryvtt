@@ -3,10 +3,12 @@ import { DogmaLiterActor } from './documents/actor.mjs';
 import { DogmaLiterItem } from './documents/item.mjs';
 import { DogmaLiterTokenDocument } from './documents/token.mjs';
 import { registerTokenBars } from './canvas/token.mjs';
-import { registerTokenResources } from './apps/token-resources.mjs';
+import { registerTokenResources, resetLayout as resetHudLayout } from './apps/token-resources.mjs';
 // Import sheet classes.
 import { DogmaLiterActorSheet } from './sheets/actor-sheet.mjs';
 import { DogmaLiterItemSheet } from './sheets/item-sheet.mjs';
+import { DogmaLiterSkillSheet } from './sheets/skill-sheet.mjs';
+import { loadChatLanguage } from './helpers/chat-language.mjs';
 // Import helper/utility classes and constants.
 import { preloadHandlebarsTemplates } from './helpers/templates.mjs';
 import { DOGMALITER } from './helpers/config.mjs';
@@ -23,7 +25,11 @@ import { fireTrigger, registerTriggerHooks } from './audio/triggers.mjs';
 import { registerFootsteps } from './audio/footsteps.mjs';
 import { gmPanel, registerGmPanelControls, registerGmPanelHooks } from './apps/gm-panel.mjs';
 import { registerSkillLibrary, registerSkillLibraryHooks, skillLibrary } from './apps/skill-library.mjs';
+import { effectManager, registerEffectManager, registerEffectManagerHooks } from './apps/effect-manager.mjs';
+import { registerHotkeys } from './helpers/hotkeys.mjs';
+import { registerPlayersFirst } from './helpers/players-first.mjs';
 import * as talentRules from './rules/talents.mjs';
+import * as groups from './rules/groups.mjs';
 import { openTalentEditor } from './apps/talent-editor.mjs';
 import { openTalentViewer } from './apps/talent-viewer.mjs';
 import { chooseOption, pickSkill } from './apps/talent-pickers.mjs';
@@ -48,6 +54,11 @@ Hooks.once('init', function () {
     fireTrigger,
     gmPanel,
     skillLibrary,
+    effectManager,
+    /** The token panels (skills, charges, resources) back in their places. */
+    resetHudLayout,
+    /** Groups of characters (the GM panel's Groups page). */
+    groups,
     // Talent trees (module/rules/talents.mjs).
     talents: {
       ...talentRules,
@@ -67,9 +78,13 @@ Hooks.once('init', function () {
   registerEditorFonts();
 
   registerSettings();
+  groups.registerGroups(() => gmPanel.refresh());
   registerFootsteps();
   registerGmPanelControls();
   registerSkillLibrary();
+  registerEffectManager();
+  registerHotkeys();
+  registerPlayersFirst();
   // Learning a rank with options asks in the talents' own window.
   talentRules.setOptionChooser(chooseOption);
 
@@ -114,6 +129,12 @@ Hooks.once('init', function () {
     makeDefault: true,
     label: 'DOGMALITER.SheetLabels.Item',
   });
+  // Skills: a sheet of their own, that shows the skill in full (it is changed in the skill editor).
+  ItemsCollection.registerSheet('dogmaliter', DogmaLiterSkillSheet, {
+    types: ['skill'],
+    makeDefault: true,
+    label: 'DOGMALITER.SheetLabels.Skill',
+  });
 
   // Preload Handlebars templates.
   return preloadHandlebarsTemplates();
@@ -137,6 +158,7 @@ Hooks.once('ready', function () {
   Hooks.on('hotbarDrop', (bar, data, slot) => createItemMacro(data, slot));
 
   registerTriggerHooks();
+  loadChatLanguage();
   charges.registerCharges();
   actionLog.registerActionLog();
   skills.registerSkills();
@@ -144,6 +166,7 @@ Hooks.once('ready', function () {
   outcomes.registerOutcomes();
   registerGmPanelHooks();
   registerSkillLibraryHooks();
+  registerEffectManagerHooks();
   migrateWorld();
   // The editable stat check and reaction macros: made once per world, kept
   // up to date while unedited.

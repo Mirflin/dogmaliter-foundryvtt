@@ -2,6 +2,10 @@
  * Skills: Items of type `skill`.
  *
  *   system.description    HTML
+ *   system.kind           'active' (the default) - used, from the bar of skills
+ *                         bottom left and from the sheet - or 'passive': only
+ *                         shown on the sheet's Skills page, never used
+ *                         (CONFIG.DOGMALITER.skillKinds)
  *   system.cost           [{key, name, amount, duration}] - what using it
  *                         costs: a resource (health, mana, ap), a charge
  *                         (attack, block, dodge) or an attribute by name (key
@@ -17,9 +21,18 @@
  *   system.requirements   [{name, op, min}] - attributes compared with a
  *                         number: `op` one of CONFIG.DOGMALITER.requirementOps
  *                         (>=, >, <=, <, =, !=; >= when missing), `min` the number
+ *   system.conditions     [{who, effect, op, stacks}] - effects the user or
+ *                         their targets must have (or not have) to use it:
+ *                         module/rules/outcomes.mjs
  *   system.tags           [string]
  *   system.roll           a roll formula ("1d20", "2d6 + @Strength"), or empty
  *   system.askMultiplier  ask for a multiplier, added to the roll, on use
+ *   system.stat           an attribute (by name) checked along with the use,
+ *                         the way the stat check does it: ⌊(multiplier + d20)
+ *                         / 10 × value⌋ - or empty. The user must have it.
+ *   system.statAskMultiplier  ask for that check's multiplier on use (else 0)
+ *   system.maxTargets     how many targets it may have at once (0: no limit) -
+ *                         for a skill that acts on targets or looks at them
  *   system.sound          a sound file played for everyone on use, or empty
  *   system.soundVolume    its volume, 0-1
  *   system.cooldown       turns before it can be used again - in combat only:
@@ -43,13 +56,22 @@
  * Changing a skill in the compendium changes every copy characters have
  * (same source; one with no source, by its old name) - its cooldown stays.
  *
+ * The bar of skills bottom left (module/apps/token-resources.mjs) shows a
+ * character's active skills - the ones its owner has not taken off it
+ * (`flags.dogmaliter.hudHidden` of the copy), in the order they put them in
+ * (`flags.dogmaliter.hudOrder`, then by name). Both are the copy's own and
+ * stay when the compendium skill changes.
+ *
  * `game.dogmaliter.skills` - `pack()`, `useSkill(actor, item)`, `giveSkill(actor, skill)`.
  */
 
 import * as charges from './charges.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
-import { applyOutcomes, canApply } from './outcomes.mjs';
+import { applyOutcomes, canApply, checkConditions, conditionLabel, conditions, maxTargets, targetActors, usesTargets } from './outcomes.mjs';
+import { inRussian } from '../helpers/chat-language.mjs';
+import { passiveBonus } from './passives.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
 
 export const PACK_NAME = 'dogmaliter-skills';
 const PACK_ID = `world.${PACK_NAME}`;
@@ -81,6 +103,32 @@ export async function allSkills() {
 /* -------------------------------------------- */
 /*  Describing                                  */
 /* -------------------------------------------- */
+
+/** Is the skill used (active), or only shown (passive)? */
+export function isActive(skill) {
+  return skill?.system?.kind !== 'passive';
+}
+
+/** 'active' or 'passive'. */
+export function kindOf(skill) {
+  return isActive(skill) ? 'active' : 'passive';
+}
+
+/** The attribute the skill checks along with its use, or ''. */
+export function statOf(skill) {
+  return String(skill?.system?.stat ?? '').trim();
+}
+
+/** "Сила (проверка)" - or '' with no stat. */
+export function statLabel(skill) {
+  const stat = statOf(skill);
+  return stat ? game.i18n.format('DOGMALITER.Skills.StatLabel', { name: stat }) : '';
+}
+
+/** The labels of the skill's conditions. */
+export function conditionLabels(skill) {
+  return conditions(skill).map(conditionLabel);
+}
 
 /** 'combat' or 'permanent': how long an attribute cost stays spent. */
 export function costDuration(cost) {
@@ -179,11 +227,32 @@ export function check(actor, skill) {
     return { ...cost, amount, label: costLabel(cost), have, ok: have >= amount };
   });
   const cooldown = cooldownLeft(actor, skill);
+  const conditionList = actor ? checkConditions(actor, skill) : [];
+  // The stat checked along with the use: the user must have it, with a number.
+  const statName = statOf(skill);
+  const statAttribute = statName && actor ? actor.findAttribute(statName) : null;
+  const statValue = Number(statAttribute?.value);
+  const stat = statName
+    ? { name: statName, value: Number.isFinite(statValue) && statAttribute?.value !== '' ? statValue : null }
+    : null;
+  if (stat) stat.ok = stat.value !== null;
+  // Too many targets for a skill that has a limit.
+  const max = maxTargets(skill);
+  const targets = max && usesTargets(skill) ? { count: targetActors().length, max } : null;
+  if (targets) {
+    targets.ok = targets.count <= max;
+    targets.label = game.i18n.format('DOGMALITER.Skills.TooManyTargets', targets);
+  }
+  const active = isActive(skill);
   return {
+    active,
     requirements: reqs,
     costs: costList,
+    conditions: conditionList,
+    stat,
+    targets,
     cooldown,
-    canUse: !cooldown && reqs.every((r) => r.met) && costList.every((c) => c.ok),
+    canUse: active && !cooldown && reqs.every((r) => r.met) && costList.every((c) => c.ok) && conditionList.every((c) => c.met) && (!stat || stat.ok) && (!targets || targets.ok),
   };
 }
 
@@ -191,6 +260,12 @@ export function check(actor, skill) {
 export function cooldownLeft(actor, item) {
   if (!actor || !charges.inCombat(actor)) return 0;
   return Math.max(0, Number(item.getFlag?.('dogmaliter', 'cooldown')) || 0);
+}
+
+/** "Цели: не больше 2" - the skill's limit of targets, or '' with none (or no use for targets). */
+export function targetsLabel(skill) {
+  const max = maxTargets(skill);
+  return max && usesTargets(skill) ? game.i18n.format('DOGMALITER.Skills.MaxTargetsLabel', { max }) : '';
 }
 
 /** "3 х." - the skill's cooldown, or '' with none. */
@@ -211,6 +286,10 @@ export function cooldownLabel(skill) {
  */
 export async function useSkill(actor, item) {
   const result = check(actor, item);
+  if (!result.active) {
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.PassiveCannotUse', { name: item.name }));
+    return false;
+  }
   if (result.cooldown) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.OnCooldown', { name: item.name, turns: result.cooldown }));
     return false;
@@ -228,45 +307,101 @@ export async function useSkill(actor, item) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.CannotPay', { name: item.name, list: short.map((c) => c.label).join(', ') }));
     return false;
   }
+  const unmet = result.conditions.filter((c) => !c.met);
+  if (unmet.length) {
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Condition.NotMet', {
+      name: item.name,
+      list: unmet.map((c) => (c.detail ? `${c.label} (${c.detail})` : c.label)).join('; '),
+    }));
+    return false;
+  }
+  if (result.stat && !result.stat.ok) {
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.NoStat', { name: item.name, stat: result.stat.name }));
+    return false;
+  }
+  if (result.targets && !result.targets.ok) {
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.TooManyTargetsWarn', { name: item.name, ...result.targets }));
+    return false;
+  }
   if (!canApply(actor, item)) return false;
 
   // The roll: the skill's formula, with the actor's roll data (@Attribute), and
-  // the multiplier asked for when the skill says so. Asked before paying, so
-  // closing the window costs nothing.
+  // the multiplier asked for when the skill says so; the stat checked along
+  // with it, with its own multiplier. Asked before paying, so closing the
+  // window costs nothing.
   const escape = (text) => foundry.utils.escapeHTML(String(text ?? ''));
   const formula = String(item.system.roll ?? '').trim();
-  let roll = null;
-  if (formula) {
-    if (!RollImpl.validate(formula)) {
-      ui.notifications.error(game.i18n.format('DOGMALITER.Skills.BadFormula', { name: item.name, formula }));
+  if (formula && !RollImpl.validate(formula)) {
+    ui.notifications.error(game.i18n.format('DOGMALITER.Skills.BadFormula', { name: item.name, formula }));
+    return false;
+  }
+  const askRoll = !!formula && !!item.system.askMultiplier;
+  const askStat = !!result.stat && item.system.statAskMultiplier !== false;
+  let multiplier = 0;
+  let statMultiplier = 0;
+  if (askRoll || askStat) {
+    // In Russian, as the card: a field and what it is for - no formulas.
+    const t = (key, data) => inRussian(() => (data ? game.i18n.format(key, data) : game.i18n.localize(key)));
+    const field = (name, label, hint, autofocus) => `
+      <div class="form-group">
+        <label>${escape(label)}</label>
+        <input type="number" name="${name}" value="0" step="any" ${autofocus ? 'autofocus' : ''}>
+        <p class="hint">${escape(hint)}</p>
+      </div>`;
+    const answer = await dialogs.wait({
+      window: { title: t('DOGMALITER.SkillCard.DialogTitle', { name: item.name }), icon: 'fa-solid fa-dice-d20' },
+      classes: ['dogmaliter', 'dl-stat-roll-dialog', 'dl-skill-roll-dialog'],
+      position: { width: 520 },
+      content: `<div class="dl-stat-roll">
+        ${askRoll ? field('multiplier', t('DOGMALITER.SkillCard.SkillMultiplier'), t('DOGMALITER.SkillCard.SkillMultiplierHint'), true) : ''}
+        ${askStat ? field('statMultiplier', t('DOGMALITER.SkillCard.StatMultiplier', { name: result.stat.name }), t('DOGMALITER.SkillCard.StatMultiplierHint'), !askRoll) : ''}
+        </div>`,
+      buttons: [
+        {
+          action: 'roll',
+          label: t('DOGMALITER.SkillCard.Use'),
+          icon: 'fa-solid fa-dice-d20',
+          default: true,
+          callback: (e, button) => ({
+            multiplier: Number(button.form.elements.multiplier?.value ?? 0),
+            statMultiplier: Number(button.form.elements.statMultiplier?.value ?? 0),
+          }),
+        },
+        { action: 'cancel', label: t('DOGMALITER.SkillCard.Cancel'), icon: 'fa-solid fa-xmark' },
+      ],
+      rejectClose: false,
+    });
+    if (!answer || typeof answer !== 'object') return false;
+    if (!Number.isFinite(answer.multiplier) || !Number.isFinite(answer.statMultiplier)) {
+      ui.notifications.error(game.i18n.localize('DOGMALITER.Skills.BadMultiplier'));
       return false;
     }
-    let multiplier = 0;
-    if (item.system.askMultiplier) {
-      const answer = await foundry.applications.api.DialogV2.wait({
-        window: { title: game.i18n.format('DOGMALITER.Skills.RollTitle', { name: item.name }), icon: 'fa-solid fa-dice-d20' },
-        classes: ['dogmaliter', 'dl-stat-roll-dialog'],
-        content: `<div class="dl-stat-roll">
-          <p class="hint">${escape(game.i18n.localize('DOGMALITER.Skills.Roll'))}: ${escape(formula)} + ${escape(game.i18n.localize('DOGMALITER.Skills.MultiplierShort'))}</p>
-          <div class="form-group">
-            <label>${escape(game.i18n.localize('DOGMALITER.Skills.Multiplier'))}</label>
-            <input type="number" name="multiplier" value="0" step="any" autofocus>
-          </div></div>`,
-        buttons: [
-          { action: 'roll', label: 'DOGMALITER.Skills.Use', icon: 'fa-solid fa-dice-d20', default: true, callback: (e, button) => Number(button.form.elements.multiplier.value) },
-          { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark' },
-        ],
-        rejectClose: false,
-      });
-      if (typeof answer !== 'number') return false;
-      if (!Number.isFinite(answer)) {
-        ui.notifications.error(game.i18n.localize('DOGMALITER.Skills.BadMultiplier'));
-        return false;
-      }
-      multiplier = answer;
-    }
-    const full = multiplier ? `${formula} + ${multiplier}` : formula;
+    multiplier = answer.multiplier;
+    statMultiplier = answer.statMultiplier;
+  }
+  // The user's passive skills: added to the roll and to the stat check's multiplier.
+  const rollBonus = passiveBonus(actor, item, 'roll');
+  const statBonus = passiveBonus(actor, item, 'statCheck');
+  let roll = null;
+  if (formula) {
+    const extra = multiplier + rollBonus.amount;
+    const full = extra ? `${formula} + ${extra}` : formula;
     roll = await new RollImpl(full, actor.getRollData()).evaluate();
+  }
+  statMultiplier += statBonus.amount;
+  // The stat check, as the stat check macro does it.
+  let statCheck = null;
+  if (result.stat) {
+    const statRoll = await new RollImpl('1d20').evaluate();
+    const die = statRoll.total;
+    statCheck = {
+      roll: statRoll,
+      name: result.stat.name,
+      value: result.stat.value,
+      die,
+      multiplier: statMultiplier,
+      result: Math.floor(((statMultiplier + die) / 10) * result.stat.value),
+    };
   }
 
   // Pay: resources and attributes in one update, charges through the charge rules.
@@ -283,7 +418,8 @@ export async function useSkill(actor, item) {
     } else if (cost.key === 'attribute') {
       const duration = costDuration(cost);
       if (duration === 'combat' && !combat) {
-        paidLabels.push(`${costLabel(cost)} — ${game.i18n.localize('DOGMALITER.Skills.NotSpentOutOfCombat')}`);
+        // The card's words: in Russian, as the card.
+        paidLabels.push(inRussian(() => `${costLabel(cost)} — ${game.i18n.localize('DOGMALITER.Skills.NotSpentOutOfCombat')}`));
         continue;
       }
       const attribute = actor.findAttribute(cost.name);
@@ -300,7 +436,7 @@ export async function useSkill(actor, item) {
         combat: duration === 'combat' ? combat.id : null,
       });
     }
-    paidLabels.push(cost.label);
+    paidLabels.push(inRussian(() => costLabel(cost)));
   }
   if (spends.length !== spendsOf(actor).length) update['flags.dogmaliter.spends'] = spends;
   if (!foundry.utils.isEmpty(update)) await actor.update(update, { dogmaliterReason: reason });
@@ -310,35 +446,140 @@ export async function useSkill(actor, item) {
     }
   }
 
-  // The cooldown starts - in combat only.
-  const cooldown = Number(item.system.cooldown) || 0;
+  // The cooldown starts - in combat only; the user's passives may shorten it.
+  const cooldown = Math.max(0, (Number(item.system.cooldown) || 0) - passiveBonus(actor, item, 'cooldown').amount);
   if (cooldown > 0 && charges.inCombat(actor)) {
     await item.setFlag('dogmaliter', 'cooldown', cooldown);
     logNote(actor, game.i18n.format('DOGMALITER.Skills.LogCooldown', { name: item.name, turns: cooldown }));
   }
 
-  // Effects, cooldowns reset - in combat only.
-  const outcomeLines = await applyOutcomes(actor, item);
+  // Effects, cooldowns reset - in combat only. Their lines are in the card's language.
+  const outcomeLines = await applyOutcomes(actor, item, { text: inRussian });
 
+  // The card - in Russian, laid out as the stat check macro's: "<skill> — <actor>",
+  // a bold label per line, each roll in Foundry's formula and total boxes.
+  const t = (key, data) => inRussian(() => (data ? game.i18n.format(key, data) : game.i18n.localize(key)));
   const tags = item.system.tags ?? [];
+  const targetNames = usesTargets(item) ? targetActors().map((target) => target.name) : [];
+  const line = (label, text) => `<p><strong>${escape(label)}:</strong> ${text}</p>`;
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    // The roll goes along too: dice sound, and 3D dice where a module shows them.
-    rolls: roll ? [roll] : [],
+    // The rolls go along too: dice sound, and 3D dice where a module shows them.
+    rolls: [roll, statCheck?.roll].filter(Boolean),
     content: `
-      <div class="dogmaliter dl-skill-card">
-        <h3><img src="${escape(item.img)}" alt=""/> ${escape(item.name)}</h3>
-        ${tags.length ? `<p class="dl-skill-card-tags">${tags.map((t) => `<span>${escape(t)}</span>`).join('')}</p>` : ''}
-        ${paidLabels.length ? `<p><strong>${escape(game.i18n.localize('DOGMALITER.Skills.Paid'))}:</strong> ${paidLabels.map(escape).join(', ')}</p>` : ''}
-        ${roll ? `<div class="dl-skill-card-roll">${await roll.render()}</div>` : ''}
-        ${outcomeLines.length ? `<ul class="dl-skill-card-outcomes">${outcomeLines.map((line) => `<li>${escape(line)}</li>`).join('')}</ul>` : ''}
-        <div class="dl-skill-card-text">${item.system.description ?? ''}</div>
+      <div class="dice-roll dogmaliter dl-skill-card">
+        <h3>${escape(item.name)} — ${escape(actor.name)}</h3>
+        ${tags.length ? line(t('DOGMALITER.SkillCard.Tags'), tags.map(escape).join(', ')) : ''}
+        ${paidLabels.length ? line(t('DOGMALITER.SkillCard.Paid'), paidLabels.map(escape).join(', ')) : ''}
+        ${targetNames.length ? line(t('DOGMALITER.SkillCard.Targets'), targetNames.map(escape).join(', ')) : ''}
+        ${roll ? skillRollCard(roll, formula, multiplier, escape, t, line) : ''}
+        ${roll && rollBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(rollBonus, escape)) : ''}
+        ${statCheck ? statCard(statCheck, escape, t, line) : ''}
+        ${statCheck && statBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(statBonus, escape)) : ''}
+        ${outcomeLines.length ? `
+          ${line(t('DOGMALITER.SkillCard.Effects'), '')}
+          <ul class="dl-skill-card-outcomes">${outcomeLines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : ''}
+        ${item.system.description ? `<div class="dl-skill-card-text">${item.system.description}</div>` : ''}
       </div>`,
   });
   // The skill's own sound, for everyone.
   if (item.system.sound) playSound({ sound: item.system.sound, volume: item.system.soundVolume ?? 0.8, audience: 'all' });
-  await fireTrigger('skill', { values: [item.name, ...tags], actor, data: { skill: item.name, tags, roll: roll?.total ?? null } });
+  await fireTrigger('skill', { values: [item.name, ...tags], actor, data: { skill: item.name, tags, roll: roll?.total ?? null, stat: statCheck?.result ?? null } });
+  // The stat check's own sound bindings, as the stat check macro fires them.
+  if (statCheck) {
+    const data = { abilityName: statCheck.name, statValue: statCheck.value, multiplier: statCheck.multiplier, die: statCheck.die, result: statCheck.result, skill: item.name };
+    await fireTrigger('statRoll', { values: [statCheck.name], actor, data });
+    if (statCheck.die >= 20) await fireTrigger('nat20', { values: [statCheck.name], actor, data });
+    if (statCheck.die <= 1) await fireTrigger('nat1', { values: [statCheck.name], actor, data });
+  }
   return true;
+}
+
+/** "+1 (Сосредоточенность)" - a passive bonus and where it comes from, for the card. */
+function passiveNote(bonus, escape) {
+  const amount = bonus.amount > 0 ? `+${bonus.amount}` : String(bonus.amount);
+  return `${amount} (${bonus.sources.map((source) => escape(source.name)).join(', ')})`;
+}
+
+/** A die's value coloured as the stat check macro does: its top face green, 1 red. */
+function dieSpan(value, faces) {
+  const color = value >= faces ? 'color: green;' : value <= 1 ? 'color: red;' : '';
+  return `<span style="${color}">${value}</span>`;
+}
+
+/** The skill's roll in the card: its formula with the dice that came up, the total, then the details. */
+function skillRollCard(roll, formula, multiplier, escape, t, line) {
+  const DiceTerm = foundry.dice?.terms?.DiceTerm;
+  const parts = roll.terms.map((term) => {
+    if (DiceTerm && term instanceof DiceTerm) {
+      const values = term.results.filter((r) => r.active !== false).map((r) => dieSpan(r.result, term.faces));
+      return values.length > 1 ? `(${values.join(' + ')})` : values.join('');
+    }
+    return escape(term.formula ?? term.expression ?? '');
+  });
+  const dice = roll.dice.flatMap((term) => term.results.filter((r) => r.active !== false).map((r) => dieSpan(r.result, term.faces)));
+  return `
+    ${line(t('DOGMALITER.SkillCard.SkillCheck'), escape(formula))}
+    <div class="dice-result">
+      <div class="dice-formula">${parts.join(' ')}</div>
+      <h4 class="dice-total">${roll.total}</h4>
+    </div>
+    ${dice.length ? line(t('DOGMALITER.SkillCard.SkillDice'), dice.join(', ')) : ''}
+    ${line(t('DOGMALITER.SkillCard.SkillMultiplierLine'), multiplier)}`;
+}
+
+/** The stat check's part of the chat card, as the stat check macro shows it. */
+function statCard(check, escape, t, line) {
+  const color = check.die >= 20 ? 'color: green;' : check.die <= 1 ? 'color: red;' : 'color: black;';
+  return `
+    ${line(t('DOGMALITER.SkillCard.StatCheck'), `${escape(check.name)} (${check.value})`)}
+    <div class="dice-result">
+      <div class="dice-formula">( (<span style="${color}"> ${check.die} </span> + ${check.multiplier} ) / 10 ) × ${check.value}</div>
+      <h4 class="dice-total"><span style="${color}">${check.result}</span></h4>
+    </div>
+    ${line(t('DOGMALITER.SkillCard.StatDie'), check.die)}
+    ${line(t('DOGMALITER.SkillCard.StatMultiplierLine'), check.multiplier)}`;
+}
+
+/* -------------------------------------------- */
+/*  The bar of skills                           */
+/* -------------------------------------------- */
+
+/** Is the skill taken off the bar of skills by its owner? */
+export function hiddenInBar(item) {
+  return !!item.getFlag?.('dogmaliter', 'hudHidden');
+}
+
+/** The actor's active skills in the bar's order: the owner's, then by name. */
+export function barOrder(actor) {
+  const order = (item) => {
+    const value = Number(item.getFlag('dogmaliter', 'hudOrder'));
+    return Number.isFinite(value) ? value : Infinity;
+  };
+  return (actor?.items.contents ?? [])
+    .filter((item) => item.type === 'skill' && isActive(item))
+    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+}
+
+/** The skills the bar shows: the active ones not taken off it. */
+export function barSkills(actor) {
+  return barOrder(actor).filter((item) => !hiddenInBar(item));
+}
+
+/** Show a skill on the bar, or take it off. */
+export function setShownInBar(item, shown) {
+  return item.update({ 'flags.dogmaliter.hudHidden': !shown });
+}
+
+/**
+ * Put the bar's skills in this order (ids); the others keep theirs after them.
+ * @param {Actor} actor
+ * @param {string[]} ids
+ */
+export async function setBarOrder(actor, ids) {
+  const rest = barOrder(actor).map((item) => item.id).filter((id) => !ids.includes(id));
+  const updates = [...ids, ...rest].map((id, index) => ({ _id: id, 'flags.dogmaliter.hudOrder': index }));
+  if (updates.length) await actor.updateEmbeddedDocuments('Item', updates);
 }
 
 /**
@@ -356,7 +597,8 @@ export async function giveSkill(actor, skill) {
   delete data._id;
   // The compendium skill it all comes from - also when copied from another character.
   const source = skill.getFlag?.('dogmaliter', 'sourceUuid') ?? skill.uuid;
-  if (data.flags?.dogmaliter) delete data.flags.dogmaliter.cooldown;
+  // The giver's own state of it: cooldown, place on the bar.
+  if (data.flags?.dogmaliter) for (const key of ['cooldown', 'hudHidden', 'hudOrder']) delete data.flags.dogmaliter[key];
   foundry.utils.setProperty(data, '_stats.compendiumSource', source);
   foundry.utils.setProperty(data, 'flags.dogmaliter.sourceUuid', source);
   const [created] = await actor.createEmbeddedDocuments('Item', [data]);
@@ -487,9 +729,11 @@ export function registerSkills() {
   Hooks.on('deleteCombat', async (combat) => {
     if (!game.users.activeGM?.isSelf) return;
     for (const combatant of combat.combatants) {
-      if (!combatant.actor) continue;
-      await clearCooldowns(combatant.actor);
-      await restoreSpends(combatant.actor, combat.id);
+      // An actor deleted before the combat ended: nothing to clear.
+      const actor = combatant.actor;
+      if (!actor || (!actor.isToken && !game.actors.has(actor.id))) continue;
+      await clearCooldowns(actor);
+      await restoreSpends(actor, combat.id);
     }
   });
   // Spends of combats that ended while no GM was here.

@@ -1,0 +1,210 @@
+// The system's dialogs (module/helpers/dialogs.mjs): Foundry's DialogV2 in
+// the panels' dark colours, a little roomier. `.dl-stat-roll-dialog` too:
+// copies of the stat roll / reaction macros made before the theme have only
+// that class.
+
+&.dl-dialog,
+&.dl-stat-roll-dialog {
+  min-width: 420px;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .window-content {
+    padding: 0;
+    background: $r20-bg;
+    color: $r20-text;
+    font-family: $font-primary;
+    font-size: 14px;
+  }
+
+  .dialog-form {
+    gap: 0;
+  }
+
+  .dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 70vh;
+    margin: 0;
+    padding: 16px 18px;
+    overflow-y: auto;
+    line-height: 1.45;
+    scrollbar-color: $r20-line transparent;
+    scrollbar-width: thin;
+
+    > p,
+    > div > p {
+      margin: 0;
+    }
+
+    p + p {
+      margin-top: 8px;
+    }
+
+    strong,
+    b {
+      color: #fff;
+    }
+
+    h3,
+    h4 {
+      margin: 0 0 4px;
+      padding: 0 0 4px;
+      border-bottom: 1px solid $r20-line;
+      color: $r20-cyan;
+      font-family: $font-primary;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid $r20-line;
+    }
+  }
+
+  .form-group {
+    gap: 8px;
+    margin: 0;
+
+    > label {
+      color: $r20-text;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    & + .form-group {
+      margin-top: 8px;
+    }
+  }
+
+  .hint,
+  .notes {
+    color: $r20-muted;
+    font-size: 12px;
+  }
+
+  label {
+    color: $r20-text;
+  }
+
+  input[type='text'],
+  input[type='number'],
+  input:not([type]),
+  select,
+  textarea {
+    min-width: 0;
+    height: 32px;
+    margin: 0;
+    padding: 4px 8px;
+    background: $r20-panel;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    color: $r20-text;
+    font-family: $font-primary;
+    font-size: 14px;
+    box-shadow: none;
+
+    &:focus {
+      border-color: $r20-cyan;
+      outline: 2px solid $r20-cyan-soft;
+      outline-offset: 0;
+    }
+
+    &::placeholder {
+      color: $r20-muted;
+      opacity: 1;
+    }
+  }
+
+  textarea {
+    height: auto;
+    min-height: 160px;
+    resize: vertical;
+  }
+
+  select option {
+    background: $r20-panel;
+    color: $r20-text;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: $r20-cyan;
+  }
+
+  .form-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 18px;
+    background: $r20-panel;
+    border-top: 1px solid $r20-line;
+
+    button {
+      display: inline-flex;
+      flex: 1 1 0;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      margin: 0;
+      padding: 0 14px;
+      background: transparent;
+      border: 1px solid $r20-line;
+      border-radius: 3px;
+      color: $r20-text;
+      font-family: $font-primary;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        border-color: $r20-cyan;
+        box-shadow: none;
+        color: #fff;
+        outline: none;
+      }
+
+      // The default answer (Foundry marks it `default`; the first one else).
+      &.default,
+      &[autofocus] {
+        background: $r20-cyan-deep;
+        border-color: $r20-cyan;
+        color: #fff;
+
+        &:hover,
+        &:focus-visible {
+          background: $r20-cyan;
+        }
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+    }
+  }
+
+  // A choice between a few things (the talent node's options).
+  .dl-tt-choice {
+    margin: 0;
+    padding: 8px 10px;
+    background: $r20-panel;
+    border-color: $r20-line;
+
+    &:hover {
+      border-color: $r20-cyan;
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{{!-- GM panel, Groups page: module/apps/gm-panel.mjs, module/rules/groups.mjs.
+      Each group: its name (editable), what its members add up to, the
+      members (resources, who plays them, on the scene or not), and putting
+      the whole group on the map. --}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="groups">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabGroups'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.GroupsIntro'}}</p>
+  </header>
+
+  <div class="dl-row dl-row--wrap dl-grp-toolbar">
+    <button type="button" class="dl-button" data-action="groupCreate">
+      <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Groups.Create'}}
+    </button>
+    <button type="button" class="dl-button dl-button--quiet" data-action="groupCreate" data-from-selected="1" {{#unless selectedCount}}disabled{{/unless}}
+            data-tooltip="{{localize 'DOGMALITER.Groups.FromSelectedHint'}}">
+      <i class="fa-solid fa-object-group" inert></i> {{localize 'DOGMALITER.Groups.FromSelected'}}
+      {{#if selectedCount}}<span class="dl-tag">{{selectedCount}}</span>{{/if}}
+    </button>
+    {{#if groups.length}}
+      <input type="text" class="dl-search dl-grow" data-search="groups" value="{{search.groups}}" spellcheck="false"
+             placeholder="{{localize 'DOGMALITER.Groups.Search'}}" aria-label="{{localize 'DOGMALITER.Groups.Search'}}"/>
+    {{/if}}
+  </div>
+
+  <div data-search-list="groups">
+    {{#each groups as |group|}}
+      <article class="dl-card dl-grp" data-group-id="{{group.id}}" data-search-text="{{group.name}} {{#each group.members as |m|}}{{m.name}} {{m.owners}} {{/each}}">
+        <header class="dl-grp-head">
+          <i class="fa-solid fa-people-group dl-grp-icon" inert></i>
+          <input type="text" class="dl-grp-name" value="{{group.name}}" data-change="groupName" spellcheck="false"
+                 aria-label="{{localize 'DOGMALITER.Groups.Name'}}"/>
+          <span class="dl-grp-stats">
+            <span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Groups.Members'}}"><i class="fa-solid fa-user" inert></i> {{group.count}}</span>
+            {{#if group.players}}
+              <span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Groups.OnlineHint'}}"><i class="fa-solid fa-signal" inert></i> {{group.online}} / {{group.players}}</span>
+            {{/if}}
+            <span class="dl-tag {{#unless group.onScene}}dl-tag--quiet{{/unless}}" data-tooltip="{{localize 'DOGMALITER.Groups.OnSceneHint' scene=@root.sceneName}}">
+              <i class="fa-solid fa-map-location-dot" inert></i> {{group.onScene}} / {{group.count}}
+            </span>
+            {{#if group.down}}
+              <span class="dl-tag dl-grp-down" data-tooltip="{{localize 'DOGMALITER.Groups.DownHint'}}"><i class="fa-solid fa-skull" inert></i> {{group.down}}</span>
+            {{/if}}
+          </span>
+        </header>
+
+        <div class="dl-grp-actions">
+          <button type="button" class="dl-button dl-grp-place" data-action="groupPlace" {{#unless group.count}}disabled{{/unless}}
+                  data-tooltip="{{localize 'DOGMALITER.Groups.PlaceTooltip'}}">
+            <i class="fa-solid fa-location-crosshairs" inert></i> {{localize 'DOGMALITER.Groups.Place'}}
+          </button>
+          <button type="button" class="dl-button dl-button--quiet" data-action="groupSelect" {{#unless group.onScene}}disabled{{/unless}}>
+            <i class="fa-solid fa-expand" inert></i> {{localize 'DOGMALITER.Groups.Select'}}
+          </button>
+          <button type="button" class="dl-button dl-button--quiet" data-action="groupAddSelected" {{#unless @root.selectedCount}}disabled{{/unless}}
+                  data-tooltip="{{localize 'DOGMALITER.Groups.AddSelectedHint'}}">
+            <i class="fa-solid fa-user-plus" inert></i> {{localize 'DOGMALITER.Groups.AddSelected'}}
+          </button>
+          <span class="dl-grow"></span>
+          <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="groupDelete"
+                  aria-label="{{localize 'DOGMALITER.Groups.Delete'}}" data-tooltip="{{localize 'DOGMALITER.Groups.Delete'}}">
+            <i class="fa-solid fa-trash" inert></i>
+          </button>
+        </div>
+
+        {{#if group.totals.length}}
+          <div class="dl-grp-totals">
+            {{#each group.totals as |total|}}
+              <div class="dl-grp-total" style="--dl-res-color: {{total.color}}">
+                <span class="dl-grp-total-label">{{total.label}}</span>
+                <span class="dl-grp-total-value">{{total.value}} <span class="dl-muted">/ {{total.max}}</span></span>
+                <span class="dl-bar"><span style="width: {{total.pct}}%"></span></span>
+              </div>
+            {{/each}}
+          </div>
+        {{/if}}
+
+        <ul class="dl-grp-members">
+          {{#each group.members as |member|}}
+            <li class="dl-grp-member {{#if member.down}}is-down{{/if}} {{#unless member.onScene}}is-away{{/unless}}"
+                data-member-id="{{member.id}}" data-actor-uuid="{{member.uuid}}" {{#if member.tokenId}}data-token-id="{{member.tokenId}}"{{/if}}>
+              <img class="dl-grp-member-img" src="{{member.img}}" alt="" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Panel.OpenSheet'}}"/>
+              <div class="dl-grp-member-who">
+                <a class="dl-actor-name" data-action="openSheet">{{#if member.player}}<i class="fa-solid fa-user dl-player-mark" inert></i>{{/if}}{{member.name}}</a>
+                <span class="dl-muted dl-grp-member-sub">
+                  {{#if member.owners}}<span class="dl-dot {{#if member.online}}is-online{{/if}}"></span> {{member.owners}}{{else}}{{localize 'DOGMALITER.Groups.Npc'}}{{/if}}
+                  · {{#if member.onScene}}<i class="fa-solid fa-map-pin" inert></i> {{localize 'DOGMALITER.Groups.Here'}}{{#if (gt member.onScene 1)}} ×{{member.onScene}}{{/if}}{{else}}{{localize 'DOGMALITER.Groups.Away'}}{{/if}}
+                  {{#if member.effects}} · <i class="fa-solid fa-wand-sparkles" inert></i> {{member.effects}}{{/if}}
+                </span>
+              </div>
+              <div class="dl-grp-member-res">
+                {{#each member.resources as |res|}}
+                  <span class="dl-grp-res {{#if res.low}}is-low{{/if}}" style="--dl-res-color: {{res.color}}" data-tooltip="{{res.label}}: {{res.value}} / {{res.max}}">
+                    <span class="dl-grp-res-value">{{res.value}}<span class="dl-muted">/{{res.max}}</span></span>
+                    <span class="dl-bar"><span style="width: {{res.pct}}%"></span></span>
+                  </span>
+                {{/each}}
+              </div>
+              {{#if member.tokenId}}
+                <button type="button" class="dl-icon-button" data-action="groupPan" aria-label="{{localize 'DOGMALITER.Groups.Pan'}}"
+                        data-tooltip="{{localize 'DOGMALITER.Groups.Pan'}}"><i class="fa-solid fa-crosshairs" inert></i></button>
+              {{/if}}
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="groupRemove" aria-label="{{localize 'DOGMALITER.Groups.Remove'}}"
+                      data-tooltip="{{localize 'DOGMALITER.Groups.Remove'}}"><i class="fa-solid fa-user-minus" inert></i></button>
+            </li>
+          {{else}}
+            <li class="dl-empty">{{localize 'DOGMALITER.Groups.NoMembers'}}</li>
+          {{/each}}
+        </ul>
+
+        <div class="dl-row dl-grp-add">
+          <i class="fa-solid fa-user-plus dl-muted" inert></i>
+          <select class="dl-grow" data-change="groupAdd" aria-label="{{localize 'DOGMALITER.Groups.Add'}}">
+            <option value="">{{localize 'DOGMALITER.Groups.AddPlaceholder'}}</option>
+            {{#each group.candidates as |actor|}}
+              <option value="{{actor.id}}">{{#if actor.player}}@ {{/if}}{{actor.name}}</option>
+            {{/each}}
+          </select>
+        </div>
+      </article>
+    {{else}}
+      <div class="dl-card dl-grp-empty">
+        <i class="fa-solid fa-people-group" inert></i>
+        <p>{{localize 'DOGMALITER.Groups.NoGroups'}}</p>
+      </div>
+    {{/each}}
+  </div>
+</section>

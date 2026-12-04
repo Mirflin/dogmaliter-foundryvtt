@@ -1,0 +1,398 @@
+{{!-- Skill editor, middle: the fields of the section shown
+      (module/apps/skill-editor.mjs). The fields carry data-draft (the path of
+      their value in the draft). --}}
+<section class="dl-se-form" data-section="{{section}}">
+  {{#if sectionUnused}}
+    <div class="dl-se-banner">
+      <i class="fa-solid fa-feather" inert></i>
+      <span>{{localize 'DOGMALITER.SkillEditor.PassiveBanner'}}</span>
+      <button type="button" class="dl-button dl-button--small" data-action="kind" data-kind="active">
+        <i class="fa-solid fa-bolt" inert></i> {{localize 'DOGMALITER.SkillEditor.MakeActive'}}
+      </button>
+    </div>
+  {{/if}}
+  {{#if sectionPassiveOnly}}
+    <div class="dl-se-banner">
+      <i class="fa-solid fa-bolt" inert></i>
+      <span>{{localize 'DOGMALITER.SkillEditor.ActiveBanner'}}</span>
+      <button type="button" class="dl-button dl-button--small" data-action="kind" data-kind="passive">
+        <i class="fa-solid fa-feather" inert></i> {{localize 'DOGMALITER.SkillEditor.MakePassive'}}
+      </button>
+    </div>
+  {{/if}}
+
+  {{#if (eq section 'main')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionMain'}}</h2>
+
+    <div class="dl-se-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Skills.Kind'}}</span>
+      <div class="dl-se-kinds" role="radiogroup" aria-label="{{localize 'DOGMALITER.Skills.Kind'}}">
+        {{#each kindChoices as |k|}}
+          <button type="button" class="dl-se-kind {{#if k.selected}}is-selected{{/if}}" role="radio" aria-checked="{{#if k.selected}}true{{else}}false{{/if}}"
+                  data-action="kind" data-kind="{{k.key}}">
+            <i class="{{k.icon}}" inert></i>
+            <strong>{{localize k.label}}</strong>
+            <span class="dl-hint">{{#if (eq k.key 'active')}}{{localize 'DOGMALITER.SkillEditor.KindActiveHint'}}{{else}}{{localize 'DOGMALITER.SkillEditor.KindPassiveHint'}}{{/if}}</span>
+          </button>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="dl-se-identity">
+      <button type="button" class="dl-skill-img-pick dl-se-img" data-action="imgPick"
+              data-tooltip="{{localize 'DOGMALITER.Skills.PickImage'}}" aria-label="{{localize 'DOGMALITER.Skills.PickImage'}}">
+        <img src="{{draft.img}}" alt=""/>
+      </button>
+      <div class="dl-se-identity-fields">
+        <label class="dl-se-field">
+          <span class="dl-label">{{localize 'DOGMALITER.Skills.Name'}}</span>
+          <input type="text" data-draft="name" value="{{draft.name}}" spellcheck="false" autofocus
+                 placeholder="{{localize 'DOGMALITER.SkillEditor.NamePlaceholder'}}"/>
+        </label>
+        <div class="dl-se-two">
+          <label class="dl-se-field">
+            <span class="dl-label">{{localize 'DOGMALITER.Skills.Tags'}}</span>
+            <input type="text" data-draft="tags" value="{{draft.tags}}" spellcheck="false"
+                   placeholder="{{localize 'DOGMALITER.Skills.TagsPlaceholder'}}"/>
+          </label>
+          <label class="dl-se-field">
+            <span class="dl-label">{{localize 'DOGMALITER.Skills.Folder'}}</span>
+            <select data-draft="folder">
+              {{selectOptions folderChoices selected=draft.folder blank=(localize 'DOGMALITER.Skills.NoFolder')}}
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <label class="dl-se-field">
+      <span class="dl-label">{{localize 'DOGMALITER.Skills.Description'}}</span>
+      <textarea class="dl-textarea dl-se-description" data-draft="description" rows="8">{{draft.description}}</textarea>
+      <span class="dl-hint">{{localize 'DOGMALITER.SkillEditor.DescriptionHint'}}</span>
+    </label>
+
+  {{else if (eq section 'use')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionUse'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-dice-d20" inert></i> {{localize 'DOGMALITER.Skills.Roll'}}</span>
+        <div class="dl-skill-line">
+          <input type="text" class="dl-grow" data-draft="roll" value="{{draft.roll}}" spellcheck="false"
+                 placeholder="{{localize 'DOGMALITER.Skills.RollPlaceholder'}}" aria-label="{{localize 'DOGMALITER.Skills.Roll'}}"/>
+          <label class="dl-check">
+            <input type="checkbox" data-draft="askMultiplier" {{checked draft.askMultiplier}}/>
+            {{localize 'DOGMALITER.Skills.AskMultiplier'}}
+          </label>
+        </div>
+        <p class="dl-hint">{{localize 'DOGMALITER.Skills.RollHint'}}</p>
+      </div>
+
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-chart-simple" inert></i> {{localize 'DOGMALITER.Skills.Stat'}}</span>
+        <div class="dl-skill-line">
+          <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="stat" value="{{draft.stat}}" spellcheck="false"
+                 placeholder="{{localize 'DOGMALITER.Skills.StatPlaceholder'}}" aria-label="{{localize 'DOGMALITER.Skills.Stat'}}"/>
+          <label class="dl-check">
+            <input type="checkbox" data-draft="statAskMultiplier" {{checked draft.statAskMultiplier}}/>
+            {{localize 'DOGMALITER.Skills.StatAskMultiplier'}}
+          </label>
+        </div>
+        <p class="dl-hint">{{localize 'DOGMALITER.Skills.StatHint'}}</p>
+      </div>
+
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-crosshairs" inert></i> {{localize 'DOGMALITER.Skills.MaxTargets'}}</span>
+        <div class="dl-skill-line">
+          <input type="number" class="dl-skill-number" min="0" step="1" data-draft="maxTargets" value="{{draft.maxTargets}}"
+                 aria-label="{{localize 'DOGMALITER.Skills.MaxTargets'}}"/>
+          <span class="dl-hint dl-grow">{{localize 'DOGMALITER.Skills.MaxTargetsHint'}}</span>
+        </div>
+      </div>
+
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-hourglass-half" inert></i> {{localize 'DOGMALITER.Skills.Cooldown'}}</span>
+        <div class="dl-skill-line">
+          <input type="number" class="dl-skill-number" min="0" step="1" data-draft="cooldown" value="{{draft.cooldown}}"
+                 aria-label="{{localize 'DOGMALITER.Skills.Cooldown'}}"/>
+          <span class="dl-hint dl-grow">{{localize 'DOGMALITER.Skills.CooldownHint'}}</span>
+        </div>
+      </div>
+
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-volume-high" inert></i> {{localize 'DOGMALITER.Skills.Sound'}}</span>
+        <div class="dl-skill-line">
+          <input type="text" class="dl-grow" data-draft="sound" value="{{draft.sound}}" spellcheck="false"
+                 placeholder="{{localize 'DOGMALITER.Skills.SoundPlaceholder'}}" aria-label="{{localize 'DOGMALITER.Skills.Sound'}}"/>
+          <button type="button" class="dl-icon-button" data-action="soundPick"
+                  data-tooltip="{{localize 'DOGMALITER.Skills.PickSound'}}" aria-label="{{localize 'DOGMALITER.Skills.PickSound'}}">
+            <i class="fa-solid fa-file-audio" inert></i>
+          </button>
+          <input type="range" class="dl-skill-volume" min="0" max="1" step="0.05" data-draft="soundVolume" value="{{draft.soundVolume}}"
+                 data-tooltip="{{localize 'DOGMALITER.Skills.Volume'}}" aria-label="{{localize 'DOGMALITER.Skills.Volume'}}"/>
+          <button type="button" class="dl-icon-button" data-action="soundTest"
+                  data-tooltip="{{localize 'DOGMALITER.Skills.TestSound'}}" aria-label="{{localize 'DOGMALITER.Skills.TestSound'}}">
+            <i class="fa-solid fa-play" inert></i>
+          </button>
+        </div>
+      </div>
+    </fieldset>
+
+  {{else if (eq section 'cost')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionCost'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-coins" inert></i> {{localize 'DOGMALITER.Skills.Cost'}}</span>
+        {{#each draft.cost as |cost|}}
+          <div class="dl-skill-line">
+            <select data-draft="cost.{{cost.index}}.key" aria-label="{{localize 'DOGMALITER.Skills.Cost'}}">
+              {{selectOptions @root.costChoices selected=cost.key localize=true}}
+            </select>
+            {{#if cost.isAttribute}}
+              <input type="text" list="dl-skill-attributes" data-draft="cost.{{cost.index}}.name" value="{{cost.name}}"
+                     placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+            {{/if}}
+            <input type="number" class="dl-skill-number" min="0" step="1" data-draft="cost.{{cost.index}}.amount" value="{{cost.amount}}"
+                   aria-label="{{localize 'DOGMALITER.Skills.Amount'}}"/>
+            {{#if cost.isAttribute}}
+              <select class="dl-skill-duration" data-draft="cost.{{cost.index}}.duration" aria-label="{{localize 'DOGMALITER.Skills.Duration'}}"
+                      data-tooltip="{{localize 'DOGMALITER.Skills.DurationHint'}}">
+                {{selectOptions @root.durationChoices selected=cost.duration localize=true}}
+              </select>
+            {{/if}}
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="cost" data-index="{{cost.index}}"
+                    aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+        {{else}}
+          <p class="dl-hint">{{localize 'DOGMALITER.Skills.Free'}}</p>
+        {{/each}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="costAdd">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Skills.AddCost'}}
+        </button>
+      </div>
+
+      <div class="dl-skill-block">
+        <span class="dl-label"><i class="fa-solid fa-lock" inert></i> {{localize 'DOGMALITER.Skills.Requirements'}}</span>
+        {{#each draft.requirements as |req|}}
+          <div class="dl-skill-line">
+            <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="requirements.{{req.index}}.name" value="{{req.name}}"
+                   placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+            <select class="dl-skill-op" data-draft="requirements.{{req.index}}.op" aria-label="{{localize 'DOGMALITER.Skills.Op'}}">
+              {{selectOptions @root.opChoices selected=req.op}}
+            </select>
+            <input type="number" class="dl-skill-number" step="1" data-draft="requirements.{{req.index}}.min" value="{{req.min}}"
+                   aria-label="{{localize 'DOGMALITER.Skills.Min'}}"/>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="requirements" data-index="{{req.index}}"
+                    aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+        {{else}}
+          <p class="dl-hint">{{localize 'DOGMALITER.Skills.NoRequirements'}}</p>
+        {{/each}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="reqAdd">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Skills.AddRequirement'}}
+        </button>
+      </div>
+    </fieldset>
+
+  {{else if (eq section 'passives')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionPassives'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionPassiveOnly}}disabled{{/if}}>
+      <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Passive.Hint'}}</p>
+      {{#each draft.passives as |entry|}}
+        <div class="dl-skill-block dl-se-passive">
+          <div class="dl-skill-line">
+            <span class="dl-se-row-number"><i class="{{lookup (lookup @root.passiveTypeIcons entry.type) 'icon'}}" inert></i></span>
+            <select class="dl-grow" data-draft="passives.{{entry.index}}.type" aria-label="{{localize 'DOGMALITER.Passive.TypeLabel'}}">
+              {{selectOptions @root.passiveTypeChoices selected=entry.type localize=true}}
+            </select>
+            <span class="dl-hint">{{localize 'DOGMALITER.Passive.Amount'}}</span>
+            <input type="number" class="dl-skill-number" step="1" data-draft="passives.{{entry.index}}.amount" value="{{entry.amount}}"
+                   aria-label="{{localize 'DOGMALITER.Passive.Amount'}}"/>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="passives" data-index="{{entry.index}}"
+                    aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+          <div class="dl-skill-line">
+            {{#if entry.isAttribute}}
+              <span class="dl-hint">{{localize 'DOGMALITER.Passive.Attribute'}}</span>
+              <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="passives.{{entry.index}}.name" value="{{entry.name}}"
+                     spellcheck="false" placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Passive.Attribute'}}"/>
+            {{else}}
+              <span class="dl-hint">{{localize 'DOGMALITER.Passive.Which'}}</span>
+              <select data-draft="passives.{{entry.index}}.scope" aria-label="{{localize 'DOGMALITER.Passive.Which'}}">
+                {{selectOptions @root.passiveScopeChoices selected=entry.scope localize=true}}
+              </select>
+              {{#if entry.needsValue}}
+                <input type="text" class="dl-grow" list="{{entry.valueList}}" data-draft="passives.{{entry.index}}.value" value="{{entry.value}}" spellcheck="false"
+                       placeholder="{{#if (eq entry.scope 'tag')}}{{localize 'DOGMALITER.Passive.TagsPlaceholder'}}{{else}}{{localize 'DOGMALITER.Passive.NamesPlaceholder'}}{{/if}}"
+                       aria-label="{{localize 'DOGMALITER.Passive.Which'}}"/>
+              {{/if}}
+            {{/if}}
+          </div>
+          <p class="dl-hint">{{localize (concat 'DOGMALITER.Passive.TypeHint.' entry.type)}}</p>
+        </div>
+      {{else}}
+        <p class="dl-hint">{{localize 'DOGMALITER.Passive.None'}}</p>
+      {{/each}}
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="passiveAdd">
+        <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Passive.Add'}}
+      </button>
+      <datalist id="dl-skill-tags">{{#each @root.skillTags as |tag|}}<option value="{{tag}}"></option>{{/each}}</datalist>
+      <datalist id="dl-skill-names">{{#each @root.skillNames as |name|}}<option value="{{name}}"></option>{{/each}}</datalist>
+    </fieldset>
+
+  {{else if (eq section 'conditions')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionConditions'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Condition.Hint'}}</p>
+      <div class="dl-skill-block">
+        {{#each draft.conditions as |condition|}}
+          <div class="dl-skill-line dl-se-condition">
+            <select data-draft="conditions.{{condition.index}}.who" aria-label="{{localize 'DOGMALITER.Condition.Who'}}">
+              {{selectOptions @root.conditionWhoChoices selected=condition.who localize=true}}
+            </select>
+            <select data-draft="conditions.{{condition.index}}.op" aria-label="{{localize 'DOGMALITER.Condition.Op'}}">
+              {{selectOptions @root.conditionOpChoices selected=condition.op localize=true}}
+            </select>
+            <input type="text" class="dl-grow" list="dl-skill-effects" data-draft="conditions.{{condition.index}}.effect" value="{{condition.effect}}"
+                   spellcheck="false" placeholder="{{localize 'DOGMALITER.Condition.EffectPlaceholder'}}" aria-label="{{localize 'DOGMALITER.Condition.Effect'}}"/>
+            {{#if condition.needsStacks}}
+              <span class="dl-hint">{{localize 'DOGMALITER.Condition.Stacks'}}</span>
+              <input type="number" class="dl-skill-number" min="1" step="1" data-draft="conditions.{{condition.index}}.stacks" value="{{condition.stacks}}"
+                     aria-label="{{localize 'DOGMALITER.Condition.Stacks'}}" data-tooltip="{{localize 'DOGMALITER.Condition.StacksHint'}}"/>
+            {{/if}}
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="conditions" data-index="{{condition.index}}"
+                    aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+        {{else}}
+          <p class="dl-hint">{{localize 'DOGMALITER.Condition.None'}}</p>
+        {{/each}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="conditionAdd">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Condition.Add'}}
+        </button>
+      </div>
+    </fieldset>
+
+  {{else if (eq section 'outcomes')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionOutcomes'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Outcome.Hint'}}</p>
+      {{#each draft.outcomes as |outcome|}}
+        <div class="dl-skill-block dl-skill-outcome">
+          <div class="dl-skill-line">
+            <span class="dl-se-row-number">{{outcome.number}}</span>
+            <select data-draft="outcomes.{{outcome.index}}.type" aria-label="{{localize 'DOGMALITER.Outcome.Type'}}">
+              {{selectOptions @root.outcomeTypeChoices selected=outcome.type localize=true}}
+            </select>
+            <select data-draft="outcomes.{{outcome.index}}.target" aria-label="{{localize 'DOGMALITER.Outcome.Target'}}">
+              {{selectOptions @root.outcomeTargetChoices selected=outcome.target localize=true}}
+            </select>
+            <button type="button" class="dl-icon-button" data-action="rowMove" data-list="outcomes" data-index="{{outcome.index}}" data-step="-1"
+                    {{#if outcome.first}}disabled{{/if}} aria-label="{{localize 'DOGMALITER.SkillEditor.MoveUp'}}"><i class="fa-solid fa-arrow-up" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="rowMove" data-list="outcomes" data-index="{{outcome.index}}" data-step="1"
+                    {{#if outcome.last}}disabled{{/if}} aria-label="{{localize 'DOGMALITER.SkillEditor.MoveDown'}}"><i class="fa-solid fa-arrow-down" inert></i></button>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="outcomes" data-index="{{outcome.index}}"
+                    aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+          </div>
+          {{#if outcome.isEffect}}
+            <div class="dl-skill-line">
+              {{#if outcome.isCustom}}
+                <button type="button" class="dl-skill-img-pick dl-skill-img-pick--small" data-action="outcomeImgPick" data-index="{{outcome.index}}"
+                        data-tooltip="{{localize 'DOGMALITER.Outcome.PickImage'}}" aria-label="{{localize 'DOGMALITER.Outcome.PickImage'}}">
+                  <img src="{{outcome.shownImg}}" alt=""/>
+                </button>
+              {{else}}
+                <span class="dl-skill-img-pick dl-skill-img-pick--small dl-skill-status-img"><img src="{{outcome.shownImg}}" alt=""/></span>
+              {{/if}}
+              <select data-draft="outcomes.{{outcome.index}}.status" aria-label="{{localize 'DOGMALITER.Outcome.Status'}}">
+                {{selectOptions @root.statusChoices selected=outcome.status blank=(localize 'DOGMALITER.Outcome.CustomEffect')}}
+              </select>
+              <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Turns'}}</span>
+              <input type="number" class="dl-skill-number" min="1" step="1" data-draft="outcomes.{{outcome.index}}.turns" value="{{outcome.turns}}"
+                     aria-label="{{localize 'DOGMALITER.Outcome.Turns'}}"/>
+            </div>
+            {{#if outcome.isCustom}}
+              <div class="dl-skill-line dl-skill-line--nested">
+                <input type="text" data-draft="outcomes.{{outcome.index}}.name" value="{{outcome.name}}" spellcheck="false"
+                       placeholder="{{localize 'DOGMALITER.Outcome.EffectNamePlaceholder'}}" aria-label="{{localize 'DOGMALITER.Outcome.EffectName'}}"/>
+              </div>
+            {{/if}}
+            {{#each outcome.mods as |mod|}}
+              <div class="dl-skill-line dl-skill-line--nested">
+                <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="outcomes.{{outcome.index}}.mods.{{mod.index}}.name" value="{{mod.name}}"
+                       placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+                <input type="number" class="dl-skill-number" step="1" data-draft="outcomes.{{outcome.index}}.mods.{{mod.index}}.amount" value="{{mod.amount}}"
+                       aria-label="{{localize 'DOGMALITER.Outcome.ModAmount'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.ModAmount'}}"/>
+                <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="outcomes.{{outcome.index}}.mods" data-index="{{mod.index}}"
+                        aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+              </div>
+            {{/each}}
+            <button type="button" class="dl-button dl-button--small dl-button--quiet dl-skill-line--nested" data-action="modAdd" data-index="{{outcome.index}}">
+              <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Outcome.AddMod'}}
+            </button>
+          {{else if outcome.isAttribute}}
+            {{!-- An attribute changed for some turns; one the bearer lacks, they have meanwhile. --}}
+            <div class="dl-skill-line">
+              <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="outcomes.{{outcome.index}}.name" value="{{outcome.name}}" spellcheck="false"
+                     placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+              <input type="number" class="dl-skill-number" step="1" data-draft="outcomes.{{outcome.index}}.amount" value="{{outcome.amount}}"
+                     aria-label="{{localize 'DOGMALITER.Outcome.ModAmount'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.ModAmount'}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Turns'}}</span>
+              <input type="number" class="dl-skill-number" min="1" step="1" data-draft="outcomes.{{outcome.index}}.turns" value="{{outcome.turns}}"
+                     aria-label="{{localize 'DOGMALITER.Outcome.Turns'}}"/>
+            </div>
+            <p class="dl-hint dl-skill-line--nested">{{localize 'DOGMALITER.Outcome.AttributeHint'}}</p>
+          {{else}}
+            <div class="dl-skill-line">
+              <select data-draft="outcomes.{{outcome.index}}.scope" aria-label="{{localize 'DOGMALITER.Outcome.Scope'}}">
+                {{selectOptions @root.outcomeScopeChoices selected=outcome.scope localize=true}}
+              </select>
+              {{#if outcome.needsValue}}
+                <input type="text" data-draft="outcomes.{{outcome.index}}.value" value="{{outcome.value}}" spellcheck="false"
+                       placeholder="{{localize 'DOGMALITER.Outcome.ScopeValue'}}" aria-label="{{localize 'DOGMALITER.Outcome.ScopeValue'}}"/>
+              {{/if}}
+              <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Reduce'}}</span>
+              <input type="number" class="dl-skill-number" min="0" step="1" data-draft="outcomes.{{outcome.index}}.reduce" value="{{outcome.reduce}}"
+                     aria-label="{{localize 'DOGMALITER.Outcome.Reduce'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.ReduceHint'}}"/>
+            </div>
+          {{/if}}
+          {{#if outcome.canStack}}
+            {{!-- Stacking: the same effect again adds a stack and extends it. --}}
+            <div class="dl-se-stack {{#if outcome.stack}}is-on{{/if}}">
+              <label class="dl-check">
+                <input type="checkbox" data-draft="outcomes.{{outcome.index}}.stack" {{checked outcome.stack}}/>
+                <i class="fa-solid fa-layer-group" inert></i> {{localize 'DOGMALITER.Outcome.Stack'}}
+              </label>
+              {{#if outcome.stack}}
+                <div class="dl-skill-line">
+                  <span class="dl-hint">{{localize 'DOGMALITER.Outcome.MaxStacks'}}</span>
+                  <input type="number" class="dl-skill-number" min="0" step="1" data-draft="outcomes.{{outcome.index}}.maxStacks" value="{{outcome.maxStacks}}"
+                         aria-label="{{localize 'DOGMALITER.Outcome.MaxStacks'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.MaxStacksHint'}}"/>
+                  <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Extend'}}</span>
+                  <select data-draft="outcomes.{{outcome.index}}.extend" aria-label="{{localize 'DOGMALITER.Outcome.Extend'}}">
+                    {{selectOptions @root.extendChoices selected=outcome.extend localize=true}}
+                  </select>
+                </div>
+                <label class="dl-check">
+                  <input type="checkbox" data-draft="outcomes.{{outcome.index}}.showStacks" {{checked outcome.showStacks}}/>
+                  {{localize 'DOGMALITER.Outcome.ShowStacks'}}
+                </label>
+                <p class="dl-hint">{{localize 'DOGMALITER.Outcome.StackHint'}}</p>
+              {{/if}}
+            </div>
+          {{/if}}
+        </div>
+      {{else}}
+        <p class="dl-hint">{{localize 'DOGMALITER.Outcome.None'}}</p>
+      {{/each}}
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="outcomeAdd">
+        <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Outcome.Add'}}
+      </button>
+    </fieldset>
+  {{/if}}
+
+  <datalist id="dl-skill-attributes">
+    {{#each attributeNames as |name|}}<option value="{{name}}"></option>{{/each}}
+  </datalist>
+  <datalist id="dl-skill-effects">
+    {{#each effectNameChoices as |name|}}<option value="{{name}}"></option>{{/each}}
+  </datalist>
+</section>

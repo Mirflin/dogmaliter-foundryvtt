@@ -152,3 +152,20 @@ export const rollStat = (options) => runSystemMacro('statRoll', options);
  * @param {object} [options]   as runSystemMacro, and `reaction`: 'block' | 'dodge' - picked at once
  */
 export const rollReaction = (options) => runSystemMacro('reaction', options);
+
+/**
+ * Where a system macro stands, for the GM panel's Macros page:
+ * `{exists, edited, outdated, state}` - state 'missing' (none in the world),
+ * 'current' (the file's text), 'edited' (changed by the GM: kept as it is,
+ * not updated), 'outdated' (unedited, but the file has changed since: the
+ * next load updates it).
+ */
+export async function macroState(key) {
+  const macro = systemMacro(key);
+  if (!macro) return { exists: false, edited: false, outdated: false, state: 'missing' };
+  const current = textHash(macro.command);
+  const file = textHash(await fileText(key).catch(() => macro.command));
+  const unedited = current === macro.getFlag('dogmaliter', 'sourceHash') || KNOWN_HASHES[key].includes(current);
+  const state = current === file ? 'current' : unedited ? 'outdated' : 'edited';
+  return { exists: true, edited: state === 'edited', outdated: state === 'outdated', state, id: macro.id, uuid: macro.uuid };
+}

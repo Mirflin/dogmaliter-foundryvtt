@@ -72,10 +72,11 @@ DOGMALITER.outcomeTypes = {
   resetCooldown: { label: 'DOGMALITER.Outcome.TypeResetCooldown', icon: 'fa-solid fa-arrows-rotate' },
 };
 
-/** Who a skill's outcome is for: its user, or the tokens they target. */
+/** Who a skill's outcome is for: its user, the tokens they target, or both. */
 DOGMALITER.outcomeTargets = {
   self: 'DOGMALITER.Outcome.TargetSelf',
   targets: 'DOGMALITER.Outcome.TargetTargets',
+  both: 'DOGMALITER.Outcome.TargetBoth',
 };
 
 /** Which skills a "reset cooldown" outcome takes out of their cooldown. */
@@ -83,6 +84,61 @@ DOGMALITER.outcomeScopes = {
   all: 'DOGMALITER.Outcome.ScopeAll',
   tag: 'DOGMALITER.Outcome.ScopeTag',
   name: 'DOGMALITER.Outcome.ScopeName',
+};
+
+/**
+ * A skill's kind (module/rules/skills.mjs): an active one is used - from the
+ * bar of skills bottom left and from the sheet; a passive one is only shown
+ * on the sheet's Skills page, never used.
+ */
+DOGMALITER.skillKinds = {
+  active: { label: 'DOGMALITER.Skills.KindActive', icon: 'fa-solid fa-bolt' },
+  passive: { label: 'DOGMALITER.Skills.KindPassive', icon: 'fa-solid fa-feather' },
+};
+
+/**
+ * A skill's conditions (module/rules/outcomes.mjs): an effect someone must
+ * have - or must not have - for the skill to be used. Whose: the user's own,
+ * or every one of their targets'.
+ */
+DOGMALITER.conditionWho = {
+  self: 'DOGMALITER.Condition.WhoSelf',
+  targets: 'DOGMALITER.Condition.WhoTargets',
+};
+
+/**
+ * What a passive skill does (module/rules/passives.mjs): an attribute raised
+ * while it is had, or something about the character's other skills.
+ */
+DOGMALITER.passiveTypes = {
+  attribute: { label: 'DOGMALITER.Passive.Type.attribute', icon: 'fa-solid fa-arrow-up-right-dots' },
+  effectTurns: { label: 'DOGMALITER.Passive.Type.effectTurns', icon: 'fa-solid fa-hourglass-start' },
+  maxStacks: { label: 'DOGMALITER.Passive.Type.maxStacks', icon: 'fa-solid fa-layer-group' },
+  cooldown: { label: 'DOGMALITER.Passive.Type.cooldown', icon: 'fa-solid fa-hourglass-half' },
+  roll: { label: 'DOGMALITER.Passive.Type.roll', icon: 'fa-solid fa-dice-d20' },
+  statCheck: { label: 'DOGMALITER.Passive.Type.statCheck', icon: 'fa-solid fa-chart-simple' },
+};
+
+/** Which of the character's skills a passive reaches. */
+DOGMALITER.passiveScopes = {
+  all: 'DOGMALITER.Passive.Scope.all',
+  tag: 'DOGMALITER.Passive.Scope.tag',
+  name: 'DOGMALITER.Passive.Scope.name',
+};
+
+/** Has the effect (at least N stacks of it), or has none of it. */
+DOGMALITER.conditionOps = {
+  has: 'DOGMALITER.Condition.OpHas',
+  lacks: 'DOGMALITER.Condition.OpLacks',
+};
+
+/**
+ * A stacking effect put on again (module/rules/outcomes.mjs): its turns start
+ * over at the full duration, or the full duration is added to what is left.
+ */
+DOGMALITER.stackExtend = {
+  reset: 'DOGMALITER.Outcome.ExtendReset',
+  add: 'DOGMALITER.Outcome.ExtendAdd',
 };
 
 /** How a skill's requirement compares the attribute with its number. */

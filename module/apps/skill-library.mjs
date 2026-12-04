@@ -6,8 +6,8 @@
  *   left     "Create skill", "Create folder", and the folders: all skills,
  *            each folder (rename, delete - its skills move out, not away),
  *            skills in no folder. A skill dragged onto a folder moves there.
- *   top      search (name, tag, description), filter by tag and by what the
- *            skill costs.
+ *   top      search (name, tag, description), filter by kind (active,
+ *            passive), by tag and by what the skill costs.
  *   main     the skills as cards: picture, name, tags, cost, requirements,
  *            roll, cooldown, sound, outcomes; "Give", "Edit" (module/apps/
  *            skill-editor.mjs), "Delete". A card drags onto a character
@@ -17,9 +17,11 @@
  * The window redraws itself when the compendium's skills or folders change.
  */
 
-import { allSkills, cooldownLabel, costLabel, costs, ensurePack, giveSkill, pack, requirementLabel, requirements, rollLabel } from '../rules/skills.mjs';
+import { allSkills, conditionLabels, cooldownLabel, costLabel, costs, ensurePack, giveSkill, kindOf, pack, requirementLabel, requirements, rollLabel, statLabel, targetsLabel } from '../rules/skills.mjs';
 import { htmlToText, openSkillEditor } from './skill-editor.mjs';
 import { outcomeChips } from '../rules/outcomes.mjs';
+import { passiveLabels } from '../rules/passives.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -30,7 +32,7 @@ const escape = (text) => foundry.utils.escapeHTML(String(text ?? ''));
 
 /** Ask for a folder name; null when closed. */
 async function askName(title, value = '') {
-  const name = await foundry.applications.api.DialogV2.wait({
+  const name = await dialogs.wait({
     window: { title, icon: 'fa-solid fa-folder' },
     content: `<div class="form-group"><label>${escape(game.i18n.localize('DOGMALITER.Skills.FolderName'))}</label>
       <input type="text" name="name" value="${escape(value)}" autofocus></div>`,
@@ -71,7 +73,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
   };
 
   /** What is shown: the folder ('' all, 'none' no folder, or its id), search, tag, cost kind. */
-  #filters = { folder: '', search: '', tag: '', cost: '' };
+  #filters = { folder: '', search: '', tag: '', cost: '', kind: '' };
 
   /** Redraw soon - several changes often come at once. */
   refresh = foundry.utils.debounce(() => {
@@ -87,10 +89,17 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
       const tags = item.system.tags ?? [];
       const text = htmlToText(item.system.description);
       const folder = item._source.folder ?? null;
+      const kind = kindOf(item);
       return {
         uuid: item.uuid,
         name: item.name,
         img: item.img,
+        kind,
+        kindLabel: CONFIG.DOGMALITER.skillKinds[kind].label,
+        kindIcon: CONFIG.DOGMALITER.skillKinds[kind].icon,
+        stat: statLabel(item),
+        targets: targetsLabel(item),
+        conditions: conditionLabels(item),
         tags,
         costs: costs(item).map(costLabel),
         requirements: requirements(item).map(requirementLabel),
@@ -98,6 +107,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
         cooldown: cooldownLabel(item),
         sound: item.system.sound ?? '',
         outcomes: outcomeChips(item),
+        passives: passiveLabels(item),
         excerpt: text.length > 140 ? `${text.slice(0, 140)}…` : text,
         folder: folder && folders.some((f) => f.id === folder) ? folder : 'none',
         search: [item.name, tags.join(' '), text].join(' '),
@@ -119,6 +129,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
       filters: f,
       tagChoices: [...new Set(skills.flatMap((skill) => skill.tags.map(lower)))].sort().map((tag) => ({ tag, selected: tag === f.tag })),
       costChoices: Object.entries(CONFIG.DOGMALITER.skillCosts).map(([key, { label }]) => ({ key, label, selected: key === f.cost })),
+      kindChoices: Object.entries(CONFIG.DOGMALITER.skillKinds).map(([key, { label }]) => ({ key, label, selected: key === f.kind })),
     });
   }
 
@@ -160,7 +171,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
 
   /** Show only the cards that match the folder, search, tag and cost filters. */
   #applyFilters() {
-    const { folder, search, tag, cost } = this.#filters;
+    const { folder, search, tag, cost, kind } = this.#filters;
     const wanted = lower(search);
     let shown = 0;
     for (const card of this.element.querySelectorAll('[data-skill-uuid]')) {
@@ -168,6 +179,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
         (folder && card.dataset.folder !== folder) ||
         (tag && !card.dataset.tags.split('|').includes(tag)) ||
         (cost && !card.dataset.costs.split('|').includes(cost)) ||
+        (kind && card.dataset.kind !== kind) ||
         (wanted && !card.dataset.searchText.toLowerCase().includes(wanted));
       card.hidden = !!hide;
       if (!hide) shown++;
@@ -233,7 +245,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
     event.stopPropagation();
     const folder = pack()?.folders.get(target.closest('[data-folder]')?.dataset.folder);
     if (!folder) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Skills.FolderDelete') },
       content: `<p>${game.i18n.format('DOGMALITER.Skills.FolderDeleteConfirm', { name: escape(folder.name) })}</p>`,
     });
@@ -243,7 +255,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
   }
 
   static #onFiltersReset() {
-    Object.assign(this.#filters, { search: '', tag: '', cost: '' });
+    Object.assign(this.#filters, { search: '', tag: '', cost: '', kind: '' });
     this.render();
   }
 
@@ -254,7 +266,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
   static async #onDelete(event, target) {
     const item = await fromUuidImpl(target.closest('[data-skill-uuid]')?.dataset.skillUuid);
     if (!item) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
+    const confirmed = await dialogs.confirm({
       window: { title: game.i18n.localize('DOGMALITER.Skills.Delete') },
       content: `<p>${game.i18n.format('DOGMALITER.Skills.DeleteConfirm', { name: escape(item.name) })}</p>`,
     });
@@ -273,7 +285,7 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
     const options = actors
       .map(({ actor, owners: names }) => `<option value="${actor.id}">${escape(actor.name)}${names.length ? ` — ${escape(names.join(', '))}` : ''}</option>`)
       .join('');
-    const actorId = await foundry.applications.api.DialogV2.wait({
+    const actorId = await dialogs.wait({
       window: { title: game.i18n.format('DOGMALITER.Skills.GiveTitle', { name: item.name }), icon: 'fa-solid fa-hand-holding' },
       content: `<div class="form-group"><label>${escape(game.i18n.localize('DOGMALITER.Skills.GiveTo'))}</label><select name="actor">${options}</select></div>`,
       buttons: [

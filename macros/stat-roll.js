@@ -24,6 +24,10 @@
 //  фехтованием без крита снижает шанс на 1 (не ниже 13). Любая другая
 //  атака возвращает шанс к 20.
 //
+//  Атака «с преимуществом»: два броска на попадание и два броска
+//  характеристики — в чат идут оба. Заряд тратится один, если попал
+//  хотя бы один из бросков; оба промаха заряд не тратят.
+//
 //  Каждая атака, которая не промахнулась, тратит заряд атрибута
 //  «Атака» (если у него есть максимум); промах заряд не тратит.
 //  Заряды тратятся только в бою (персонаж в начатом бою).
@@ -90,7 +94,8 @@ const option = (a) => `<option value="${a.id}">${escape(a.name)} (${escape(a.val
 
 const choice = await foundry.applications.api.DialogV2.wait({
   window: { title: `Проверка характеристики — ${actor.name}`, icon: 'fa-solid fa-dice-d20' },
-  classes: ['dogmaliter', 'dl-stat-roll-dialog'],
+  classes: ['dogmaliter', 'dl-dialog', 'dl-stat-roll-dialog'],
+  position: { width: 520 },
   content: `
     <div class="dl-stat-roll">
       <div class="form-group">
@@ -108,6 +113,11 @@ const choice = await foundry.applications.api.DialogV2.wait({
       <div class="form-group dl-stat-roll-attack">
         <label>Мультипликатор попадания</label>
         <input type="number" name="attackMultiplier" value="0" step="any">
+      </div>
+      <div class="form-group dl-stat-roll-attack">
+        <label class="dl-stat-roll-check" title="Два броска на попадание и характеристику; заряд тратится один">
+          <input type="checkbox" name="advantage"> Преимущество
+        </label>
       </div>
       <div class="form-group">
         <label>Характеристика</label>
@@ -128,6 +138,7 @@ const choice = await foundry.applications.api.DialogV2.wait({
         const form = button.form.elements;
         return {
           isAttack: !!form.isAttack?.checked,
+          advantage: !!form.advantage?.checked,
           attackId: form.attackType?.value ?? '',
           attackMultiplier: Number(form.attackMultiplier?.value),
           abilityId: form.ability.value,
@@ -177,33 +188,46 @@ const critBonus = actor.findAttribute(CRIT)?.bonus ?? 0;
 const critThreshold = critRaw !== '' && Number.isFinite(Number(critRaw)) ? Number(critRaw) : CRIT_RESET;
 const isFencing = !!attack && same(attack.name, FENCING);
 
-// Дистанция (только для атаки).
-let distance = null; // 'miss' | 'near' | 'mid'
-if (attack) {
-  if (!isFencing) await actor.updateAttribute(CRIT, { value: CRIT_RESET });
-  const distanceRoll = await new Roll('1d20').evaluate();
-  const distanceTotal = distanceRoll.total + choice.attackMultiplier;
-  if (distanceTotal >= DISTANCE_MID) distance = 'mid';
-  else if (distanceTotal >= DISTANCE_NEAR) distance = 'near';
-  else distance = 'miss';
+// Сколько бросков: с преимуществом (только атака) — два.
+const throwCount = attack && choice.advantage ? 2 : 1;
 
-  // Заряд атаки: тратится, только если не промах.
-  if (distance === 'miss') game.dogmaliter.actionLog.note(actor, `Атака (${attack.name.trim()}): промах — заряд не потрачен`);
-  else await charges.spend(actor, 'attack', `атака: ${attack.name.trim()}`);
+// Дистанция (только для атаки): 'miss' | 'near' | 'mid' — по броску.
+const distanceOf = (total) => (total >= DISTANCE_MID ? 'mid' : total >= DISTANCE_NEAR ? 'near' : 'miss');
+if (attack && !isFencing) await actor.updateAttribute(CRIT, { value: CRIT_RESET });
+
+// Броски: у каждого своя дистанция (для атаки) и свой кубик характеристики.
+const statValue = Number(ability.value);
+const throws = [];
+for (let i = 0; i < throwCount; i++) {
+  let distanceDie = null;
+  let distance = null;
+  if (attack) {
+    distanceDie = (await new Roll('1d20').evaluate()).total;
+    distance = distanceOf(distanceDie + choice.attackMultiplier);
+  }
+  const die = (await new Roll('1d20').evaluate()).total;
+  const isCrit = isFencing && die >= critThreshold;
+  let result = Math.floor(((choice.multiplier + die) / 10) * statValue);
+  if (isCrit) result *= 2;
+  throws.push({ distanceDie, distance, die, isCrit, result });
+}
+
+// Лучший бросок: дальше дистанция, потом больше результат. Без преимущества — единственный.
+const RANK = { miss: 0, near: 1, mid: 2 };
+const best = throws.reduce((a, b) => ((RANK[b.distance] ?? 0) - (RANK[a.distance] ?? 0) || b.result - a.result) > 0 ? b : a);
+const hit = !!attack && throws.some((t) => t.distance !== 'miss');
+const anyCrit = throws.some((t) => t.isCrit);
+
+// Заряд атаки: один, если попал хотя бы один бросок.
+if (attack) {
+  if (!hit) game.dogmaliter.actionLog.note(actor, `Атака (${attack.name.trim()}): промах — заряд не потрачен`);
+  else await charges.spend(actor, 'attack', `атака: ${attack.name.trim()}${throwCount > 1 ? ' (с преимуществом)' : ''}`);
 }
 const chargesLeft = charges.get(actor, 'attack').value;
-const chargeNote = !attack ? '' : distance === 'miss' ? ' (промах — заряд не потрачен)' : !charges.inCombat(actor) ? ' (вне боя — заряд не тратится)' : '';
-
-// Сама характеристика.
-const statValue = Number(ability.value);
-const roll = await new Roll('1d20').evaluate();
-const die = roll.total;
-const isCrit = isFencing && die >= critThreshold;
-let result = Math.floor(((choice.multiplier + die) / 10) * statValue);
-if (isCrit) result *= 2;
+const chargeNote = !attack ? '' : !hit ? ' (промах — заряд не потрачен)' : !charges.inCombat(actor) ? ' (вне боя — заряд не тратится)' : '';
 
 // Новый порог крита.
-if (isCrit) {
+if (anyCrit) {
   await actor.updateAttribute(CRIT, { value: CRIT_RESET });
 } else if (isFencing && critThreshold - 1 >= CRIT_FLOOR) {
   await actor.updateAttribute(CRIT, { value: critThreshold - 1 - critBonus });
@@ -215,18 +239,28 @@ if (isCrit) {
 const DISTANCE_TEXT = { miss: 'Не попал', near: 'Ближняя дистанция', mid: 'Средняя дистанция' };
 const DISTANCE_COLOR = { miss: 'color: red;', near: 'color: darkblue;', mid: 'color: darkgreen;' };
 
-let dieColor = 'color: black;';
-if (die >= 20 || isCrit) dieColor = 'color: green;';
-else if (die <= 1) dieColor = 'color: red;';
+const dieColor = (t) => (t.die >= 20 || t.isCrit ? 'color: green;' : t.die <= 1 ? 'color: red;' : 'color: black;');
+
+// Один бросок: дистанция, крит, формула и результат, кубик.
+const throwHtml = (t, index) => `
+  ${throwCount > 1 ? `<p style="margin-top: 8px; border-top: 1px dashed #999; padding-top: 4px;"><strong>Бросок ${index + 1}${t === best ? ' (лучший)' : ''}</strong></p>` : ''}
+  ${attack ? `<p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
+  ${t.isCrit ? `<p><strong>${escape(FENCING)}: </strong><strong style="color: green;">КРИТ</strong></p>` : ''}
+  <div class="dice-result">
+    <div class="dice-formula">
+      ( (<span style="${dieColor(t)}"> ${t.die} </span> + ${choice.multiplier} ) / 10 ) × ${statValue}
+    </div>
+    <h4 class="dice-total"><span style="${dieColor(t)}">${t.result}</span></h4>
+  </div>
+  <p><strong>Выпавший кубик характеристики:</strong> ${t.die}</p>`;
 
 const attackLines = attack
   ? `
     <p><strong>Атака:</strong> ${escape(attack.name)}</p>
     <p><strong>Мультипликатор атаки:</strong> ${choice.attackMultiplier}</p>
-    <p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[distance]}">${DISTANCE_TEXT[distance]}</span></p>
+    ${throwCount > 1 ? '<p><strong>Преимущество:</strong> два броска</p>' : ''}
     ${attackCharge.limited ? `<p><strong>Заряды атаки:</strong> ${chargesLeft} / ${attackCharge.max}${chargeNote}</p>` : ''}`
   : '';
-const critLine = isCrit ? `<p><strong>${escape(FENCING)}: </strong><strong style="color: green;">КРИТ</strong></p>` : '';
 
 await ChatMessage.create({
   speaker: ChatMessage.getSpeaker({ actor, token: token?.document }),
@@ -234,15 +268,8 @@ await ChatMessage.create({
     <div class="dice-roll">
       <h3>${escape(ability.name)} — ${escape(actor.name)}</h3>
       ${attackLines}
-      ${critLine}
-      <div class="dice-result">
-        <div class="dice-formula">
-          ( (<span style="${dieColor}"> ${die} </span> + ${choice.multiplier} ) / 10 ) × ${statValue}
-        </div>
-        <h4 class="dice-total"><span style="${dieColor}">${result}</span></h4>
-      </div>
+      ${throws.map(throwHtml).join('')}
       <p><strong>Характеристика:</strong> ${escape(ability.name)} (${statValue})</p>
-      <p><strong>Выпавший кубик характеристики:</strong> ${die}</p>
       <p><strong>Мультипликатор характеристики:</strong> ${choice.multiplier}</p>
     </div>`,
 });
@@ -250,28 +277,31 @@ await ChatMessage.create({
 
 // ---------------- Звуковые привязки ----------------
 
+// С преимуществом: die / result / distance / isCrit — лучшего броска, все — в throws.
 const summary = {
   abilityName: ability.name,
   statValue,
   multiplier: choice.multiplier,
-  die,
-  result,
+  die: best.die,
+  result: best.result,
   isAttack: !!attack,
   attackName: attack?.name ?? null,
   attackMultiplier: attack ? choice.attackMultiplier : null,
-  distance,
-  isCrit,
+  distance: best.distance,
+  isCrit: anyCrit,
+  advantage: throwCount > 1,
+  throws,
 };
 const fire = (trigger, values) => game.dogmaliter.fireTrigger(trigger, { values, actor, token, data: summary });
 
 if (attack) {
   await fire('attack', [attack.name]);
-  await fire({ miss: 'attackMiss', near: 'attackNear', mid: 'attackMid' }[distance], [attack.name]);
-  if (distance !== 'miss') await fire('attackHit', [attack.name]); // попала, любая дистанция
+  await fire({ miss: 'attackMiss', near: 'attackNear', mid: 'attackMid' }[best.distance], [attack.name]);
+  if (hit) await fire('attackHit', [attack.name]); // попала, любая дистанция
 }
 await fire('statRoll', [ability.name]);
-if (die >= 20) await fire('nat20', [ability.name]);
-if (die <= 1) await fire('nat1', [ability.name]);
-if (isCrit) await fire('crit', [attack.name]);
+if (throws.some((t) => t.die >= 20)) await fire('nat20', [ability.name]);
+if (throws.some((t) => t.die <= 1)) await fire('nat1', [ability.name]);
+if (anyCrit) await fire('crit', [attack.name]);
 
 return summary;

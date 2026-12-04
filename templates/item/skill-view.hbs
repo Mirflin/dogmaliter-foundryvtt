@@ -1,0 +1,100 @@
+{{!-- A skill's sheet: module/sheets/skill-sheet.mjs. Only shows; the skill
+      editor changes skills. --}}
+<div class="dl-sv">
+  <header class="dl-sv-head">
+    <img class="dl-sv-img" src="{{skill.img}}" alt=""/>
+    <div class="dl-sv-title">
+      <h2>{{skill.name}}</h2>
+      <div class="dl-sv-badges">
+        <span class="dl-kind-badge dl-kind-badge--{{skill.kind}}"><i class="{{skill.kindIcon}}" inert></i> {{localize skill.kindLabel}}</span>
+        {{#each skill.tags as |tag|}}<span class="dl-skill-chip">{{tag}}</span>{{/each}}
+      </div>
+      {{#if skill.where}}
+        <span class="dl-sv-where">
+          <i class="fa-solid {{#if skill.folder}}fa-folder{{else}}fa-location-dot{{/if}}" inert></i>
+          {{skill.where}}{{#if skill.folder}} · {{skill.folder}}{{/if}}
+        </span>
+      {{/if}}
+    </div>
+  </header>
+
+  <div class="dl-sv-scroll">
+    {{#if status}}
+      <div class="dl-sv-status is-{{status.kind}}">
+        <i class="{{status.icon}}" inert></i>
+        <div>
+          <strong>{{status.title}}</strong>
+          {{#if status.reasons.length}}
+            <ul>{{#each status.reasons as |reason|}}<li>{{reason}}</li>{{/each}}</ul>
+          {{/if}}
+        </div>
+      </div>
+    {{/if}}
+
+    {{#if description}}
+      <section class="dl-sv-section">
+        <h3 class="dl-section-title"><i class="fa-solid fa-scroll" inert></i> {{localize 'DOGMALITER.SkillView.SectionDescription'}}</h3>
+        <div class="dl-card dl-sv-description">{{{description}}}</div>
+      </section>
+    {{/if}}
+
+    {{#each sections as |section|}}
+      <section class="dl-sv-section" data-section="{{section.key}}">
+        <h3 class="dl-section-title"><i class="{{section.icon}}" inert></i> {{section.title}}</h3>
+        {{#if section.outcomes}}
+          {{#each section.outcomes as |outcome|}}
+            <div class="dl-card dl-sv-outcome">
+              <div class="dl-sv-outcome-head">
+                {{#if outcome.img}}<img src="{{outcome.img}}" alt=""/>{{else}}<i class="{{outcome.icon}}" inert></i>{{/if}}
+                <strong>{{outcome.title}}</strong>
+              </div>
+              <dl class="dl-sv-facts">
+                {{#each outcome.facts as |fact|}}
+                  <dt>{{fact.label}}</dt><dd>{{fact.value}}</dd>
+                {{/each}}
+              </dl>
+            </div>
+          {{else}}
+            <p class="dl-empty">{{section.empty}}</p>
+          {{/each}}
+        {{else}}
+          {{#if section.rows.length}}
+            <ul class="dl-card dl-sv-rows">
+              {{#each section.rows as |row|}}
+                <li class="dl-sv-row {{#if row.muted}}is-muted{{/if}} {{#if row.state}}is-{{row.state}}{{/if}}">
+                  <i class="dl-sv-row-icon {{row.icon}}" inert></i>
+                  <div class="dl-sv-row-text">
+                    <span class="dl-sv-row-label">{{row.label}}</span>
+                    {{#each row.lines as |line|}}<span class="dl-sv-row-line">{{line}}</span>{{/each}}
+                  </div>
+                  {{#if row.state}}
+                    <i class="dl-sv-row-state fa-solid {{#if (eq row.state 'ok')}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="dl-empty">{{section.empty}}</p>
+          {{/if}}
+        {{/if}}
+        {{#if section.hint}}<p class="dl-hint">{{section.hint}}</p>{{/if}}
+      </section>
+    {{/each}}
+  </div>
+
+  {{#if (or canUse canEdit)}}
+    <footer class="dl-sv-footer">
+      {{#if canEdit}}
+        <button type="button" class="dl-button dl-button--quiet" data-action="edit" data-tooltip="{{localize 'DOGMALITER.SkillView.EditHint'}}">
+          <i class="fa-solid fa-pen" inert></i> {{localize 'DOGMALITER.SkillView.Edit'}}
+        </button>
+      {{/if}}
+      <span class="dl-grow"></span>
+      {{#if canUse}}
+        <button type="button" class="dl-button" data-action="use" {{#unless usable}}disabled{{/unless}}>
+          <i class="fa-solid fa-bolt" inert></i> {{localize 'DOGMALITER.Skills.Use'}}
+        </button>
+      {{/if}}
+    </footer>
+  {{/if}}
+</div>

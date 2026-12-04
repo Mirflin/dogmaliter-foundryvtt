@@ -3,6 +3,10 @@
       character: points (editable: "5" sets, "+2" / "-1" changes), which
       trees they have, what they spent, open / reset. --}}
 <section class="dl-tab {{#if active}}active{{/if}}" data-tab="talents">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabTalents'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.TalentsIntro'}}</p>
+  </header>
 
   <div class="dl-card">
     <h3 class="dl-card-title">
@@ -86,14 +90,14 @@
               {{#if (or tree.assigned tree.spent)}}
                 <span class="dl-muted">{{localize 'DOGMALITER.Talents.SpentShort' spent=tree.spent learnt=tree.learnt}}</span>
               {{/if}}
-              {{#if tree.own}}{{#if tree.assigned}}
-                <span class="dl-tt-pool" data-tooltip="{{localize 'DOGMALITER.Talents.PointsOwnHint'}}">
+              {{#if tree.assigned}}
+                <span class="dl-tt-pool" data-tooltip="{{#if tree.own}}{{localize 'DOGMALITER.Talents.PointsOwnOnlyHint'}}{{else}}{{localize 'DOGMALITER.Talents.PointsBothHint'}}{{/if}}">
                   <i class="fa-solid fa-coins" inert></i>
                   <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="{{tree.id}}" data-amount="-1" aria-label="-1"><i class="fa-solid fa-minus" inert></i></button>
                   <input type="text" value="{{tree.points}}" data-change="talentPoints" data-pool="{{tree.id}}" spellcheck="false"/>
                   <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="{{tree.id}}" data-amount="1" aria-label="+1"><i class="fa-solid fa-plus" inert></i></button>
                 </span>
-              {{/if}}{{/if}}
+              {{/if}}
               <span class="dl-grow"></span>
               {{#if tree.assigned}}
                 <button type="button" class="dl-icon-button" data-action="talentOpen" aria-label="{{localize 'DOGMALITER.Talents.OpenTree'}}"

@@ -1,0 +1,12 @@
+{{!-- Skill editor, bottom: what is wrong, Save, Cancel. --}}
+<footer class="dl-se-footer">
+  <div class="dl-se-problems" aria-live="polite">
+    {{#each errors as |text|}}<span class="dl-se-problem is-error"><i class="fa-solid fa-circle-exclamation" inert></i> {{text}}</span>{{/each}}
+    {{#each notes as |text|}}<span class="dl-se-problem is-note"><i class="fa-solid fa-circle-info" inert></i> {{text}}</span>{{/each}}
+  </div>
+  <button type="button" class="dl-button dl-button--quiet" data-action="cancel">{{localize 'DOGMALITER.Skills.Cancel'}}</button>
+  <button type="button" class="dl-button" data-action="save" {{#if errors.length}}aria-disabled="true"{{/if}}>
+    <i class="fa-solid fa-floppy-disk" inert></i>
+    {{#if draft.editing}}{{localize 'DOGMALITER.Skills.Save'}}{{else}}{{localize 'DOGMALITER.Skills.Create'}}{{/if}}
+  </button>
+</footer>

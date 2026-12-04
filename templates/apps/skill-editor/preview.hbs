@@ -1,0 +1,43 @@
+{{!-- Skill editor, right: what comes out, as it is typed. --}}
+<aside class="dl-se-preview" aria-label="{{localize 'DOGMALITER.SkillEditor.Preview'}}">
+  <h3 class="dl-se-preview-title">{{localize 'DOGMALITER.SkillEditor.PreviewCard'}}</h3>
+  <article class="dl-sl-card dl-se-card dl-sl-card--{{preview.kind}}">
+    <div class="dl-sl-card-head">
+      <img class="dl-sl-card-img" src="{{preview.img}}" alt=""/>
+      <span class="dl-sl-card-name">{{preview.name}}</span>
+      <span class="dl-kind-badge dl-kind-badge--{{preview.kind}}"><i class="{{preview.kindIcon}}" inert></i> {{localize preview.kindLabel}}</span>
+    </div>
+    {{#if preview.tags.length}}<div class="dl-sl-card-tags">{{#each preview.tags as |tag|}}<span class="dl-tag">{{tag}}</span>{{/each}}</div>{{/if}}
+    <div class="dl-skill-meta">
+      {{#if preview.roll}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-dice-d20" inert></i> {{preview.roll}}</span>{{/if}}
+      {{#if preview.stat}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-chart-simple" inert></i> {{preview.stat}}</span>{{/if}}
+      {{#if preview.targets}}<span class="dl-skill-chip"><i class="fa-solid fa-crosshairs" inert></i> {{preview.targets}}</span>{{/if}}
+      {{#if preview.cooldown}}<span class="dl-skill-chip"><i class="fa-solid fa-hourglass-half" inert></i> {{preview.cooldown}}</span>{{/if}}
+      {{#if preview.sound}}<span class="dl-skill-chip"><i class="fa-solid fa-volume-high" inert></i></span>{{/if}}
+      {{#each preview.costs as |cost|}}<span class="dl-skill-chip dl-skill-chip--cost"><i class="fa-solid fa-coins" inert></i> {{cost}}</span>{{/each}}
+      {{#each preview.requirements as |req|}}<span class="dl-skill-chip"><i class="fa-solid fa-lock" inert></i> {{req}}</span>{{/each}}
+      {{#each preview.conditions as |condition|}}<span class="dl-skill-chip dl-skill-chip--condition"><i class="fa-solid fa-link" inert></i> {{condition}}</span>{{/each}}
+      {{#each preview.passives as |entry|}}<span class="dl-skill-chip dl-skill-chip--passive"><i class="{{entry.icon}}" inert></i> {{entry.label}}</span>{{/each}}
+      {{#each preview.outcomes as |outcome|}}<span class="dl-skill-chip dl-skill-chip--outcome"><i class="{{outcome.icon}}" inert></i> {{outcome.label}}</span>{{/each}}
+    </div>
+    {{#if preview.description}}<div class="dl-se-card-text">{{{preview.description}}}</div>
+    {{else}}<p class="dl-hint">{{localize 'DOGMALITER.SkillEditor.NoDescription'}}</p>{{/if}}
+  </article>
+
+  <h3 class="dl-se-preview-title">{{localize 'DOGMALITER.SkillEditor.PreviewBar'}}</h3>
+  {{#if passive}}
+    <p class="dl-hint dl-se-bar-none"><i class="fa-solid fa-eye-slash" inert></i> {{localize 'DOGMALITER.SkillEditor.NotInBar'}}</p>
+  {{else}}
+    <div class="dl-se-bar">
+      <span class="dl-ts-skill dl-se-bar-square"><img src="{{preview.img}}" alt=""/></span>
+      <span class="dl-hint">{{localize 'DOGMALITER.SkillEditor.InBar'}}</span>
+    </div>
+  {{/if}}
+
+  <h3 class="dl-se-preview-title">{{localize 'DOGMALITER.SkillEditor.PreviewSteps'}}</h3>
+  <ol class="dl-se-steps">
+    {{#each preview.steps as |step|}}
+      <li class="{{#if step.nested}}is-nested{{/if}}"><i class="{{step.icon}}" inert></i><span>{{step.text}}</span></li>
+    {{/each}}
+  </ol>
+</aside>

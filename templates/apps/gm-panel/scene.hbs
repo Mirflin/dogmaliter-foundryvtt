@@ -1,20 +1,12 @@
-{{!-- GM panel, Scene page: module/apps/gm-panel.mjs. A sub-menu of sections
-      (data-section); the ones with a list have a search field (data-search)
+{{!-- GM panel, Scene page: module/apps/gm-panel.mjs. Its sections
+      (data-section) are picked in the list on the left (nav.hbs); the ones with a list have a search field (data-search)
       that hides rows (data-search-text) not matching it, without a redraw. --}}
 <section class="dl-tab {{#if active}}active{{/if}}" data-tab="scene">
   {{#if hasScene}}
 
-    <nav class="dl-subnav">
-      {{#each sections as |section|}}
-        <a class="dl-subnav-item {{#if section.active}}active{{/if}}" data-action="sceneSection" data-section="{{section.id}}">
-          <i class="{{section.icon}}" inert></i> {{localize section.label}}
-          {{#if section.count}}<span class="dl-count">{{section.count}}</span>{{/if}}
-        </a>
-      {{/each}}
-    </nav>
-
     {{!-- Scenes --}}
     <div class="dl-subsection {{#if sections.0.active}}active{{/if}}" data-section="scenes">
+      <h2 class="dl-se-heading">{{localize sections.0.label}} <span class="dl-gp-head-sub">— {{sceneName}}</span></h2>
       <div class="dl-card">
         <input type="text" class="dl-search" data-search="scenes" value="{{search.scenes}}" spellcheck="false"
                placeholder="{{localize 'DOGMALITER.Panel.Search'}}" aria-label="{{localize 'DOGMALITER.Panel.Search'}}"/>
@@ -43,6 +35,7 @@
 
     {{!-- Controls: the scene being viewed --}}
     <div class="dl-subsection {{#if sections.1.active}}active{{/if}}" data-section="controls">
+      <h2 class="dl-se-heading">{{localize sections.1.label}} <span class="dl-gp-head-sub">— {{sceneName}}</span></h2>
       <div class="dl-card">
         <h3 class="dl-card-title"><i class="fa-solid fa-map" inert></i> {{sceneName}}</h3>
         <div class="dl-row dl-row--wrap">
@@ -103,6 +96,7 @@
 
     {{!-- Lights --}}
     <div class="dl-subsection {{#if sections.2.active}}active{{/if}}" data-section="lights">
+      <h2 class="dl-se-heading">{{localize sections.2.label}} <span class="dl-gp-head-sub">— {{sceneName}}</span></h2>
       <div class="dl-card">
         <div class="dl-row">
           <input type="text" class="dl-search dl-grow" data-search="lights" value="{{search.lights}}" spellcheck="false"
@@ -137,6 +131,7 @@
 
     {{!-- Doors --}}
     <div class="dl-subsection {{#if sections.3.active}}active{{/if}}" data-section="doors">
+      <h2 class="dl-se-heading">{{localize sections.3.label}} <span class="dl-gp-head-sub">— {{sceneName}}</span></h2>
       <div class="dl-card">
         <div class="dl-row dl-row--wrap">
           <input type="text" class="dl-search dl-grow" data-search="doors" value="{{search.doors}}" spellcheck="false"
@@ -197,6 +192,7 @@
 
     {{!-- Ambient sounds --}}
     <div class="dl-subsection {{#if sections.4.active}}active{{/if}}" data-section="sounds">
+      <h2 class="dl-se-heading">{{localize sections.4.label}} <span class="dl-gp-head-sub">— {{sceneName}}</span></h2>
       <div class="dl-card">
         <div class="dl-row">
           <input type="text" class="dl-search dl-grow" data-search="sounds" value="{{search.sounds}}" spellcheck="false"

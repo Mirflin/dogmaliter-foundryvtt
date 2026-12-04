@@ -1,76 +1,68 @@
-{{!-- Roll20-style actor sheet: module/sheets/actor-sheet.mjs. Pages: Main, Attributes, Inventory.
-      Every field saves itself on change; there is no save button. --}}
-<form class="{{cssClass}} r20 flexcol" autocomplete="off">
+{{!-- The actor sheet: module/sheets/actor-sheet.mjs. On the left: who, the
+      resources, the pages (Main, Attributes, Inventory, Skills, Talents),
+      the rolls. Every field saves itself on change; there is no save button. --}}
+<form class="{{cssClass}} r20" autocomplete="off">
 
-  <header class="r20-header">
-    <input class="r20-name" name="name" type="text" value="{{actor.name}}"
-           placeholder="{{localize 'DOGMALITER.Sheet.NamePlaceholder'}}" spellcheck="false"/>
-    {{#if editable}}
-      <button type="button" class="r20-button" data-action="stat-roll">
-        <i class="fas fa-dice-d20"></i> {{localize 'DOGMALITER.StatRoll.Button'}}
-      </button>
-      <button type="button" class="r20-button" data-action="reaction-roll">
-        <i class="fas fa-shield-halved"></i> {{localize 'DOGMALITER.StatRoll.Reaction'}}
-      </button>
-    {{/if}}
-  </header>
+  {{!-- On the left, as in the GM panel and the skill editor: who it is, the
+        resources (the fields save themselves), the pages, the rolls. --}}
+  <aside class="r20-side">
+    <div class="r20-side-who">
+      <img class="r20-side-portrait" src="{{actor.img}}" alt="" {{#if editable}}data-edit="img" data-tooltip="{{localize 'DOGMALITER.Sheet.ClickToChange'}}"{{/if}}/>
+      <input class="r20-name" name="name" type="text" value="{{actor.name}}"
+             placeholder="{{localize 'DOGMALITER.Sheet.NamePlaceholder'}}" spellcheck="false" aria-label="{{localize 'DOGMALITER.Sheet.NamePlaceholder'}}"/>
+      {{#if owners}}<span class="r20-side-owner"><i class="fas fa-user" inert></i> {{owners}}</span>{{/if}}
+    </div>
 
-  {{!-- Resources: health, mana, AP. Each can be switched off (the checkbox);
-        the selects say who sees its bar above the token, and the number on it. --}}
-  <section class="r20-resources">
-    {{#each resources as |res|}}
-      <div class="r20-resource {{#unless res.enabled}}is-off{{/unless}}" data-resource="{{res.key}}"
-           style="--r20-resource-color: {{res.color}}">
-        <div class="r20-resource-head">
-          {{#if @root.editable}}
-            <label class="r20-resource-toggle">
-              <input type="checkbox" name="system.{{res.key}}.enabled" {{checked res.enabled}} aria-label="{{localize 'DOGMALITER.Sheet.ResourceEnabled'}}"/>
-              <span class="r20-label">{{localize res.label}}</span>
-            </label>
-          {{else}}
+    {{!-- Health, mana, AP - the ones switched on (the switches and who sees
+          the bars are on the Main page). --}}
+    {{#if activeResources.length}}
+      <section class="r20-resources">
+        {{#each activeResources as |res|}}
+          <div class="r20-resource" data-resource="{{res.key}}" style="--r20-resource-color: {{res.color}}">
             <span class="r20-label">{{localize res.label}}</span>
-          {{/if}}
-        </div>
-        {{#if res.enabled}}
-          <div class="r20-resource-values" data-tooltip-html="{{res.tooltip}}" data-tooltip-class="dl-stat-tooltip">
-            <input type="number" name="system.{{res.key}}.value" value="{{res.value}}" data-dtype="Number" step="any"
-                   aria-label="{{localize res.label}}" {{#unless @root.editable}}disabled{{/unless}}/>
-            <span class="r20-attr-slash" aria-hidden="true">/</span>
-            <input type="number" name="system.{{res.key}}.max" value="{{res.max}}" data-dtype="Number" step="any"
-                   aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}" {{#unless @root.editable}}disabled{{/unless}}/>
+            <div class="r20-resource-values" data-tooltip-html="{{res.tooltip}}" data-tooltip-class="dl-stat-tooltip">
+              <input type="number" name="system.{{res.key}}.value" value="{{res.value}}" data-dtype="Number" step="any"
+                     aria-label="{{localize res.label}}" {{#unless @root.editable}}disabled{{/unless}}/>
+              <span class="r20-attr-slash" aria-hidden="true">/</span>
+              <input type="number" name="system.{{res.key}}.max" value="{{res.max}}" data-dtype="Number" step="any"
+                     aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}" {{#unless @root.editable}}disabled{{/unless}}/>
+            </div>
+            <div class="r20-resource-bar"><span style="width: {{res.pct}}%"></span></div>
           </div>
-          <div class="r20-resource-bar"><span style="width: {{res.pct}}%"></span></div>
-          {{#if @root.editable}}
-            <label class="r20-resource-view">
-              <i class="fas fa-bars-progress" aria-hidden="true"></i>
-              <select name="system.{{res.key}}.showBar" aria-label="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
-                {{selectOptions @root.viewerChoices selected=res.showBar localize=true}}
-              </select>
-            </label>
-            <label class="r20-resource-view">
-              <i class="fas fa-hashtag" aria-hidden="true"></i>
-              <select name="system.{{res.key}}.showValue" aria-label="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
-                {{selectOptions @root.viewerChoices selected=res.showValue localize=true}}
-              </select>
-            </label>
-          {{/if}}
-        {{/if}}
-      </div>
-    {{/each}}
-  </section>
+        {{/each}}
+      </section>
+    {{/if}}
 
-  <nav class="sheet-tabs tabs r20-tabs" data-group="primary">
-    <a class="item" data-tab="main">{{localize 'DOGMALITER.Sheet.TabMain'}}</a>
-    <a class="item" data-tab="attributes">{{localize 'DOGMALITER.Sheet.TabAttributes'}}</a>
-    <a class="item" data-tab="inventory">{{localize 'DOGMALITER.Sheet.TabInventory'}}</a>
-    <a class="item" data-tab="skills">{{localize 'DOGMALITER.Sheet.TabSkills'}}</a>
-    <a class="item" data-tab="talents">{{localize 'DOGMALITER.Sheet.TabTalents'}}</a>
-  </nav>
+    <nav class="sheet-tabs tabs r20-nav" data-group="primary" aria-label="{{localize 'DOGMALITER.Sheet.Pages'}}">
+      {{#each pages as |page|}}
+        <a class="item r20-nav-item" data-tab="{{page.id}}" data-tooltip="{{localize page.label}}" data-tooltip-direction="RIGHT">
+          <i class="{{page.icon}} r20-nav-icon" inert></i>
+          <span class="r20-nav-label">{{localize page.label}}</span>
+          {{#if page.count}}<span class="r20-nav-count">{{page.count}}</span>{{/if}}
+        </a>
+      {{/each}}
+    </nav>
+
+    {{#if editable}}
+      <div class="r20-side-actions">
+        <button type="button" class="r20-button" data-action="stat-roll">
+          <i class="fas fa-dice-d20" inert></i> <span>{{localize 'DOGMALITER.StatRoll.Button'}}</span>
+        </button>
+        <button type="button" class="r20-button r20-button--quiet" data-action="reaction-roll">
+          <i class="fas fa-shield-halved" inert></i> <span>{{localize 'DOGMALITER.StatRoll.Reaction'}}</span>
+        </button>
+      </div>
+    {{/if}}
+  </aside>
 
   <section class="sheet-body r20-body">
 
     {{!-- Main: portrait, token, description --}}
     <div class="tab r20-main" data-group="primary" data-tab="main">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabMain'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroMain'}}</p>
+      </header>
       <div class="r20-images">
         {{!-- Each slot: the picture (click to change, x to remove), or, with
               none yet, a dashed empty slot with a "+" that opens the picker. --}}
@@ -134,6 +126,38 @@
               sizes, colours, alignment, headings, lists, tables, images. --}}
         {{editor enrichedDescription target="system.biography" button=false editable=editable engine="prosemirror"}}
       </div>
+
+      {{!-- The resources: on or off, and who sees the bar / the number above
+            the token. --}}
+      {{#if editable}}
+        <div class="r20-card r20-resource-settings">
+          <p class="r20-label">{{localize 'DOGMALITER.Sheet.ResourcesTitle'}}</p>
+          {{#each resources as |res|}}
+            <div class="r20-resource-setting {{#unless res.enabled}}is-off{{/unless}}" style="--r20-resource-color: {{res.color}}">
+              <label class="r20-resource-toggle">
+                <input type="checkbox" name="system.{{res.key}}.enabled" {{checked res.enabled}} aria-label="{{localize 'DOGMALITER.Sheet.ResourceEnabled'}}"/>
+                <span>{{localize res.label}}</span>
+              </label>
+              {{#if res.enabled}}
+                <label class="r20-resource-view" data-tooltip="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
+                  <i class="fas fa-bars-progress" aria-hidden="true"></i>
+                  <select name="system.{{res.key}}.showBar" aria-label="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
+                    {{selectOptions @root.viewerChoices selected=res.showBar localize=true}}
+                  </select>
+                </label>
+                <label class="r20-resource-view" data-tooltip="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
+                  <i class="fas fa-hashtag" aria-hidden="true"></i>
+                  <select name="system.{{res.key}}.showValue" aria-label="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
+                    {{selectOptions @root.viewerChoices selected=res.showValue localize=true}}
+                  </select>
+                </label>
+              {{else}}
+                <span class="r20-hint">{{localize 'DOGMALITER.Sheet.ResourceOff'}}</span>
+              {{/if}}
+            </div>
+          {{/each}}
+        </div>
+      {{/if}}
     </div>
 
     {{!-- Attributes: a list the player builds. The groups set on the GM panel
@@ -179,6 +203,10 @@
       {{/if}}
     {{/inline}}
     <div class="tab r20-attributes" data-group="primary" data-tab="attributes">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabAttributes'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroAttributes'}}</p>
+      </header>
       <div class="r20-attr-row r20-attr-headings">
         <span></span>
         <span>{{localize 'DOGMALITER.Sheet.AttributeName'}}</span>
@@ -214,6 +242,10 @@
 
     {{!-- Inventory: every item the actor carries --}}
     <div class="tab r20-inventory" data-group="primary" data-tab="inventory">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabInventory'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroInventory'}}</p>
+      </header>
       <div class="r20-inv-row r20-inv-headings">
         <span></span>
         <span>{{localize 'DOGMALITER.Sheet.InventoryItem'}}</span>
@@ -249,6 +281,10 @@
 
     {{!-- Skills: module/rules/skills.mjs --}}
     <div class="tab r20-skills" data-group="primary" data-tab="skills">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabSkills'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroSkills'}}</p>
+      </header>
       {{#if skills.length}}
         <div class="r20-skill-tools">
           <input type="text" data-skill-search value="{{skillSearch}}" spellcheck="false"
@@ -256,6 +292,10 @@
           <select data-skill-tag aria-label="{{localize 'DOGMALITER.Skills.Tags'}}">
             <option value="">{{localize 'DOGMALITER.Skills.AllTags'}}</option>
             {{#each skillTags as |t|}}<option value="{{t.tag}}" {{#if t.selected}}selected{{/if}}>{{t.tag}}</option>{{/each}}
+          </select>
+          <select data-skill-kind aria-label="{{localize 'DOGMALITER.Skills.Kind'}}">
+            <option value="">{{localize 'DOGMALITER.Skills.AllKinds'}}</option>
+            {{#each skillKinds as |k|}}<option value="{{k.key}}" {{#if k.selected}}selected{{/if}}>{{localize k.label}}</option>{{/each}}
           </select>
         </div>
       {{/if}}
@@ -266,6 +306,7 @@
             <span class="r20-effect" data-effect-id="{{effect.id}}" title="{{effect.tooltip}}">
               <img src="{{effect.img}}" alt=""/>
               <span class="r20-effect-name">{{effect.name}}</span>
+              {{#if effect.stackBadge}}<span class="r20-effect-stacks">{{effect.stackBadge}}</span>{{/if}}
               <span class="r20-effect-turns"><i class="fas fa-hourglass-half"></i> {{effect.turns}}</span>
               {{#if effect.mods}}<span class="r20-effect-mods">{{effect.mods}}</span>{{/if}}
               {{#if @root.editable}}
@@ -279,34 +320,50 @@
       {{/if}}
       <ol class="r20-skill-list">
         {{#each skills as |skill|}}
-          <li class="r20-skill {{#unless skill.canUse}}is-blocked{{/unless}}" data-item-id="{{skill.id}}"
-              data-search-text="{{skill.search}}" data-tags="{{skill.tagKey}}">
+          <li class="r20-skill r20-skill--{{skill.kind}} {{#if skill.active}}{{#unless skill.canUse}}is-blocked{{/unless}}{{/if}}" data-item-id="{{skill.id}}"
+              data-search-text="{{skill.search}}" data-tags="{{skill.tagKey}}" data-kind="{{skill.kind}}">
             <div class="r20-skill-head">
               <img class="r20-inv-img" src="{{skill.img}}" alt="" data-action="item-open"/>
               <a class="r20-skill-name" data-action="item-open">{{skill.name}}</a>
+              <span class="r20-skill-kind r20-skill-kind--{{skill.kind}}"><i class="{{skill.kindIcon}}"></i> {{localize skill.kindLabel}}</span>
               <span class="r20-skill-tags">{{#each skill.tags as |tag|}}<span>{{tag}}</span>{{/each}}</span>
               {{#if @root.editable}}
-                <button type="button" class="r20-button r20-button--small" data-action="skill-use"
-                        {{#unless skill.canUse}}disabled{{/unless}}>
-                  <i class="fas fa-bolt"></i> {{localize 'DOGMALITER.Skills.Use'}}
-                </button>
+                {{#if skill.active}}
+                  <button type="button" class="r20-icon-button {{#unless skill.inBar}}is-off{{/unless}}" data-action="skill-bar"
+                          title="{{#if skill.inBar}}{{localize 'DOGMALITER.Skills.InBarOn'}}{{else}}{{localize 'DOGMALITER.Skills.InBarOff'}}{{/if}}"
+                          aria-label="{{localize 'DOGMALITER.Skills.InBar'}}" aria-pressed="{{#if skill.inBar}}true{{else}}false{{/if}}">
+                    <i class="fas {{#if skill.inBar}}fa-eye{{else}}fa-eye-slash{{/if}}"></i></button>
+                  <button type="button" class="r20-button r20-button--small" data-action="skill-use"
+                          {{#unless skill.canUse}}disabled{{/unless}}>
+                    <i class="fas fa-bolt"></i> {{localize 'DOGMALITER.Skills.Use'}}
+                  </button>
+                {{/if}}
                 <button type="button" class="r20-icon-button" data-action="item-delete"
                         title="{{localize 'DOGMALITER.Skills.Remove'}}"
                         aria-label="{{localize 'DOGMALITER.Skills.Remove'}}"><i class="fas fa-trash"></i></button>
               {{/if}}
             </div>
-            {{#if (or skill.costs.length skill.requirements.length skill.roll skill.cooldownLabel skill.outcomes.length)}}
+            {{#if (or skill.costs.length skill.requirements.length skill.conditions.length skill.roll skill.statLabel skill.targetsLabel skill.cooldownLabel skill.outcomes.length skill.passives.length)}}
               <div class="r20-skill-meta">
                 {{#if skill.cooldown}}<span class="r20-chip is-bad"><i class="fas fa-hourglass-half"></i> {{localize 'DOGMALITER.Skills.CooldownLeft'}}: {{skill.cooldown}}</span>
                 {{else if skill.cooldownLabel}}<span class="r20-chip"><i class="fas fa-hourglass-half"></i> {{skill.cooldownLabel}}</span>{{/if}}
                 {{#if skill.roll}}<span class="r20-chip r20-chip--roll"><i class="fas fa-dice-d20"></i> {{skill.roll}}</span>{{/if}}
+                {{#if skill.statLabel}}<span class="r20-chip r20-chip--roll {{#if skill.stat}}{{#unless skill.stat.ok}}is-bad{{/unless}}{{/if}}"><i class="fas fa-chart-simple"></i> {{skill.statLabel}}</span>{{/if}}
+                {{#if skill.targetsLabel}}<span class="r20-chip {{#if skill.targets}}{{#unless skill.targets.ok}}is-bad{{/unless}}{{/if}}"><i class="fas fa-crosshairs"></i> {{skill.targetsLabel}}</span>{{/if}}
                 {{#if skill.costs.length}}
                   <span class="r20-label">{{localize 'DOGMALITER.Skills.Cost'}}</span>
                   {{#each skill.costs as |cost|}}<span class="r20-chip {{#unless cost.ok}}is-bad{{/unless}}">{{cost.label}}</span>{{/each}}
                 {{/if}}
+                {{#each skill.passives as |label|}}<span class="r20-chip r20-chip--passive"><i class="fas fa-feather"></i> {{label}}</span>{{/each}}
                 {{#if skill.outcomes.length}}
                   <span class="r20-label" title="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}">{{localize 'DOGMALITER.Outcome.Title'}}</span>
                   {{#each skill.outcomes as |outcome|}}<span class="r20-chip r20-chip--outcome" title="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}"><i class="{{outcome.icon}}"></i> {{outcome.label}}</span>{{/each}}
+                {{/if}}
+                {{#if skill.conditions.length}}
+                  <span class="r20-label">{{localize 'DOGMALITER.Condition.Title'}}</span>
+                  {{#each skill.conditions as |condition|}}
+                    <span class="r20-chip {{#if condition.met}}is-good{{else}}is-bad{{/if}}" title="{{condition.detail}}"><i class="fas fa-link"></i> {{condition.label}}</span>
+                  {{/each}}
                 {{/if}}
                 {{#if skill.requirements.length}}
                   <span class="r20-label">{{localize 'DOGMALITER.Skills.Requirements'}}</span>
@@ -331,6 +388,10 @@
 
     {{!-- Talents: module/rules/talents.mjs, module/apps/talent-viewer.mjs --}}
     <div class="tab r20-talents" data-group="primary" data-tab="talents">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabTalents'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroTalents'}}</p>
+      </header>
       {{#if talentTrees.length}}
         {{#if talentShared}}
           <div class="r20-talent-points">

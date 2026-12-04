@@ -31,10 +31,14 @@
  * not have gives it one while the effect lasts - a *temporary* attribute
  * (`temporary: true`, id `tmp…`, value = the modifier), in the prepared data
  * only: nothing is stored, the sheet shows it read-only, and anything that
- * writes an attribute treats it as missing.
+ * writes an attribute treats it as missing. A passive skill's attribute bonus
+ * (module/rules/passives.mjs) is added the same way, for as long as the actor
+ * has the skill.
  *
  * @extends {Actor}
  */
+import { passiveAttributeMods } from '../rules/passives.mjs';
+
 export class DogmaLiterActor extends Actor {
   /**
    * The attribute rows a new actor starts with, keyed by fresh ids.
@@ -95,11 +99,19 @@ export class DogmaLiterActor extends Actor {
     this.attributeBonus = {};
     this.system.attributes ??= {};
     const attributes = this.system.attributes;
+    // Skill effects' modifiers, and passive skills' attribute bonuses (module/rules/passives.mjs).
+    const sources = [];
     for (const effect of this.effects ?? []) {
       const data = effect.flags?.dogmaliter?.skillEffect;
       if (!data || effect.disabled) continue;
-      for (const mod of data.mods ?? []) {
-        const amount = Number(mod?.amount);
+      // A stacking effect's modifiers count once per stack (module/rules/outcomes.mjs).
+      const times = data.stack ? Math.max(1, Math.round(Number(data.stacks) || 1)) : 1;
+      sources.push({ mods: data.mods ?? [], times });
+    }
+    sources.push({ mods: passiveAttributeMods(this), times: 1 });
+    for (const { mods, times } of sources) {
+      for (const mod of mods) {
+        const amount = Number(mod?.amount) * times;
         const wanted = String(mod?.name ?? '').trim().toLowerCase();
         if (!wanted || !amount) continue;
         let id = Object.keys(attributes).find((key) => String(attributes[key]?.name ?? '').trim().toLowerCase() === wanted);

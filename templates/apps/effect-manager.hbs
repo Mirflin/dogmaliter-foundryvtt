@@ -1,0 +1,298 @@
+{{!-- The GM's effect and skill manager: module/apps/effect-manager.mjs. --}}
+
+{{!-- One row of the list on the left: a token (data-token-id) or a player's
+      character with no token on this scene (data-actor-id). --}}
+{{#*inline "emToken"}}
+  <li class="dl-em-token {{#if token.current}}is-current{{/if}} {{#if token.hidden}}is-hidden{{/if}} {{#if token.away}}is-away{{/if}}" data-action="tokenPick"
+      {{#if token.actorId}}data-actor-id="{{token.actorId}}"{{else}}data-token-id="{{token.id}}"{{/if}}
+      data-group="{{group}}" data-search="{{token.search}}" hidden>
+    <span class="dl-em-token-pic">
+      <img src="{{token.img}}" alt=""/>
+      {{#if token.player}}<span class="dl-dot {{#if token.online}}is-online{{/if}}"
+        data-tooltip="{{token.owners}} — {{#if token.online}}{{localize 'DOGMALITER.Panel.Online'}}{{else}}{{localize 'DOGMALITER.Panel.Offline'}}{{/if}}"></span>{{/if}}
+    </span>
+    <span class="dl-em-token-text">
+      <span class="dl-em-token-name">{{token.name}}</span>
+      {{#if token.bar}}<span class="dl-em-token-bar {{#if token.bar.low}}is-low{{/if}}" data-tooltip="{{token.bar.label}}"><span style="width: {{token.bar.pct}}%; background: {{token.bar.color}}"></span></span>{{/if}}
+    </span>
+    <span class="dl-em-token-marks">
+      {{#if token.hidden}}<i class="fa-solid fa-eye-slash" data-tooltip="{{localize 'DOGMALITER.Effects.TokenHidden'}}"></i>{{/if}}
+      {{#if token.inCombat}}<i class="fa-solid fa-swords is-combat" data-tooltip="{{localize 'DOGMALITER.Effects.InCombat'}}"></i>{{/if}}
+      {{#if token.effects}}<span class="dl-em-token-count" data-tooltip="{{localize 'DOGMALITER.Effects.OnActor'}}"><i class="fa-solid fa-wand-sparkles" inert></i> {{token.effects}}</span>{{/if}}
+    </span>
+    {{#unless token.actorId}}
+      <button type="button" class="dl-icon-button" data-action="tokenPan"
+              data-tooltip="{{localize 'DOGMALITER.Effects.TokenPan'}}" aria-label="{{localize 'DOGMALITER.Effects.TokenPan'}}">
+        <i class="fa-solid fa-crosshairs" inert></i>
+      </button>
+    {{/unless}}
+  </li>
+{{/inline}}
+<div class="dl-em-layout">
+<aside class="dl-em-tokens">
+  <nav class="dl-panel-tabs">
+    {{#each tokenList.sides as |side|}}
+      <a class="dl-panel-tab {{#if side.active}}active{{/if}}" data-action="tokenSide" data-side="{{side.id}}">
+        <i class="{{side.icon}}" inert></i> {{localize side.label}} <span class="dl-count">{{side.count}}</span>
+      </a>
+    {{/each}}
+  </nav>
+  <div class="dl-sl-search dl-em-token-search">
+    <i class="fa-solid fa-magnifying-glass dl-muted" inert></i>
+    <input type="text" data-token-search value="{{tokenList.search}}" spellcheck="false"
+           placeholder="{{localize 'DOGMALITER.Effects.TokenSearch'}}" aria-label="{{localize 'DOGMALITER.Effects.TokenSearch'}}"/>
+  </div>
+  <ol class="dl-em-token-list">
+    <li class="dl-em-token-group" data-group="players" hidden><i class="fa-solid fa-user" inert></i> {{localize 'DOGMALITER.Effects.Players'}}</li>
+    {{#each tokenList.players as |token|}}{{> emToken token=token group="players"}}{{/each}}
+    <li class="dl-em-token-group" data-group="away" hidden><i class="fa-solid fa-map-location" inert></i> {{localize 'DOGMALITER.Effects.NotOnScene'}}</li>
+    {{#each tokenList.away as |token|}}{{> emToken token=token group="away"}}{{/each}}
+    <li class="dl-em-token-group" data-group="npcs" hidden><i class="fa-solid fa-dragon" inert></i> {{localize 'DOGMALITER.Effects.Npcs'}}</li>
+    {{#each tokenList.npcs as |token|}}{{> emToken token=token group="npcs"}}{{/each}}
+    {{#if tokenList.empty}}<li class="dl-empty">{{localize 'DOGMALITER.Effects.NoTokens'}}</li>{{/if}}
+    <li class="dl-empty dl-em-token-none" hidden>{{localize 'DOGMALITER.Effects.NoTokensFound'}}</li>
+  </ol>
+</aside>
+
+<div class="dl-em">
+  <nav class="dl-panel-tabs">
+    {{#each tabs as |t|}}
+      <a class="dl-panel-tab {{#if t.active}}active{{/if}}" data-action="managerTab" data-page="{{t.id}}">
+        <i class="{{t.icon}}" inert></i> {{localize t.label}}
+      </a>
+    {{/each}}
+  </nav>
+
+  {{#if actor}}
+    <header class="dl-em-head">
+      <img src="{{actor.img}}" alt=""/>
+      <div class="dl-em-who">
+        <strong>{{actor.name}}{{#if others}} <span class="dl-muted">+{{others}}</span>{{/if}}</strong>
+        <span class="dl-em-who-line">
+          {{#if actor.inCombat}}<span class="dl-em-state is-combat"><i class="fa-solid fa-swords" inert></i> {{localize 'DOGMALITER.Effects.InCombat'}}</span>
+          {{else}}<span class="dl-em-state"><i class="fa-solid fa-dove" inert></i> {{localize 'DOGMALITER.Effects.OutOfCombat'}}</span>{{/if}}
+          {{#if actor.owners}}<span class="dl-em-state"><i class="fa-solid fa-user" inert></i> {{actor.owners}}</span>{{/if}}
+          {{#if actor.away}}<span class="dl-em-state"><i class="fa-solid fa-map-location" inert></i> {{localize 'DOGMALITER.Effects.NotOnScene'}}</span>{{/if}}
+        </span>
+      </div>
+      <div class="dl-em-head-actions">
+        {{#if actor.tokenId}}
+          <button type="button" class="dl-icon-button {{#if actor.hidden}}is-active{{/if}}" data-action="tokenHidden"
+                  data-tooltip="{{#if actor.hidden}}{{localize 'DOGMALITER.Panel.ShowToken'}}{{else}}{{localize 'DOGMALITER.Panel.HideToken'}}{{/if}}">
+            <i class="fa-solid {{#if actor.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i>
+          </button>
+          <button type="button" class="dl-icon-button" data-action="tokenPan" data-token-id="{{actor.tokenId}}"
+                  data-tooltip="{{localize 'DOGMALITER.Effects.TokenPan'}}"><i class="fa-solid fa-crosshairs" inert></i></button>
+        {{/if}}
+        <button type="button" class="dl-icon-button" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Panel.OpenSheet'}}">
+          <i class="fa-solid fa-id-card" inert></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="dl-em-scroll">
+      {{#if (eq tab 'effects')}}
+        <h3 class="dl-section-title">{{localize 'DOGMALITER.Effects.OnActor'}} <span class="dl-count">{{effects.length}}</span></h3>
+        <ol class="dl-em-list">
+          {{#each effects as |effect|}}
+            <li class="dl-em-row {{#if effect.disabled}}is-disabled{{/if}}" data-effect-id="{{effect.id}}">
+              <img class="dl-em-img" src="{{effect.img}}" alt=""/>
+              <div class="dl-em-info">
+                <span class="dl-em-name">{{effect.name}}{{#if effect.stack}} <span class="dl-em-stacks">×{{effect.stacks}}</span>{{/if}}</span>
+                <span class="dl-em-meta">
+                  {{#if effect.skill}}<span><i class="fa-solid fa-book" inert></i> {{effect.skill}}</span>{{/if}}
+                  {{#if effect.caster}}<span><i class="fa-solid fa-user" inert></i> {{effect.caster}}</span>{{/if}}
+                  {{#if effect.mods}}<span class="dl-em-mods"><i class="fa-solid fa-arrow-up-right-dots" inert></i> {{effect.mods}}</span>{{/if}}
+                  {{#if effect.timed}}
+                    {{#if effect.combat}}<span><i class="fa-solid fa-swords" inert></i> {{localize 'DOGMALITER.Effects.ForCombat'}}</span>
+                    {{else}}<span><i class="fa-solid fa-infinity" inert></i> {{localize 'DOGMALITER.Effects.NoCombat'}}</span>{{/if}}
+                  {{else}}<span class="dl-muted">{{localize 'DOGMALITER.Effects.Untimed'}}</span>{{/if}}
+                </span>
+              </div>
+              <label class="dl-em-field" data-tooltip="{{localize 'DOGMALITER.Effects.TurnsHint'}}">
+                <span>{{localize 'DOGMALITER.Effects.Turns'}}</span>
+                <input type="number" min="0" step="1" data-field="turns" data-timed="{{effect.timed}}"
+                       value="{{#if effect.timed}}{{effect.turns}}{{/if}}" placeholder="∞" aria-label="{{localize 'DOGMALITER.Effects.Turns'}}"/>
+              </label>
+              {{#if effect.stack}}
+                <label class="dl-em-field" data-tooltip="{{localize 'DOGMALITER.Effects.StacksHint'}}">
+                  <span>{{localize 'DOGMALITER.Effects.Stacks'}}{{#if effect.maxStacks}} / {{effect.maxStacks}}{{/if}}</span>
+                  <input type="number" min="1" {{#if effect.maxStacks}}max="{{effect.maxStacks}}"{{/if}} step="1" data-field="stacks"
+                         value="{{effect.stacks}}" aria-label="{{localize 'DOGMALITER.Effects.Stacks'}}"/>
+                </label>
+              {{/if}}
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="effectRemove"
+                      data-tooltip="{{localize 'DOGMALITER.Outcome.RemoveEffect'}}" aria-label="{{localize 'DOGMALITER.Outcome.RemoveEffect'}}">
+                <i class="fa-solid fa-xmark" inert></i>
+              </button>
+            </li>
+          {{else}}
+            <li class="dl-empty">{{localize 'DOGMALITER.Effects.None'}}</li>
+          {{/each}}
+        </ol>
+
+        <h3 class="dl-section-title">{{localize 'DOGMALITER.Effects.Add'}}</h3>
+        <div class="dl-card dl-em-add">
+          {{#if catalogGroups.length}}
+            <div class="dl-row">
+              <div class="dl-sl-search dl-grow">
+                <i class="fa-solid fa-magnifying-glass dl-muted" inert></i>
+                <input type="text" data-pick="search" value="{{pick.search}}" spellcheck="false"
+                       placeholder="{{localize 'DOGMALITER.Effects.Search'}}" aria-label="{{localize 'DOGMALITER.Effects.Search'}}"/>
+              </div>
+            </div>
+            <div class="dl-row">
+              <img class="dl-em-img" src="{{pick.img}}" alt="" data-pick-img/>
+              <select class="dl-grow" data-pick="id" aria-label="{{localize 'DOGMALITER.Effects.Effect'}}">
+                {{#each catalogGroups as |group|}}
+                  <optgroup label="{{group.label}}">
+                    {{#each group.entries as |entry|}}<option value="{{entry.id}}" data-img="{{entry.img}}" data-stack="{{entry.stack}}" {{#if entry.selected}}selected{{/if}}>{{entry.label}}</option>{{/each}}
+                  </optgroup>
+                {{/each}}
+              </select>
+            </div>
+            <div class="dl-row">
+              <label class="dl-em-field">
+                <span>{{localize 'DOGMALITER.Effects.Turns'}}</span>
+                <input type="number" min="1" step="1" data-pick="turns" value="{{pick.turns}}" aria-label="{{localize 'DOGMALITER.Effects.Turns'}}"/>
+              </label>
+              <label class="dl-em-field" data-tooltip="{{localize 'DOGMALITER.Effects.StacksPickHint'}}">
+                <span>{{localize 'DOGMALITER.Effects.Stacks'}}</span>
+                <input type="number" min="1" step="1" data-pick="stacks" value="{{pick.stacks}}" {{#unless pick.stackable}}disabled{{/unless}}
+                       aria-label="{{localize 'DOGMALITER.Effects.Stacks'}}"/>
+              </label>
+              <span class="dl-grow"></span>
+              <button type="button" class="dl-button" data-action="effectAdd">
+                <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Effects.AddButton'}}
+              </button>
+            </div>
+            <p class="dl-hint">{{localize 'DOGMALITER.Effects.AddHint'}}</p>
+          {{else}}
+            <p class="dl-empty">{{localize 'DOGMALITER.Effects.CatalogEmpty'}}</p>
+          {{/if}}
+        </div>
+
+      {{else if (eq tab 'skills')}}
+        <h3 class="dl-section-title">
+          {{localize 'DOGMALITER.Effects.SkillsOf'}} <span class="dl-count">{{skills.length}}</span>
+          <span class="dl-title-actions">
+            <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="cooldownClearAll" {{#unless cooling}}disabled{{/unless}}>
+              <i class="fa-solid fa-arrows-rotate" inert></i> {{localize 'DOGMALITER.Effects.ClearAll'}}
+            </button>
+          </span>
+        </h3>
+        {{#unless actor.inCombat}}<p class="dl-hint dl-em-note"><i class="fa-solid fa-circle-info" inert></i> {{localize 'DOGMALITER.Effects.CooldownOutOfCombat'}}</p>{{/unless}}
+        <ol class="dl-em-list">
+          {{#each skills as |skill|}}
+            <li class="dl-em-row {{#if skill.cooldown}}is-cooling{{/if}}" data-skill-id="{{skill.id}}">
+              <img class="dl-em-img" src="{{skill.img}}" alt=""/>
+              <div class="dl-em-info">
+                <span class="dl-em-name">{{skill.name}}</span>
+                <span class="dl-em-meta">
+                  <span class="dl-kind-badge dl-kind-badge--{{skill.kind}}"><i class="{{skill.kindIcon}}" inert></i> {{localize skill.kindLabel}}</span>
+                  {{#if skill.base}}<span><i class="fa-solid fa-hourglass-half" inert></i> {{skill.base}}</span>
+                  {{else}}<span class="dl-muted">{{localize 'DOGMALITER.Effects.NoCooldown'}}</span>{{/if}}
+                </span>
+              </div>
+              <label class="dl-em-field" data-tooltip="{{localize 'DOGMALITER.Effects.CooldownHint'}}">
+                <span>{{localize 'DOGMALITER.Effects.CooldownLeft'}}</span>
+                <input type="number" min="0" step="1" data-field="cooldown" value="{{skill.cooldown}}" aria-label="{{localize 'DOGMALITER.Effects.CooldownLeft'}}"/>
+              </label>
+              <button type="button" class="dl-icon-button" data-action="cooldownClear" {{#unless skill.cooldown}}disabled{{/unless}}
+                      data-tooltip="{{localize 'DOGMALITER.Effects.Ready'}}" aria-label="{{localize 'DOGMALITER.Effects.Ready'}}">
+                <i class="fa-solid fa-arrows-rotate" inert></i>
+              </button>
+            </li>
+          {{else}}
+            <li class="dl-empty">{{localize 'DOGMALITER.Effects.NoSkills'}}</li>
+          {{/each}}
+        </ol>
+
+      {{else}}
+        {{!-- Character: who plays it, its resources and attributes. --}}
+        <h3 class="dl-section-title"><i class="fa-solid fa-users" inert></i> {{localize 'DOGMALITER.Effects.WhoPlays'}}</h3>
+        <div class="dl-card dl-em-players">
+          {{#each character.players as |player|}}
+            <div class="dl-em-player" data-user-id="{{player.id}}">
+              <span class="dl-dot {{#if player.active}}is-online{{/if}}" style="--dl-user-color: {{player.color}}"></span>
+              <strong>{{player.name}}</strong>
+              {{#if player.main}}<span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Effects.MainCharacterHint'}}">{{localize 'DOGMALITER.Effects.MainCharacter'}}</span>{{/if}}
+              <span class="dl-muted dl-grow">
+                {{#if player.active}}<i class="fa-solid fa-map" inert></i> {{player.sceneName}}
+                  {{#if player.away}}<span class="dl-tag">{{localize 'DOGMALITER.Panel.Elsewhere'}}</span>{{/if}}
+                {{else}}{{localize 'DOGMALITER.Panel.Offline'}}{{/if}}
+              </span>
+              {{#if player.away}}
+                <button type="button" class="dl-button dl-button--small" data-action="pullUser">
+                  <i class="fa-solid fa-people-pulling" inert></i> {{localize 'DOGMALITER.Panel.PullHere'}}
+                </button>
+              {{/if}}
+            </div>
+          {{else}}
+            <p class="dl-muted dl-em-npc-note"><i class="fa-solid fa-dragon" inert></i> {{localize 'DOGMALITER.Effects.NoPlayer'}}</p>
+          {{/each}}
+          {{#if character.hasUsers}}
+            <div class="dl-row dl-em-assign">
+              <span class="dl-label">{{localize 'DOGMALITER.Effects.MakeCharacterOf'}}</span>
+              <select class="dl-grow" data-field="assignUser" aria-label="{{localize 'DOGMALITER.Effects.MakeCharacterOf'}}">
+                {{selectOptions character.userChoices blank=(localize 'DOGMALITER.Effects.PickPlayer')}}
+              </select>
+            </div>
+            <p class="dl-hint">{{localize 'DOGMALITER.Effects.MakeCharacterHint'}}</p>
+          {{/if}}
+        </div>
+
+        {{#if character.resources.length}}
+          <h3 class="dl-section-title"><i class="fa-solid fa-heart-pulse" inert></i> {{localize 'DOGMALITER.Effects.Resources'}}</h3>
+          <div class="dl-em-stats">
+            {{#each character.resources as |res|}}
+              <div class="dl-em-stat dl-em-stat--resource {{#if res.low}}is-low{{/if}}" data-resource="{{res.key}}" style="--dl-resource-color: {{res.color}}">
+                <span class="dl-em-stat-name">{{localize res.label}}</span>
+                <input type="text" data-field="resValue" value="{{res.value}}" spellcheck="false" aria-label="{{localize res.label}}"/>
+                <span class="dl-em-stat-sep">/</span>
+                <input type="text" data-field="resMax" value="{{res.max}}" spellcheck="false" aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}"/>
+                <span class="dl-bar"><span style="width: {{res.pct}}%"></span></span>
+              </div>
+            {{/each}}
+          </div>
+        {{/if}}
+
+        <h3 class="dl-section-title">
+          <i class="fa-solid fa-chart-simple" inert></i> {{localize 'DOGMALITER.Effects.Attributes'}} <span class="dl-count">{{character.attributeCount}}</span>
+        </h3>
+        {{#if character.attributeCount}}
+          <div class="dl-sl-search dl-em-attr-search">
+            <i class="fa-solid fa-magnifying-glass dl-muted" inert></i>
+            <input type="text" data-attr-search value="{{character.attrSearch}}" spellcheck="false"
+                   placeholder="{{localize 'DOGMALITER.Effects.AttributeSearch'}}" aria-label="{{localize 'DOGMALITER.Effects.AttributeSearch'}}"/>
+          </div>
+          {{#each character.attributeGroups as |group|}}
+            <div class="dl-em-attr-group" data-group="{{group.key}}" {{#if group.color}}style="--dl-group-color: {{group.color}}"{{/if}}>
+              <h4 class="dl-em-attr-group-title"><i class="{{group.icon}}" inert></i> {{localize group.label}}</h4>
+              <div class="dl-em-stats">
+                {{#each group.attributes as |attr|}}
+                  <div class="dl-em-stat {{#if attr.low}}is-low{{/if}} {{#if attr.temporary}}is-temporary{{/if}}" data-attribute-row data-attribute-id="{{attr.id}}" data-search="{{attr.search}}">
+                    <span class="dl-em-stat-name" title="{{attr.name}}">{{attr.name}}</span>
+                    <input type="text" data-field="attrValue" value="{{attr.value}}" spellcheck="false" aria-label="{{attr.name}}"
+                           {{#if attr.temporary}}disabled data-tooltip="{{localize 'DOGMALITER.Outcome.TemporaryHint'}}"{{/if}}/>
+                    {{#if attr.bonus}}<span class="dl-attr-bonus" data-tooltip="{{localize 'DOGMALITER.Outcome.BonusHint'}}">{{attr.bonus}}</span>{{/if}}
+                    <span class="dl-em-stat-sep">/</span>
+                    <input type="text" data-field="attrMax" value="{{attr.max}}" spellcheck="false" placeholder="—" aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}"
+                           {{#if attr.temporary}}disabled{{/if}}/>
+                    {{#if attr.hasBar}}<span class="dl-bar"><span style="width: {{attr.pct}}%"></span></span>{{/if}}
+                  </div>
+                {{/each}}
+              </div>
+            </div>
+          {{/each}}
+        {{else}}
+          <p class="dl-empty">{{localize 'DOGMALITER.Effects.NoAttributes'}}</p>
+        {{/if}}
+        <p class="dl-hint">{{localize 'DOGMALITER.Effects.EditHint'}}{{#if character.unlinked}} {{localize 'DOGMALITER.Effects.UnlinkedHint'}}{{/if}}</p>
+      {{/if}}
+    </div>
+  {{else}}
+    <p class="dl-empty dl-em-pick"><i class="fa-solid fa-hand-pointer" inert></i> {{localize 'DOGMALITER.Effects.PickToken'}}</p>
+  {{/if}}
+</div>
+</div>

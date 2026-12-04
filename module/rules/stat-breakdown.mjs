@@ -23,7 +23,8 @@
 
 import { getTree, progress } from './talents.mjs';
 import { spendsOf } from './skills.mjs';
-import { skillEffects } from './outcomes.mjs';
+import { skillEffects, stacksOf } from './outcomes.mjs';
+import { passiveAttributeMods } from './passives.mjs';
 
 const lower = (text) => String(text ?? '').trim().toLowerCase();
 const isNumber = (value) => value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value));
@@ -93,10 +94,16 @@ function skillEffectShares(actor, path) {
   for (const effect of skillEffects(actor)) {
     if (effect.disabled) continue;
     const data = effect.getFlag('dogmaliter', 'skillEffect') ?? {};
-    const amount = (data.mods ?? []).filter((mod) => lower(mod?.name) === name).reduce((sum, mod) => sum + num(mod.amount), 0);
+    const stacks = stacksOf(data);
+    const amount = (data.mods ?? []).filter((mod) => lower(mod?.name) === name).reduce((sum, mod) => sum + num(mod.amount), 0) * stacks;
     if (!amount) continue;
     const turns = num(data.turns);
-    rows.push({ kind: 'effect', label: effect.name, sub: game.i18n.format('DOGMALITER.Outcome.TurnsLeft', { turns }), amount });
+    rows.push({ kind: 'effect', label: stacks > 1 ? `${effect.name} ×${stacks}` : effect.name, sub: game.i18n.format('DOGMALITER.Outcome.TurnsLeft', { turns }), amount });
+  }
+  // Passive skills' bonuses, while the skill is had.
+  for (const mod of passiveAttributeMods(actor)) {
+    if (lower(mod.name) !== name) continue;
+    rows.push({ kind: 'effect', label: mod.source, sub: game.i18n.localize('DOGMALITER.Passive.Source'), amount: mod.amount });
   }
   return rows;
 }

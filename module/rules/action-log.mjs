@@ -16,6 +16,9 @@
  * Macros can add a line of their own, with no change behind it:
  *
  *   game.dogmaliter.actionLog.note(actor, 'Атака (Фехтование): промах — заряд не снят');
+ *
+ * Talent trees log what is learnt, taken back, reset, the points the GM gives
+ * and the trees given or taken away, as lines of kind 'talent'.
  */
 
 import { SYSTEM_ID } from '../helpers/settings.mjs';
@@ -131,9 +134,10 @@ function record(entries, actor, userId) {
  * A line of a macro's own, with no change behind it.
  * @param {Actor|null} actor
  * @param {string} message
+ * @param {string} [kind]   'note', or 'talent' (talent trees: module/rules/talents.mjs)
  */
-export function note(actor, message) {
-  const entry = { kind: 'note', label: '', field: 'note', from: '', to: '', reason: String(message), actor: actor?.name ?? '' };
+export function note(actor, message, kind = 'note') {
+  const entry = { kind, label: '', field: 'note', from: '', to: '', reason: String(message), actor: actor?.name ?? '' };
   if (game.users.activeGM?.isSelf) return record([entry], actor, game.user.id);
   game.socket.emit(SOCKET, { action: 'log', entry, userId: game.user.id });
 }

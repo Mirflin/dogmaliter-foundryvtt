@@ -1,0 +1,86 @@
+{{!-- GM panel, Macros page: the system's macros (module/rolls/system-macros.mjs)
+      and the attributes every new actor starts with (the defaultAttributes
+      setting). module/apps/gm-panel.mjs. --}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="macros">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabMacros'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.MacrosIntro'}}</p>
+  </header>
+
+  <h3 class="dl-section-title"><i class="fa-solid fa-dice-d20" inert></i> {{localize 'DOGMALITER.Panel.StatMacro'}}</h3>
+  <div class="dl-gp-macros">
+    {{#each systemMacros as |macro|}}
+      <article class="dl-card dl-gp-macro is-{{macro.state}}">
+        <img class="dl-gp-macro-img" src="{{macro.img}}" alt=""/>
+        <div class="dl-gp-macro-body">
+          <strong>{{macro.name}}</strong>
+          <span class="dl-gp-macro-state is-{{macro.state}}">
+            {{#if (eq macro.state 'current')}}<i class="fa-solid fa-circle-check" inert></i> {{localize 'DOGMALITER.Panel.MacroCurrent'}}
+            {{else if (eq macro.state 'edited')}}<i class="fa-solid fa-pen" inert></i> {{localize 'DOGMALITER.Panel.MacroEdited'}}
+            {{else if (eq macro.state 'outdated')}}<i class="fa-solid fa-rotate" inert></i> {{localize 'DOGMALITER.Panel.MacroOutdated'}}
+            {{else}}<i class="fa-solid fa-circle-exclamation" inert></i> {{localize 'DOGMALITER.Panel.MacroMissing'}}{{/if}}
+          </span>
+        </div>
+        <div class="dl-gp-macro-actions">
+          <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="systemMacroRun" data-macro="{{macro.key}}"
+                  data-tooltip="{{localize 'DOGMALITER.Panel.MacroRunHint'}}">
+            <i class="fa-solid fa-play" inert></i> {{localize 'DOGMALITER.Panel.MacroRun'}}
+          </button>
+          <button type="button" class="dl-button dl-button--small" data-action="systemMacroOpen" data-macro="{{macro.key}}">
+            <i class="fa-solid fa-code" inert></i> {{#if macro.exists}}{{localize 'DOGMALITER.Panel.StatMacroOpen'}}{{else}}{{localize 'DOGMALITER.Panel.StatMacroCreate'}}{{/if}}
+          </button>
+          {{#if macro.exists}}
+            <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="systemMacroReset" data-macro="{{macro.key}}"
+                    {{#if (eq macro.state 'current')}}disabled{{/if}}>
+              <i class="fa-solid fa-rotate-left" inert></i> {{localize 'DOGMALITER.Panel.StatMacroReset'}}
+            </button>
+          {{/if}}
+        </div>
+      </article>
+    {{/each}}
+  </div>
+  <p class="dl-hint">{{localize 'DOGMALITER.Panel.StatMacroHint'}}</p>
+
+  {{!-- The attributes every new actor starts with. --}}
+  <h3 class="dl-section-title">
+    <i class="fa-solid fa-list-check" inert></i> {{localize 'DOGMALITER.Panel.Template'}}
+    <span class="dl-count">{{defaultAttributes.length}}</span>
+    <span class="dl-title-actions">
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="templateApply">
+        <i class="fa-solid fa-users-gear" inert></i> {{localize 'DOGMALITER.Panel.TemplateApply'}}
+      </button>
+    </span>
+  </h3>
+  <div class="dl-card dl-template" data-sync="template">
+    <p class="dl-hint dl-gp-hint-top">{{localize 'DOGMALITER.Panel.TemplateHint'}}</p>
+    <div class="dl-template-row dl-template-head">
+      <span>{{localize 'DOGMALITER.Sheet.AttributeName'}}</span>
+      <span>{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}</span>
+      <span>{{localize 'DOGMALITER.Sheet.AttributeMax'}}</span>
+      <span>{{localize 'DOGMALITER.Panel.TemplateGroup'}}</span>
+      <span></span>
+    </div>
+    {{#each defaultAttributes as |attr|}}
+      <div class="dl-template-row" data-index="{{@index}}">
+        <input type="text" name="name" value="{{attr.name}}" data-change="template" spellcheck="false"
+               aria-label="{{localize 'DOGMALITER.Sheet.AttributeName'}}"/>
+        <input type="text" name="value" value="{{attr.value}}" data-change="template" spellcheck="false"
+               aria-label="{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}"/>
+        <input type="text" name="max" value="{{attr.max}}" data-change="template" spellcheck="false"
+               aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}"/>
+        <select name="group" data-change="template" aria-label="{{localize 'DOGMALITER.Panel.TemplateGroup'}}">
+          {{selectOptions @root.attributeGroups selected=attr.group localize=true}}
+        </select>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="templateDelete"
+                data-tooltip="{{localize 'DOGMALITER.Sheet.DeleteAttribute'}}" aria-label="{{localize 'DOGMALITER.Sheet.DeleteAttribute'}}">
+          <i class="fa-solid fa-trash" inert></i>
+        </button>
+      </div>
+    {{/each}}
+    <div class="dl-row dl-row--wrap">
+      <button type="button" class="dl-button dl-button--small" data-action="templateAdd">
+        <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Sheet.AddAttribute'}}
+      </button>
+    </div>
+  </div>
+</section>

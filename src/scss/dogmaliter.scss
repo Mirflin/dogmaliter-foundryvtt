@@ -21,9 +21,33 @@
   @import 'components/r20-sheet';
   @import 'components/gm-panel';
   @import 'components/token-resources';
+  @import 'components/dialogs';
+}
+
+/* Putting a group on the map (module/rules/groups.mjs): the windows step aside */
+.dl-placing-hidden {
+  display: none !important;
+}
+
+body.dl-placing-group #board {
+  cursor: crosshair;
+}
+
+/* Foundry's Actors sidebar: a player's character (module/helpers/players-first.mjs) */
+.dl-player-mark {
+  margin-right: 5px;
+  color: #16a3a8;
+  font-size: 0.85em;
 }
 
 /* A skill's chat card and its item sheet's summary (module/rules/skills.mjs) */
+// Foundry v14 moves a roll's box (.dice-result) to the end of .dice-roll
+// (`order: 2`). Cards made of lines - the skill card, the stat roll / reaction
+// macros' cards - keep each box under the lines it belongs to.
+.chat-message .dice-roll:has(> p, > h3) > .dice-result {
+  order: 0;
+}
+
 .dl-skill-card {
   h3 {
     display: flex;
@@ -57,8 +81,19 @@
   }
 }
 
-.dl-skill-card-roll {
+.dl-skill-card-line {
+  margin: 4px 0;
+}
+
+// Each part of the card (the skill's check, the stat check, the effects) says what it is.
+.dl-skill-card-check {
   margin: 6px 0;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(127, 127, 127, 0.45);
+
+  .dl-skill-card-line {
+    margin: 0 0 4px;
+  }
 }
 
 .dl-skill-card-outcomes {

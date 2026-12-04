@@ -125,6 +125,56 @@
     <input type="number" data-field="minRank" value="{{link.minRank}}" min="1" max="{{fromMaxRank}}" step="1"/>
   </label>
   <span class="dl-hint">{{localize 'DOGMALITER.Talents.MinRankHint'}}</span>
+
+  <h4 class="dl-tt-ins-sub"><i class="fa-solid fa-palette" inert></i> {{localize 'DOGMALITER.Talents.LinkLook'}}</h4>
+  <div class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkColor'}}</span>
+    <div class="dl-tt-line">
+      <input type="color" data-field="color" value="{{lineColor}}"/>
+      {{#if link.color}}
+        <button type="button" class="dl-icon-button" data-action="colorReset" aria-label="{{localize 'DOGMALITER.Talents.ColorReset'}}"
+                data-tooltip="{{localize 'DOGMALITER.Talents.ColorReset'}}"><i class="fa-solid fa-rotate-left" inert></i></button>
+      {{else}}
+        <span class="dl-muted">{{localize 'DOGMALITER.Talents.LinkColorTree'}}</span>
+      {{/if}}
+    </div>
+  </div>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkDashLabel'}}</span>
+    <select data-field="dash">{{selectOptions dashChoices selected=link.dash localize=true}}</select>
+  </label>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkWidth'}}</span>
+    <input type="number" data-field="width" value="{{link.width}}" min="0" max="12" step="1"/>
+  </label>
+  <span class="dl-hint">{{localize 'DOGMALITER.Talents.LinkWidthHint'}}</span>
+  <label class="dl-tt-check">
+    <input type="checkbox" data-field="arrow" {{checked link.arrow}}/> {{localize 'DOGMALITER.Talents.LinkArrow'}}
+  </label>
+  <label class="dl-tt-field">
+    <span class="dl-label">{{localize 'DOGMALITER.Talents.LinkLabel'}}</span>
+    <input type="text" data-field="label" value="{{link.label}}" placeholder="{{localize 'DOGMALITER.Talents.LinkLabelPlaceholder'}}"/>
+  </label>
+
+  <h4 class="dl-tt-ins-sub"><i class="fa-solid fa-lock" inert></i> {{localize 'DOGMALITER.Talents.LinkRequirements'}}</h4>
+  <div class="dl-tt-field">
+    {{#each requirements as |req|}}
+      <div class="dl-tt-line">
+        <input type="text" class="dl-grow" list="dl-tt-link-attributes" data-field="requirements.{{req.index}}.name" value="{{req.name}}"
+               placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" spellcheck="false"/>
+        <select class="dl-tt-op" data-field="requirements.{{req.index}}.op">{{selectOptions @root.opChoices selected=req.op}}</select>
+        <input type="number" class="dl-tt-num" data-field="requirements.{{req.index}}.min" value="{{req.min}}" step="1"/>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="reqRemove" data-index="{{req.index}}"
+                aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
+      </div>
+    {{/each}}
+    <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="reqAdd">
+      <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Skills.AddRequirement'}}
+    </button>
+    <span class="dl-hint">{{localize 'DOGMALITER.Talents.LinkRequirementsHint'}}</span>
+  </div>
+  <datalist id="dl-tt-link-attributes">{{#each attributeNames as |name|}}<option value="{{name}}"></option>{{/each}}</datalist>
+
   <div class="dl-tt-line">
     <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="linkReverse">
       <i class="fa-solid fa-right-left" inert></i> {{localize 'DOGMALITER.Talents.LinkReverse'}}

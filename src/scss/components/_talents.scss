@@ -160,8 +160,10 @@
 .dogmaliter .dl-tt-link-line {
   fill: none;
   stroke: var(--dl-tt-line);
-  stroke-width: 3;
+  stroke-width: var(--dl-tt-link-width, 3);
+  stroke-dasharray: var(--dl-tt-link-dash, none);
   stroke-linecap: round;
+  stroke-linejoin: round;
   opacity: 0.85;
   pointer-events: none;
 }
@@ -184,7 +186,7 @@
 }
 
 .dogmaliter .dl-tt-link.is-active .dl-tt-link-line {
-  stroke-width: 4;
+  stroke-width: calc(var(--dl-tt-link-width, 3) + 1);
   opacity: 1;
   filter: drop-shadow(0 0 4px var(--dl-tt-line));
 }
@@ -197,6 +199,32 @@
 
 .dogmaliter .dl-tt-link:hover .dl-tt-link-line {
   opacity: 1;
+}
+
+// A connection whose attribute requirements the character does not meet.
+.dogmaliter .dl-tt-link.is-closed .dl-tt-link-line {
+  stroke: #4a5157;
+  stroke-dasharray: 2 7;
+  opacity: 0.8;
+}
+
+.dogmaliter .dl-tt-link-rank .dl-tt-link-req {
+  fill: #7a3b18;
+}
+
+.dogmaliter .dl-tt-link-rank text.dl-tt-link-req {
+  fill: #ffd9a8;
+}
+
+.dogmaliter .dl-tt-link-label {
+  fill: #e6e9eb;
+  font-size: 12px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.8);
+  stroke-width: 3px;
+  pointer-events: none;
 }
 
 /* Nodes */
@@ -1388,4 +1416,30 @@
 
 .dogmaliter.dl-talent-viewer .window-content {
   position: relative;
+}
+
+// The connection inspector: sub-headings and a ticked option.
+.dogmaliter .dl-tt-ins-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #c9a54a;
+}
+
+.dogmaliter .dl-tt-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  cursor: pointer;
+
+  input {
+    margin: 0;
+  }
 }

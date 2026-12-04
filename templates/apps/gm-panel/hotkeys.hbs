@@ -1,0 +1,41 @@
+{{!-- GM panel, Hotkeys page: module/helpers/hotkeys.mjs. "Set a key" waits for
+      the next key pressed (with Ctrl / Shift / Alt); Esc stops waiting. --}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="hotkeys">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabHotkeys'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Hotkeys.Intro'}}</p>
+  </header>
+
+  {{#each groups as |group|}}
+    <h3 class="dl-section-title"><i class="{{group.icon}}" inert></i> {{localize group.label}}</h3>
+    <ol class="dl-card dl-gp-keys">
+      {{#each group.keys as |key|}}
+        <li class="dl-gp-key {{#if key.capturing}}is-capturing{{/if}} {{#if key.unset}}is-unset{{/if}}" data-hotkey="{{key.id}}">
+          <i class="{{key.icon}} dl-gp-key-icon" inert></i>
+          <span class="dl-gp-key-name">
+            {{#if key.page}}{{localize key.label page=(localize key.page)}}{{else}}{{localize key.label}}{{/if}}
+            {{#unless key.gmOnly}}<span class="dl-tag dl-tag--quiet" data-tooltip="{{localize 'DOGMALITER.Hotkeys.EveryoneHint'}}">{{localize 'DOGMALITER.Hotkeys.Everyone'}}</span>{{/unless}}
+          </span>
+          <span class="dl-gp-key-binds">
+            {{#each key.bindings as |b|}}
+              <span class="dl-gp-kbd {{#if b.conflicts}}is-conflict{{/if}}"
+                    {{#if b.conflicts}}data-tooltip="{{localize 'DOGMALITER.Hotkeys.Conflict' list=b.conflicts}}"{{/if}}>
+                {{#if b.conflicts}}<i class="fa-solid fa-triangle-exclamation" inert></i>{{/if}}
+                <kbd>{{b.label}}</kbd>
+                <button type="button" data-action="hotkeyRemove" data-index="{{b.index}}"
+                        aria-label="{{localize 'DOGMALITER.Hotkeys.Remove'}}" data-tooltip="{{localize 'DOGMALITER.Hotkeys.Remove'}}"><i class="fa-solid fa-xmark" inert></i></button>
+              </span>
+            {{else}}
+              <span class="dl-muted">{{localize 'DOGMALITER.Hotkeys.None'}}</span>
+            {{/each}}
+          </span>
+          <button type="button" class="dl-button dl-button--small {{#unless key.capturing}}dl-button--quiet{{/unless}}" data-action="hotkeyCapture">
+            {{#if key.capturing}}<i class="fa-solid fa-keyboard fa-fade" inert></i> {{localize 'DOGMALITER.Hotkeys.Waiting'}}
+            {{else}}<i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Hotkeys.Set'}}{{/if}}
+          </button>
+        </li>
+      {{/each}}
+    </ol>
+  {{/each}}
+  <p class="dl-hint">{{localize 'DOGMALITER.Hotkeys.Footer'}}</p>
+</section>

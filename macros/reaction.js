@@ -75,7 +75,8 @@ const optionHtml = options.map((o) => `
 
 const choice = await foundry.applications.api.DialogV2.wait({
   window: { title: `Реакция — ${actor.name}`, icon: 'fa-solid fa-shield-halved' },
-  classes: ['dogmaliter', 'dl-stat-roll-dialog'],
+  classes: ['dogmaliter', 'dl-dialog', 'dl-stat-roll-dialog'],
+  position: { width: 520 },
   content: `
     <div class="dl-stat-roll">
       <div class="form-group">

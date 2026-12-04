@@ -1,15 +1,30 @@
-{{!-- The selected token's skills, bottom left: module/apps/token-resources.mjs.
-      Two to a row, scrolling; a click uses the skill. --}}
+{{!-- The selected token's active skills, bottom left: module/apps/token-resources.mjs.
+      Two to a row, scrolling; a click uses the skill. Arranging (the pencil):
+      every active skill, a click hides / shows it, dragging moves it. --}}
 <header class="dl-tr-head dl-tc-head">
   <span class="dl-tr-name">{{name}}{{#if others}} <span class="dl-tr-others">+{{others}}</span>{{/if}}</span>
+  <button type="button" class="dl-ts-arrange {{#if arranging}}is-active{{/if}}" data-action="arrange"
+          data-tooltip="{{#if arranging}}{{localize 'DOGMALITER.Skills.ArrangeDone'}}{{else}}{{localize 'DOGMALITER.Skills.Arrange'}}{{/if}}"
+          aria-label="{{localize 'DOGMALITER.Skills.Arrange'}}" aria-pressed="{{#if arranging}}true{{else}}false{{/if}}">
+    <i class="fa-solid {{#if arranging}}fa-check{{else}}fa-pen{{/if}}" inert></i>
+  </button>
 </header>
-<div class="dl-ts-grid">
+{{#if arranging}}<p class="dl-ts-hint">{{localize 'DOGMALITER.Skills.ArrangeHint'}}</p>{{/if}}
+<div class="dl-ts-grid {{#if arranging}}is-arranging{{/if}}">
   {{#each skills as |skill|}}
-    <button type="button" class="dl-ts-skill {{#unless skill.canUse}}is-blocked{{/unless}} {{#if skill.cooldown}}is-cooling{{/if}}"
-            data-skill-id="{{skill.id}}" data-tooltip="{{skill.tooltip}}" aria-label="{{skill.name}}">
-      <img src="{{skill.img}}" alt=""/>
-      {{#if skill.cooldown}}<span class="dl-ts-cooldown">{{skill.cooldown}}</span>{{/if}}
-    </button>
+    {{#if @root.arranging}}
+      <button type="button" class="dl-ts-skill {{#if skill.hidden}}is-hidden{{/if}}" draggable="true"
+              data-arrange-id="{{skill.id}}" data-tooltip="{{skill.name}}" aria-label="{{skill.name}}" aria-pressed="{{#if skill.hidden}}false{{else}}true{{/if}}">
+        <img src="{{skill.img}}" alt=""/>
+        <span class="dl-ts-eye"><i class="fa-solid {{#if skill.hidden}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i></span>
+      </button>
+    {{else}}
+      <button type="button" class="dl-ts-skill {{#unless skill.canUse}}is-blocked{{/unless}} {{#if skill.cooldown}}is-cooling{{/if}}"
+              data-skill-id="{{skill.id}}" data-tooltip="{{skill.tooltip}}" aria-label="{{skill.name}}">
+        <img src="{{skill.img}}" alt=""/>
+        {{#if skill.cooldown}}<span class="dl-ts-cooldown">{{skill.cooldown}}</span>{{/if}}
+      </button>
+    {{/if}}
   {{else}}
     <p class="dl-ts-empty">{{localize 'DOGMALITER.Skills.NoneInBar'}}</p>
   {{/each}}

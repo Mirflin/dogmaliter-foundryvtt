@@ -1,0 +1,14 @@
+{{!-- Skill editor, left: the sections (module/apps/skill-editor.mjs). --}}
+<nav class="dl-se-nav" aria-label="{{localize 'DOGMALITER.SkillEditor.Sections'}}">
+  {{#each sections as |s|}}
+    <button type="button" class="dl-se-nav-item {{#if s.current}}is-current{{/if}} {{#if s.unused}}is-unused{{/if}}"
+            data-action="section" data-section="{{s.key}}" aria-current="{{#if s.current}}page{{else}}false{{/if}}"
+            {{#if s.unused}}data-tooltip="{{localize 'DOGMALITER.SkillEditor.OnlyActive'}}"{{/if}}>
+      <i class="{{s.icon}} dl-se-nav-icon" inert></i>
+      <span class="dl-se-nav-label">{{localize s.label}}</span>
+      {{#if s.errors}}<span class="dl-se-nav-mark is-error" data-tooltip="{{localize 'DOGMALITER.SkillEditor.HasErrors'}}"><i class="fa-solid fa-circle-exclamation" inert></i></span>
+      {{else if s.notes}}<span class="dl-se-nav-mark is-note" data-tooltip="{{localize 'DOGMALITER.SkillEditor.HasNotes'}}"><i class="fa-solid fa-circle-info" inert></i></span>
+      {{else if s.count}}<span class="dl-se-nav-count">{{s.count}}</span>{{/if}}
+    </button>
+  {{/each}}
+</nav>

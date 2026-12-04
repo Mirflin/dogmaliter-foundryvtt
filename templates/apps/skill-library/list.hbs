@@ -4,19 +4,24 @@
   {{#if skills.length}}
     <ol class="dl-sl-grid">
       {{#each skills as |skill|}}
-        <li class="dl-sl-card" draggable="true" data-skill-uuid="{{skill.uuid}}" data-folder="{{skill.folder}}"
-            data-search-text="{{skill.search}}" data-tags="{{skill.tagKey}}" data-costs="{{skill.costKey}}">
+        <li class="dl-sl-card dl-sl-card--{{skill.kind}}" draggable="true" data-skill-uuid="{{skill.uuid}}" data-folder="{{skill.folder}}"
+            data-search-text="{{skill.search}}" data-tags="{{skill.tagKey}}" data-costs="{{skill.costKey}}" data-kind="{{skill.kind}}">
           <div class="dl-sl-card-head">
             <img class="dl-sl-card-img" src="{{skill.img}}" alt=""/>
             <a class="dl-sl-card-name" data-action="edit">{{skill.name}}</a>
+            <span class="dl-kind-badge dl-kind-badge--{{skill.kind}}"><i class="{{skill.kindIcon}}" inert></i> {{localize skill.kindLabel}}</span>
           </div>
           {{#if skill.tags.length}}<div class="dl-sl-card-tags">{{#each skill.tags as |tag|}}<span class="dl-tag">{{tag}}</span>{{/each}}</div>{{/if}}
           <div class="dl-skill-meta">
             {{#if skill.roll}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-dice-d20" inert></i> {{skill.roll}}</span>{{/if}}
+            {{#if skill.stat}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-chart-simple" inert></i> {{skill.stat}}</span>{{/if}}
+            {{#if skill.targets}}<span class="dl-skill-chip"><i class="fa-solid fa-crosshairs" inert></i> {{skill.targets}}</span>{{/if}}
             {{#if skill.cooldown}}<span class="dl-skill-chip"><i class="fa-solid fa-hourglass-half" inert></i> {{skill.cooldown}}</span>{{/if}}
             {{#if skill.sound}}<span class="dl-skill-chip" data-tooltip="{{skill.sound}}"><i class="fa-solid fa-volume-high" inert></i></span>{{/if}}
             {{#each skill.costs as |cost|}}<span class="dl-skill-chip dl-skill-chip--cost"><i class="fa-solid fa-coins" inert></i> {{cost}}</span>{{/each}}
             {{#each skill.requirements as |req|}}<span class="dl-skill-chip"><i class="fa-solid fa-lock" inert></i> {{req}}</span>{{/each}}
+            {{#each skill.conditions as |condition|}}<span class="dl-skill-chip dl-skill-chip--condition"><i class="fa-solid fa-link" inert></i> {{condition}}</span>{{/each}}
+            {{#each skill.passives as |label|}}<span class="dl-skill-chip dl-skill-chip--passive"><i class="fa-solid fa-feather" inert></i> {{label}}</span>{{/each}}
             {{#each skill.outcomes as |outcome|}}<span class="dl-skill-chip dl-skill-chip--outcome" data-tooltip="{{localize 'DOGMALITER.Outcome.InCombatOnly'}}"><i class="{{outcome.icon}}" inert></i> {{outcome.label}}</span>{{/each}}
           </div>
           {{#if skill.excerpt}}<p class="dl-hint dl-sl-card-text">{{skill.excerpt}}</p>{{/if}}

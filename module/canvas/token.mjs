@@ -95,6 +95,39 @@ export class DogmaLiterToken extends BaseToken {
     this._placeTooltip();
   }
 
+  /**
+   * @override - a stacking skill effect that shows its stacks
+   * (module/rules/outcomes.mjs) gets the number on its icon.
+   */
+  async _drawEffects() {
+    await super._drawEffects();
+    // The icons are in the order of these effects (their zIndex), as core draws them.
+    const SHOW_ICON = CONST.ACTIVE_EFFECT_SHOW_ICON;
+    const shown = this.actor?.appliedEffects?.filter(
+      (e) => !SHOW_ICON || e.showIcon === SHOW_ICON.ALWAYS || (e.showIcon === SHOW_ICON.CONDITIONAL && e.isTemporary)
+    ) ?? [];
+    for (const icon of this.effects?.children ?? []) {
+      if (icon === this.effects.bg || icon === this.effects.overlay || !icon.texture) continue;
+      const data = shown[icon.zIndex]?.flags?.dogmaliter?.skillEffect;
+      const stacks = data?.stack ? Math.max(1, Math.round(Number(data.stacks) || 1)) : 1;
+      if (stacks < 2 || data.showStacks === false) continue;
+      // In the texture's own pixels: the icon is scaled down to its place later.
+      const size = Math.max(icon.texture.width, icon.texture.height) || 100;
+      const style = this._getTextStyle().clone();
+      style.fontSize = Math.round(size * 0.55);
+      style.fontWeight = '700';
+      style.fill = 0xffffff;
+      style.stroke = 0x000000;
+      style.strokeThickness = Math.max(2, Math.round(size * 0.12));
+      style.dropShadow = false;
+      style.wordWrap = false;
+      const text = new PreciseTextImpl(String(stacks), style);
+      text.anchor.set(1, 1);
+      text.position.set(icon.texture.width, icon.texture.height);
+      icon.addChild(text);
+    }
+  }
+
   /** @override - which bars show is decided per resource, not by the token's display mode. */
   _refreshState() {
     super._refreshState();

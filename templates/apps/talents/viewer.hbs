@@ -9,8 +9,9 @@
     </div>
     <span class="dl-grow"></span>
     {{#if tree}}
-      <span class="dl-tt-points" data-tooltip="{{#if poolOwn}}{{localize 'DOGMALITER.Talents.PointsOwnHint'}}{{else}}{{localize 'DOGMALITER.Talents.PointsSharedHint'}}{{/if}}">
+      <span class="dl-tt-points" data-tooltip="{{#if poolOwn}}{{localize 'DOGMALITER.Talents.PointsOwnOnlyHint'}}{{else}}{{localize 'DOGMALITER.Talents.PointsBothHint'}}{{/if}}">
         <i class="fa-solid fa-star" inert></i> <strong>{{points}}</strong> {{localize 'DOGMALITER.Talents.PointsLeft'}}
+        <span class="dl-muted">({{localize 'DOGMALITER.Talents.PointsTreeShort'}} {{ownPoints}}{{#unless poolOwn}} + {{localize 'DOGMALITER.Talents.PointsSharedShort'}} {{sharedPoints}}{{/unless}})</span>
       </span>
       <span class="dl-tt-spent">{{localize 'DOGMALITER.Talents.Spent'}}: {{spent}}</span>
       <button type="button" class="dl-icon-button" data-action="fit" aria-label="{{localize 'DOGMALITER.Talents.Fit'}}"
@@ -28,7 +29,7 @@
     <nav class="dl-tt-tabs">
       {{#each tabs as |tab|}}
         <a class="dl-tt-tab {{#if tab.active}}active{{/if}}" data-action="treeTab" data-tree-id="{{tab.id}}">
-          {{tab.name}}{{#if tab.own}} <span class="dl-tt-tab-points">{{tab.points}}</span>{{/if}}
+          {{tab.name}}{{#if tab.points}} <span class="dl-tt-tab-points">{{tab.points}}</span>{{/if}}
         </a>
       {{/each}}
     </nav>

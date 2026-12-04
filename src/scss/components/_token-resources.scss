@@ -211,6 +211,71 @@
   }
 }
 
+// Arranging the bar (the pencil): every active skill, the hidden ones faded.
+.dl-ts-arrange {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: $r20-muted;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $r20-cyan;
+    box-shadow: none;
+    color: $r20-cyan;
+    outline: none;
+  }
+
+  &.is-active {
+    background: $r20-cyan-deep;
+    border-color: $r20-cyan;
+    color: #fff;
+  }
+}
+
+.dl-ts-hint {
+  max-width: 110px;
+  margin: 0 0 4px;
+  color: $r20-muted;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.dl-ts-grid.is-arranging .dl-ts-skill {
+  cursor: grab;
+  border-style: dashed;
+
+  &.is-hidden img {
+    filter: grayscale(1);
+    opacity: 0.3;
+  }
+}
+
+.dl-ts-eye {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  padding: 1px 3px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 3px;
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.dl-ts-skill.is-hidden .dl-ts-eye {
+  color: $r20-danger;
+}
+
 .dl-ts-cooldown {
   position: absolute;
   inset: 0;
@@ -330,4 +395,75 @@
   font-size: 11px;
   font-style: italic;
   text-align: center;
+}
+
+// Moving the panels (module/apps/token-resources.mjs): dragged by the head,
+// a moved panel floats over the UI where it was dropped - scaled with the UI,
+// as the columns it came from are.
+.dl-tr-head {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+&.dl-token-resources.is-floating {
+  position: absolute;
+  z-index: var(--z-index-app, 30);
+  margin: 0;
+  transform: scale(var(--ui-scale, 1));
+  transform-origin: top left;
+}
+
+&.dl-token-resources.is-dragging {
+  opacity: 0.85;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+
+  .dl-tr-head {
+    cursor: grabbing;
+  }
+}
+
+&.dl-token-resources.is-dragging,
+&.dl-token-resources.is-resizing {
+  user-select: none;
+}
+
+// The skills panel's size, from its corner: the squares fill it, as many to
+// a row as fit.
+&.dl-token-skills {
+  position: relative;
+}
+
+&.dl-token-skills.is-sized {
+  min-width: 0;
+  max-width: none;
+  overflow: hidden;
+
+  .dl-ts-grid {
+    flex: 1 1 auto;
+    grid-template-columns: repeat(auto-fill, 48px);
+    height: auto;
+    min-height: 0;
+  }
+
+  .dl-ts-hint {
+    max-width: none;
+  }
+}
+
+.dl-hud-resize {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(135deg, transparent 0 45%, $r20-muted 45% 52%, transparent 52% 64%, $r20-muted 64% 71%, transparent 71%);
+  cursor: nwse-resize;
+  opacity: 0.6;
+  touch-action: none;
+
+  &:hover {
+    opacity: 1;
+  }
 }

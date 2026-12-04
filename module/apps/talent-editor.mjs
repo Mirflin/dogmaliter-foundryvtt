@@ -19,7 +19,7 @@
  */
 
 import {
-  BONUS_FIELDS, HIDDEN_MODES, KINDS, PARENT_MODES, SHAPES, blankBonus, blankNode, blankOption, blankRank, blankTree, cleanNode, cleanTree,
+  BONUS_FIELDS, HIDDEN_MODES, KINDS, LINK_DASHES, LINK_STYLES, PARENT_MODES, SHAPES, blankBonus, cleanLink, blankNode, blankOption, blankRank, blankTree, cleanNode, cleanTree,
   exportTree, getTree, rewardLabels, saveTree,
 } from '../rules/talents.mjs';
 import { TalentCanvas } from './talent-canvas.mjs';
@@ -27,8 +27,9 @@ import { allSkills } from '../rules/skills.mjs';
 import { attributeNames } from './skill-editor.mjs';
 import { playSound } from '../audio/triggers.mjs';
 import { pickSkill } from './talent-pickers.mjs';
+import * as dialogs from '../helpers/dialogs.mjs';
 
-const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const renderTemplateImpl = foundry.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate;
 const Picker = () => foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
 const fromUuidImpl = foundry.utils.fromUuid ?? globalThis.fromUuid;
@@ -37,7 +38,8 @@ const TEMPLATES = 'systems/dogmaliter/templates/apps/talents';
 const GRID = 20;
 
 /** Fields whose change shows on the canvas. */
-const VISUAL = new Set(['name', 'icon', 'kind', 'shape', 'size', 'color', 'hidden', 'maxRank', 'accent', 'lineColor', 'img', 'bgColor', 'style', 'minRank']);
+const VISUAL = new Set(['name', 'icon', 'kind', 'shape', 'size', 'color', 'hidden', 'maxRank', 'accent', 'lineColor', 'img', 'bgColor', 'style', 'minRank',
+  'dash', 'width', 'arrow', 'label']);
 
 /** The inspector's width: remembered per user and browser. */
 const INSPECTOR_KEY = 'dogmaliter.talentInspectorWidth';
@@ -283,13 +285,21 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
     const type = this.#selected.type;
     const tree = this.#draft;
     if (type === 'link') {
+      // Old links get their new fields (colour, line, requirements…) before they are shown.
+      const fromMaxRank = tree.nodes.find((n) => n.id === target.from)?.maxRank ?? 1;
+      Object.assign(target, cleanLink(target, fromMaxRank));
       return {
         type,
         link: target,
         fromName: this.#nodeName(target.from),
         toName: this.#nodeName(target.to),
-        fromMaxRank: tree.nodes.find((n) => n.id === target.from)?.maxRank ?? 1,
-        styleChoices: { straight: 'DOGMALITER.Talents.LinkStraight', curve: 'DOGMALITER.Talents.LinkCurve' },
+        fromMaxRank,
+        lineColor: target.color || tree.lineColor || '#c9a54a',
+        styleChoices: LINK_STYLES,
+        dashChoices: LINK_DASHES,
+        opChoices: CONFIG.DOGMALITER.requirementOps,
+        requirements: target.requirements.map((req, index) => ({ ...req, index })),
+        attributeNames: attributeNames(),
       };
     }
     if (type === 'node') {
@@ -393,7 +403,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
     const links = this.#draft.links;
     const existing = links.findIndex((l) => (l.from === from && l.to === id) || (l.from === id && l.to === from));
     if (existing >= 0) links.splice(existing, 1);
-    else links.push({ id: foundry.utils.randomID(), from, to: id, style: 'straight' });
+    else links.push(cleanLink({ from, to: id }));
     // Chains on: the next click connects from here.
     this.#connectFrom = id;
     this.#markDirty();
@@ -408,7 +418,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
     this.#markDirty();
     // A new talent while connecting: connected from the last one.
     if (this.#connect && this.#connectFrom) {
-      this.#draft.links.push({ id: foundry.utils.randomID(), from: this.#connectFrom, to: node.id, style: 'straight' });
+      this.#draft.links.push(cleanLink({ from: this.#connectFrom, to: node.id }));
       this.#connectFrom = node.id;
     }
     this.#select('node', node.id);
@@ -520,7 +530,12 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
       Object.assign(target, cleanNode(target));
       if (path === 'maxRank' || field === 'key' || path === 'icon' || path === 'parents') this.#renderInspector();
     }
-    if (VISUAL.has(path) || this.#selected.type === 'tree') this.#draw();
+    if (this.#selected.type === 'link' && event.type === 'change') {
+      const fromMaxRank = this.#draft.nodes.find((n) => n.id === target.from)?.maxRank ?? 1;
+      Object.assign(target, cleanLink(target, fromMaxRank));
+      if (path === 'color') this.#renderInspector();
+    }
+    if (VISUAL.has(path) || this.#selected.type === 'tree' || this.#selected.type === 'link') this.#draw();
     if (path === 'name' && this.#selected.type === 'tree') {
       const title = this.element.querySelector('.window-title');
       if (title) title.textContent = this.title;
@@ -579,7 +594,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
   /** @override - unsaved changes: ask first. */
   async close(options = {}) {
     if (this.#dirty && !options.discard && this.rendered) {
-      const choice = await DialogV2.wait({
+      const choice = await dialogs.wait({
         window: { title: game.i18n.localize('DOGMALITER.Talents.UnsavedTitle'), icon: 'fa-solid fa-floppy-disk' },
         content: `<p>${game.i18n.format('DOGMALITER.Talents.UnsavedText', { name: foundry.utils.escapeHTML(this.#draft.name) })}</p>`,
         buttons: [

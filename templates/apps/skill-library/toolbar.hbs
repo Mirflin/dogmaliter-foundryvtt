@@ -5,6 +5,10 @@
     <input type="text" data-filter="search" value="{{filters.search}}" spellcheck="false"
            placeholder="{{localize 'DOGMALITER.Skills.Search'}}" aria-label="{{localize 'DOGMALITER.Skills.Search'}}"/>
   </div>
+  <select data-filter="kind" aria-label="{{localize 'DOGMALITER.Skills.Kind'}}">
+    <option value="">{{localize 'DOGMALITER.Skills.AllKinds'}}</option>
+    {{#each kindChoices as |k|}}<option value="{{k.key}}" {{#if k.selected}}selected{{/if}}>{{localize k.label}}</option>{{/each}}
+  </select>
   <select data-filter="tag" aria-label="{{localize 'DOGMALITER.Skills.Tags'}}">
     <option value="">{{localize 'DOGMALITER.Skills.AllTags'}}</option>
     {{#each tagChoices as |t|}}<option value="{{t.tag}}" {{#if t.selected}}selected{{/if}}>{{t.tag}}</option>{{/each}}

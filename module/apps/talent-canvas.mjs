@@ -144,21 +144,39 @@ export class TalentCanvas {
       const { d, mid, angle } = linkGeometry(a, b, link.style);
       // A connection that asks for more than rank 1 counts once its talent has that.
       const minRank = Math.max(1, Number(link.minRank) || 1);
+      const closed = this.decor.closedLinks?.has(link.id);
       let state = '';
       if (status) {
         const from = (status[a.id]?.rank ?? 0) >= minRank;
         const to = status[b.id]?.rank > 0;
-        state = from && to ? 'is-active' : from ? 'is-reachable' : 'is-locked';
+        state = from && to ? 'is-active' : from && !closed ? 'is-reachable' : 'is-locked';
       }
-      const badge = minRank > 1
-        ? `<g class="dl-tt-link-rank" transform="translate(${mid.x} ${mid.y})"><circle r="11"/><text dy="4">≥${minRank}</text></g>`
+      // Badges in the middle: the rank it asks for, a lock for attribute requirements.
+      const reqs = (link.requirements ?? []).filter((r) => String(r.name ?? '').trim());
+      const badges = [];
+      if (minRank > 1) badges.push(`<circle r="11"/><text dy="4">≥${minRank}</text>`);
+      if (reqs.length) badges.push(`<circle r="11" class="dl-tt-link-req"/><text dy="4" class="dl-tt-link-req">!</text>`);
+      const badge = badges
+        .map((inner, i) => `<g class="dl-tt-link-rank" transform="translate(${mid.x + (i - (badges.length - 1) / 2) * 26} ${mid.y})">${inner}</g>`)
+        .join('');
+      const label = link.label
+        ? `<text class="dl-tt-link-label" x="${mid.x}" y="${mid.y - (badges.length ? 20 : 10)}">${escape(link.label)}</text>`
         : '';
       const selected = this.decor.selectedLink === link.id ? 'is-selected' : '';
-      const arrow = this.decor.arrows
-        ? `<path class="dl-tt-arrow" d="M -7 -6 L 7 0 L -7 6 Z" transform="translate(${mid.x} ${mid.y}) rotate(${angle})"/>`
+      // The arrow points along the line; past the badges when there are some.
+      const ahead = badges.length ? 16 + badges.length * 13 : 0;
+      const arrow = this.decor.arrows || link.arrow
+        ? `<path class="dl-tt-arrow" d="M -7 -6 L 7 0 L -7 6 Z" transform="translate(${mid.x} ${mid.y}) rotate(${angle}) translate(${ahead} 0)"/>`
         : '';
-      paths.push(`<g class="dl-tt-link ${state} ${selected}" data-link-id="${escape(link.id)}">
-        <path class="dl-tt-link-hit" d="${d}"/><path class="dl-tt-link-line" d="${d}"/>${arrow}${badge}</g>`);
+      // The connection's own look: colour, line, thickness (CSS variables, so states still show).
+      const look = [
+        link.color ? `--dl-tt-line: ${link.color}` : '',
+        link.width ? `--dl-tt-link-width: ${link.width}` : '',
+        link.dash === 'dashed' ? '--dl-tt-link-dash: 12 8' : link.dash === 'dotted' ? '--dl-tt-link-dash: 1 8' : '',
+      ].filter(Boolean).join('; ');
+      const title = reqs.length ? `<title>${escape(reqs.map((r) => `${r.name} ${CONFIG.DOGMALITER.requirementOps[r.op] ?? '≥'} ${r.min}`).join(', '))}</title>` : '';
+      paths.push(`<g class="dl-tt-link ${state} ${selected} ${closed ? 'is-closed' : ''} dash-${link.dash || 'solid'}" data-link-id="${escape(link.id)}" style="${look}">
+        ${title}<path class="dl-tt-link-hit" d="${d}"/><path class="dl-tt-link-line" d="${d}"/>${arrow}${badge}${label}</g>`);
     }
     // In the editor: talents that close each other, a dashed red line.
     if (this.decor.arrows) {
@@ -370,6 +388,13 @@ export class TalentCanvas {
 
 /** The SVG path of a connection, its middle and its direction there (degrees). */
 function linkGeometry(a, b, style) {
+  if (style === 'elbow') {
+    // Across, down (or up), across: the bend halfway between.
+    const mx = (a.x + b.x) / 2;
+    const mid = { x: mx, y: (a.y + b.y) / 2 };
+    const angle = b.y === a.y ? (b.x >= a.x ? 0 : 180) : b.y > a.y ? 90 : -90;
+    return { d: `M ${a.x} ${a.y} L ${mx} ${a.y} L ${mx} ${b.y} L ${b.x} ${b.y}`, mid, angle };
+  }
   if (style === 'curve') {
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;

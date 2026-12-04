@@ -1,8 +1,44 @@
-{{!-- GM panel page tabs: module/apps/gm-panel.mjs. --}}
-<nav class="dl-panel-tabs">
-  {{#each tabs as |tab|}}
-    <a class="dl-panel-tab {{#if tab.active}}active{{/if}}" data-action="panelTab" data-tab="{{tab.id}}">
-      <i class="{{tab.icon}}" inert></i> {{localize tab.label}}
-    </a>
-  {{/each}}
+{{!-- GM panel, left: the pages (the Scene page's sections under it) and, at
+      the bottom, the scene, the pause and who is online.
+      module/apps/gm-panel.mjs. --}}
+<nav class="dl-gp-nav" aria-label="{{localize 'DOGMALITER.Panel.Pages'}}">
+  <div class="dl-gp-nav-list">
+    {{#each pages as |page|}}
+      <button type="button" class="dl-gp-nav-item {{#if page.current}}is-current{{/if}}" data-action="panelTab" data-tab="{{page.id}}"
+              aria-current="{{#if page.current}}page{{else}}false{{/if}}" data-tooltip="{{localize page.label}}" data-tooltip-direction="RIGHT">
+        <i class="{{page.icon}} dl-gp-nav-icon" inert></i>
+        <span class="dl-gp-nav-label">{{localize page.label}}</span>
+        {{#if page.count}}<span class="dl-gp-nav-count">{{page.count}}</span>{{/if}}
+      </button>
+      {{#if page.sections.length}}
+        <div class="dl-gp-nav-sub">
+          {{#each page.sections as |section|}}
+            <button type="button" class="dl-gp-nav-subitem {{#if section.current}}is-current{{/if}}" data-action="sceneSection" data-section="{{section.id}}"
+                    data-tooltip="{{localize section.label}}" data-tooltip-direction="RIGHT">
+              <i class="{{section.icon}}" inert></i>
+              <span class="dl-gp-nav-label">{{localize section.label}}</span>
+              {{#if section.count}}<span class="dl-gp-nav-subcount">{{section.count}}</span>{{/if}}
+            </button>
+          {{/each}}
+        </div>
+      {{/if}}
+    {{/each}}
+  </div>
+
+  <div class="dl-gp-status">
+    <button type="button" class="dl-gp-status-row dl-gp-pause {{#if status.paused}}is-paused{{/if}}" data-action="togglePause"
+            data-tooltip="{{#if status.paused}}{{localize 'DOGMALITER.Panel.Unpause'}}{{else}}{{localize 'DOGMALITER.Panel.Pause'}}{{/if}}">
+      <i class="fa-solid {{#if status.paused}}fa-play{{else}}fa-pause{{/if}}" inert></i>
+      <span class="dl-gp-nav-label">{{#if status.paused}}{{localize 'DOGMALITER.Panel.Paused'}}{{else}}{{localize 'DOGMALITER.Panel.Running'}}{{/if}}</span>
+    </button>
+    <div class="dl-gp-status-row" data-tooltip="{{status.scene}}">
+      <i class="fa-solid fa-map {{#if status.active}}is-active{{/if}}" inert></i>
+      <span class="dl-gp-nav-label">{{status.scene}}</span>
+    </div>
+    <button type="button" class="dl-gp-status-row" data-action="openEffectManager" data-page="character"
+            data-tooltip="{{localize 'DOGMALITER.Panel.PlayersInManager'}}">
+      <i class="fa-solid fa-users" inert></i>
+      <span class="dl-gp-nav-label">{{localize 'DOGMALITER.Panel.Online'}}: {{status.online}} / {{status.players}}</span>
+    </button>
+  </div>
 </nav>
