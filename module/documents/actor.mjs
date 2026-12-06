@@ -67,6 +67,48 @@ export class DogmaLiterActor extends Actor {
   }
 
   /**
+   * A new name goes on the character's token too: the prototype token (every
+   * token placed from now on), and the tokens already on scenes that still
+   * have the old name (a token renamed by hand - "Goblin 2" - keeps its own).
+   * The actor of an unlinked token renames that token.
+   * @override
+   */
+  async _preUpdate(changed, options, user) {
+    if ((await super._preUpdate(changed, options, user)) === false) return false;
+    const name = changed.name;
+    if (typeof name !== 'string' || !name.trim() || name === this.name) return;
+    options.dogmaliterOldName = this.name;
+    if (!this.isToken && !foundry.utils.hasProperty(changed, 'prototypeToken.name')) {
+      foundry.utils.setProperty(changed, 'prototypeToken.name', name);
+    }
+  }
+
+  /** @override - the tokens on scenes follow the new name (see _preUpdate). */
+  _onUpdate(changed, options, userId) {
+    super._onUpdate(changed, options, userId);
+    if (userId !== game.user.id || !('dogmaliterOldName' in options) || typeof changed.name !== 'string') return;
+    this.#renameTokens(options.dogmaliterOldName, changed.name);
+  }
+
+  /** Every token of this actor named `from` gets `to` (those the user may change). */
+  async #renameTokens(from, to) {
+    try {
+      if (this.isToken) {
+        if (this.token?.name === from && this.token.isOwner) await this.token.update({ name: to });
+        return;
+      }
+      for (const scene of game.scenes) {
+        const updates = scene.tokens
+          .filter((token) => token.actorId === this.id && token.name === from && token.isOwner)
+          .map((token) => ({ _id: token.id, name: to }));
+        if (updates.length) await scene.updateEmbeddedDocuments('Token', updates);
+      }
+    } catch (error) {
+      console.warn('DogmaLiter | renaming the tokens of', to, error);
+    }
+  }
+
+  /**
    * Add every attribute of the `defaultAttributes` setting this actor has
    * none of (by name). Existing ones are left as they are.
    * @returns {Promise<number>} how many were added

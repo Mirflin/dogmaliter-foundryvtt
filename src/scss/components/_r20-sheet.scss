@@ -159,7 +159,7 @@ $r20-danger: #e06b72;
   font-size: 11px;
 }
 
-// Health / mana / AP, on every page.
+// Health / mana / AP at a glance, on every page; a click opens their page.
 .r20-resources {
   display: flex;
   flex: 0 0 auto;
@@ -167,6 +167,36 @@ $r20-danger: #e06b72;
   gap: 6px;
   padding: 10px 12px;
   border-bottom: 1px solid $r20-line;
+  color: $r20-text;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: $r20-panel-2;
+    color: $r20-text;
+    text-shadow: none;
+  }
+}
+
+.r20-resource-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.r20-resource-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  strong {
+    font-size: 15px;
+  }
+
+  span {
+    color: $r20-muted;
+    font-size: 12px;
+  }
 }
 
 .r20-resource {
@@ -284,56 +314,6 @@ $r20-danger: #e06b72;
   &:hover {
     background: $r20-panel-2;
     border-color: $r20-cyan;
-  }
-}
-
-// The resource switches and who sees them (Main page).
-.r20-card {
-  padding: 10px 12px;
-  background: $r20-panel;
-  border: 1px solid $r20-line;
-  border-radius: 4px;
-}
-
-.r20-resource-setting {
-  display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  background: $r20-bg;
-  border: 1px solid $r20-line;
-  border-left: 3px solid var(--r20-resource-color, #{$r20-cyan});
-  border-radius: 3px;
-
-  & + .r20-resource-setting {
-    margin-top: 6px;
-  }
-
-  &.is-off {
-    border-left-color: $r20-line;
-    opacity: 0.75;
-  }
-
-  .r20-hint {
-    grid-column: span 2;
-    margin: 0;
-  }
-
-  select {
-    width: 100%;
-    height: 26px;
-    padding: 0 4px;
-    background: $r20-panel;
-    border: 1px solid $r20-line;
-    border-radius: 3px;
-    color: $r20-text;
-    font-size: 12px;
-
-    option {
-      background: $r20-panel;
-      color: $r20-text;
-    }
   }
 }
 
@@ -1269,5 +1249,201 @@ $r20-danger: #e06b72;
 
   &.is-bad {
     color: $r20-danger;
+  }
+}
+
+// ---- Resources page ----
+
+.r20-resources-tab.active {
+  display: block;
+}
+
+.r20-res-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.r20-res-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-top: 3px solid var(--r20-resource-color, #{$r20-cyan});
+  border-radius: 4px;
+
+  &.is-off {
+    border-top-color: $r20-line;
+    opacity: 0.75;
+  }
+
+  .r20-hint {
+    margin: 0;
+  }
+}
+
+.r20-res-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.r20-res-name {
+  flex: 1 1 auto;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.r20-res-pct {
+  color: var(--r20-resource-color, #{$r20-cyan});
+  font-size: 13px;
+  font-weight: 700;
+}
+
+// The switch: a checkbox drawn as a toggle.
+.r20-res-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .r20-switch {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    background: $r20-line;
+    border-radius: 10px;
+    transition: background 120ms;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      background: $r20-muted;
+      border-radius: 50%;
+      transition: transform 120ms, background 120ms;
+    }
+  }
+
+  input:checked + .r20-switch {
+    background: var(--r20-resource-color, #{$r20-cyan-deep});
+
+    &::after {
+      background: #fff;
+      transform: translateX(18px);
+    }
+  }
+
+  input:focus-visible + .r20-switch {
+    outline: 2px solid $r20-cyan;
+    outline-offset: 2px;
+  }
+
+  input:disabled + .r20-switch {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.r20-res-values {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+
+  label {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .r20-label {
+    margin: 0;
+  }
+
+  input[type='number'] {
+    width: 100%;
+    height: 40px;
+    margin: 0;
+    padding: 4px 8px;
+    background: $r20-bg;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    color: $r20-text;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+
+    &:focus {
+      border-color: var(--r20-resource-color, #{$r20-cyan});
+      outline: none;
+    }
+
+    &:disabled {
+      background: transparent;
+      border-color: transparent;
+    }
+  }
+}
+
+.r20-res-slash {
+  padding-bottom: 8px;
+  color: $r20-muted;
+  font-size: 20px;
+}
+
+.r20-res-bar {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.r20-res-views {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid $r20-line;
+
+  .r20-resource-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+
+    .r20-label {
+      margin: 0;
+      font-size: 10px;
+    }
+  }
+
+  select {
+    width: 100%;
+    height: 28px;
+    padding: 0 6px;
+    background: $r20-bg;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    color: $r20-text;
+    font-size: 12px;
+
+    option {
+      background: $r20-panel;
+      color: $r20-text;
+    }
   }
 }

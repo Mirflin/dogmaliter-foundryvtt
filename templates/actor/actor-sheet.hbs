@@ -13,24 +13,20 @@
       {{#if owners}}<span class="r20-side-owner"><i class="fas fa-user" inert></i> {{owners}}</span>{{/if}}
     </div>
 
-    {{!-- Health, mana, AP - the ones switched on (the switches and who sees
-          the bars are on the Main page). --}}
+    {{!-- Health, mana, AP - the ones switched on, at a glance; a click opens
+          the Resources page, where they are changed. --}}
     {{#if activeResources.length}}
-      <section class="r20-resources">
+      <a class="r20-resources" data-action="tab-resources" data-tooltip="{{localize 'DOGMALITER.Sheet.ResourcesOpen'}}">
         {{#each activeResources as |res|}}
           <div class="r20-resource" data-resource="{{res.key}}" style="--r20-resource-color: {{res.color}}">
-            <span class="r20-label">{{localize res.label}}</span>
-            <div class="r20-resource-values" data-tooltip-html="{{res.tooltip}}" data-tooltip-class="dl-stat-tooltip">
-              <input type="number" name="system.{{res.key}}.value" value="{{res.value}}" data-dtype="Number" step="any"
-                     aria-label="{{localize res.label}}" {{#unless @root.editable}}disabled{{/unless}}/>
-              <span class="r20-attr-slash" aria-hidden="true">/</span>
-              <input type="number" name="system.{{res.key}}.max" value="{{res.max}}" data-dtype="Number" step="any"
-                     aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}" {{#unless @root.editable}}disabled{{/unless}}/>
+            <div class="r20-resource-line">
+              <span class="r20-label">{{localize res.label}}</span>
+              <span class="r20-resource-num"><strong>{{res.value}}</strong> <span>/ {{res.max}}</span></span>
             </div>
             <div class="r20-resource-bar"><span style="width: {{res.pct}}%"></span></div>
           </div>
         {{/each}}
-      </section>
+      </a>
     {{/if}}
 
     <nav class="sheet-tabs tabs r20-nav" data-group="primary" aria-label="{{localize 'DOGMALITER.Sheet.Pages'}}">
@@ -126,38 +122,65 @@
               sizes, colours, alignment, headings, lists, tables, images. --}}
         {{editor enrichedDescription target="system.biography" button=false editable=editable engine="prosemirror"}}
       </div>
+    </div>
 
-      {{!-- The resources: on or off, and who sees the bar / the number above
-            the token. --}}
-      {{#if editable}}
-        <div class="r20-card r20-resource-settings">
-          <p class="r20-label">{{localize 'DOGMALITER.Sheet.ResourcesTitle'}}</p>
-          {{#each resources as |res|}}
-            <div class="r20-resource-setting {{#unless res.enabled}}is-off{{/unless}}" style="--r20-resource-color: {{res.color}}">
-              <label class="r20-resource-toggle">
-                <input type="checkbox" name="system.{{res.key}}.enabled" {{checked res.enabled}} aria-label="{{localize 'DOGMALITER.Sheet.ResourceEnabled'}}"/>
-                <span>{{localize res.label}}</span>
+    {{!-- Resources: each one's value and max (they save themselves), the
+          switch, who sees its bar and its number above the token. Hover the
+          numbers: what the max is made of. --}}
+    <div class="tab r20-resources-tab" data-group="primary" data-tab="resources">
+      <header class="r20-page-head">
+        <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabResources'}}</h2>
+        <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroResources'}}</p>
+      </header>
+      <div class="r20-res-grid">
+        {{#each resources as |res|}}
+          <section class="r20-res-card {{#unless res.enabled}}is-off{{/unless}}" data-resource="{{res.key}}" style="--r20-resource-color: {{res.color}}">
+            <header class="r20-res-head">
+              <label class="r20-res-switch">
+                <input type="checkbox" name="system.{{res.key}}.enabled" {{checked res.enabled}} {{#unless @root.editable}}disabled{{/unless}}
+                       aria-label="{{localize 'DOGMALITER.Sheet.ResourceEnabled'}}"/>
+                <span class="r20-switch" aria-hidden="true"></span>
               </label>
-              {{#if res.enabled}}
-                <label class="r20-resource-view" data-tooltip="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
-                  <i class="fas fa-bars-progress" aria-hidden="true"></i>
-                  <select name="system.{{res.key}}.showBar" aria-label="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
-                    {{selectOptions @root.viewerChoices selected=res.showBar localize=true}}
-                  </select>
+              <span class="r20-res-name">{{localize res.label}}</span>
+              {{#if res.enabled}}<span class="r20-res-pct">{{res.pct}}%</span>{{/if}}
+            </header>
+            {{#if res.enabled}}
+              <div class="r20-res-values" data-tooltip-html="{{res.tooltip}}" data-tooltip-class="dl-stat-tooltip">
+                <label>
+                  <span class="r20-label">{{localize 'DOGMALITER.Sheet.AttributeCurrent'}}</span>
+                  <input type="number" name="system.{{res.key}}.value" value="{{res.value}}" data-dtype="Number" step="any"
+                         aria-label="{{localize res.label}}" {{#unless @root.editable}}disabled{{/unless}}/>
                 </label>
-                <label class="r20-resource-view" data-tooltip="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
-                  <i class="fas fa-hashtag" aria-hidden="true"></i>
-                  <select name="system.{{res.key}}.showValue" aria-label="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
-                    {{selectOptions @root.viewerChoices selected=res.showValue localize=true}}
-                  </select>
+                <span class="r20-res-slash" aria-hidden="true">/</span>
+                <label>
+                  <span class="r20-label">{{localize 'DOGMALITER.Sheet.AttributeMax'}}</span>
+                  <input type="number" name="system.{{res.key}}.max" value="{{res.max}}" data-dtype="Number" step="any"
+                         aria-label="{{localize 'DOGMALITER.Sheet.AttributeMax'}}" {{#unless @root.editable}}disabled{{/unless}}/>
                 </label>
-              {{else}}
-                <span class="r20-hint">{{localize 'DOGMALITER.Sheet.ResourceOff'}}</span>
+              </div>
+              <div class="r20-resource-bar r20-res-bar"><span style="width: {{res.pct}}%"></span></div>
+              {{#if @root.editable}}
+                <div class="r20-res-views">
+                  <label class="r20-resource-view">
+                    <span class="r20-label"><i class="fas fa-bars-progress" aria-hidden="true"></i> {{localize 'DOGMALITER.Sheet.ShowBar'}}</span>
+                    <select name="system.{{res.key}}.showBar" aria-label="{{localize 'DOGMALITER.Sheet.ShowBar'}}">
+                      {{selectOptions @root.viewerChoices selected=res.showBar localize=true}}
+                    </select>
+                  </label>
+                  <label class="r20-resource-view">
+                    <span class="r20-label"><i class="fas fa-hashtag" aria-hidden="true"></i> {{localize 'DOGMALITER.Sheet.ShowValue'}}</span>
+                    <select name="system.{{res.key}}.showValue" aria-label="{{localize 'DOGMALITER.Sheet.ShowValue'}}">
+                      {{selectOptions @root.viewerChoices selected=res.showValue localize=true}}
+                    </select>
+                  </label>
+                </div>
               {{/if}}
-            </div>
-          {{/each}}
-        </div>
-      {{/if}}
+            {{else}}
+              <p class="r20-hint">{{localize 'DOGMALITER.Sheet.ResourceOff'}}</p>
+            {{/if}}
+          </section>
+        {{/each}}
+      </div>
     </div>
 
     {{!-- Attributes: a list the player builds. The groups set on the GM panel

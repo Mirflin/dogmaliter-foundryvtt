@@ -17,6 +17,7 @@ import { registerSettings } from './helpers/settings.mjs';
 import { migrateWorld } from './helpers/migration.mjs';
 // The stat check, sound bindings, footsteps, the GM panel.
 import { rollReaction, rollStat, syncSystemMacros } from './rolls/system-macros.mjs';
+import { registerStatRollConfig, statRollConfig } from './rolls/stat-roll-config.mjs';
 import * as charges from './rules/charges.mjs';
 import * as actionLog from './rules/action-log.mjs';
 import * as skills from './rules/skills.mjs';
@@ -28,6 +29,8 @@ import { registerSkillLibrary, registerSkillLibraryHooks, skillLibrary } from '.
 import { effectManager, registerEffectManager, registerEffectManagerHooks } from './apps/effect-manager.mjs';
 import { registerHotkeys } from './helpers/hotkeys.mjs';
 import { registerPlayersFirst } from './helpers/players-first.mjs';
+import { registerCursors } from './helpers/cursors.mjs';
+import { registerMusic } from './apps/music.mjs';
 import * as talentRules from './rules/talents.mjs';
 import * as groups from './rules/groups.mjs';
 import { openTalentEditor } from './apps/talent-editor.mjs';
@@ -47,6 +50,8 @@ Hooks.once('init', function () {
     rollItemMacro,
     rollStat,
     rollReaction,
+    /** The stat check's settings from the GM panel (Macros), or null: the macro's own. */
+    statRollConfig,
     charges,
     actionLog,
     skills,
@@ -78,7 +83,10 @@ Hooks.once('init', function () {
   registerEditorFonts();
 
   registerSettings();
+  registerStatRollConfig(() => gmPanel.refresh());
   groups.registerGroups(() => gmPanel.refresh());
+  registerCursors();
+  registerMusic();
   registerFootsteps();
   registerGmPanelControls();
   registerSkillLibrary();

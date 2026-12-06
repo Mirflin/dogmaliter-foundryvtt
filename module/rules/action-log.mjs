@@ -25,8 +25,22 @@ import { SYSTEM_ID } from '../helpers/settings.mjs';
 
 const SOCKET = `system.${SYSTEM_ID}`;
 
-/** How many entries the log keeps; older ones drop off. */
+/** How many entries the log keeps unless the GM set it (Settings page); older ones drop off. */
 const MAX_ENTRIES = 500;
+
+/** The limits the Settings page allows. */
+export const LOG_LIMITS = { min: 50, max: 5000 };
+
+/** How many entries the log keeps now. */
+export function logLimit() {
+  let limit = MAX_ENTRIES;
+  try {
+    limit = Number(game.settings.get(SYSTEM_ID, 'logLimit')) || MAX_ENTRIES;
+  } catch {
+    // Not registered yet.
+  }
+  return Math.clamp(Math.round(limit), LOG_LIMITS.min, LOG_LIMITS.max);
+}
 
 /** Entries waiting to be written - many changes come at once. */
 const queue = [];
@@ -117,7 +131,7 @@ const flush = foundry.utils.debounce(async () => {
   if (!queue.length || !game.users.activeGM?.isSelf) return;
   const log = getLog();
   log.push(...queue.splice(0));
-  await game.settings.set(SYSTEM_ID, 'actionLog', log.slice(-MAX_ENTRIES));
+  await game.settings.set(SYSTEM_ID, 'actionLog', log.slice(-logLimit()));
 }, 400);
 
 /** Add finished entries to the log (active GM's client). */

@@ -26,6 +26,9 @@
  * panel can be resized too, by its bottom-right corner. Kept per user (the
  * `hudLayout` setting: {resources|skills|charges: {left, top, width, height}}).
  *
+ * The GM panel's Settings page can take any of the three away from players
+ * (`hudPanels`: {resources, skills, charges}); the GM always has them.
+ *
  * Only for a token the user owns (a player: their own; the GM: any). With
  * several selected, the first one; the bars say how many more there are.
  * They are redrawn when the selection or the actor changes - but not while a
@@ -309,14 +312,24 @@ export function resetLayout() {
   return game.settings.set(SYSTEM_ID, 'hudLayout', {});
 }
 
+/** Does this user get the panel? The GM's Settings page can take a panel away from players. */
+function panelOn(panel) {
+  if (game.user.isGM) return true;
+  try {
+    return game.settings.get(SYSTEM_ID, 'hudPanels')?.[panel.key] !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function render() {
   const { token, others } = selection();
   const actor = token?.actor;
   const base = actor ? { tokenId: token.id, name: token.document.name, img: token.document.texture?.src, others } : null;
   const resources = (actor?.resourceList ?? []).filter((resource) => resource.enabled);
   const chargeList = actor ? charges.list(actor) : [];
-  await draw(PANELS.resources, resources.length ? { ...base, resources } : null);
-  await draw(PANELS.charges, chargeList.length ? { ...base, charges: chargeList, isGM: game.user.isGM } : null);
+  await draw(PANELS.resources, resources.length && panelOn(PANELS.resources) ? { ...base, resources } : null);
+  await draw(PANELS.charges, chargeList.length && panelOn(PANELS.charges) ? { ...base, charges: chargeList, isGM: game.user.isGM } : null);
   // The active skills in the owner's order; arranging, the hidden ones too.
   const skills = (actor ? barOrder(actor) : [])
     .filter((item) => arranging || !hiddenInBar(item))
@@ -338,7 +351,7 @@ async function render() {
       return { id: item.id, name: item.name, img: item.img, cooldown: state.cooldown, canUse: state.canUse, tooltip, hidden: hiddenInBar(item) };
     });
   // Shown for any selected actor, with no skills too: the panel keeps its place and size.
-  await draw(PANELS.skills, actor ? { ...base, skills, arranging } : null);
+  await draw(PANELS.skills, actor && panelOn(PANELS.skills) ? { ...base, skills, arranging } : null);
 }
 
 /** Redraw soon - several changes often come at once. */
@@ -436,6 +449,17 @@ export function registerTokenResources() {
     type: Object,
     default: {},
     onChange: () => applyAll(),
+  });
+  // Which panels players get (the GM always has all three).
+  game.settings.register(SYSTEM_ID, 'hudPanels', {
+    scope: 'world',
+    config: false,
+    type: Object,
+    default: { resources: true, skills: true, charges: true },
+    onChange: () => {
+      refresh();
+      game.dogmaliter?.gmPanel?.refresh();
+    },
   });
   window.addEventListener('resize', foundry.utils.debounce(() => {
     for (const panel of Object.values(PANELS)) {

@@ -1,4 +1,6 @@
-{{!-- GM panel, Macros page: the system's macros (module/rolls/system-macros.mjs)
+{{!-- GM panel, Macros page: the system's macros (module/rolls/system-macros.mjs),
+      the stat check's settings (module/rolls/stat-roll-config.mjs - what
+      macros/stat-roll.js takes instead of its constants while switched on)
       and the attributes every new actor starts with (the defaultAttributes
       setting). module/apps/gm-panel.mjs. --}}
 <section class="dl-tab {{#if active}}active{{/if}}" data-tab="macros">
@@ -40,6 +42,298 @@
     {{/each}}
   </div>
   <p class="dl-hint">{{localize 'DOGMALITER.Panel.StatMacroHint'}}</p>
+
+  {{!-- The stat check's settings: no code needed. --}}
+  {{#with statRoll as |sr|}}
+  <h3 class="dl-section-title">
+    <i class="fa-solid fa-sliders" inert></i> {{localize 'DOGMALITER.StatRoll.Title'}}
+    <span class="dl-title-actions">
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="statRollReset"
+              data-tooltip="{{localize 'DOGMALITER.StatRoll.ResetHint'}}">
+        <i class="fa-solid fa-rotate-left" inert></i> {{localize 'DOGMALITER.StatRoll.Reset'}}
+      </button>
+    </span>
+  </h3>
+  <div class="dl-card dl-set-card dl-sr {{#unless sr.enabled}}is-off{{/unless}}">
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.StatRoll.Enabled'}}</span>
+        <span class="dl-hint">{{#if sr.enabled}}{{localize 'DOGMALITER.StatRoll.EnabledOn'}}{{else}}{{localize 'DOGMALITER.StatRoll.EnabledOff'}}{{/if}}</span>
+      </div>
+      <label class="dl-set-switch">
+        <input type="checkbox" data-change="statRoll" data-field="enabled" {{checked sr.enabled}}
+               aria-label="{{localize 'DOGMALITER.StatRoll.Enabled'}}"/>
+        <span class="dl-switch" aria-hidden="true"></span>
+      </label>
+    </div>
+    {{#if sr.ignored}}
+      <p class="dl-sr-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> {{localize 'DOGMALITER.StatRoll.Ignored'}}</p>
+    {{/if}}
+
+    <fieldset class="dl-sr-body" {{#unless sr.enabled}}disabled{{/unless}}>
+      {{!-- What the check does with each attribute. --}}
+      <div class="dl-sr-subhead">
+        <span class="dl-set-name">{{localize 'DOGMALITER.StatRoll.Attributes'}}</span>
+        <span class="dl-tag dl-sr-tag is-stat">{{localize 'DOGMALITER.StatRoll.KindStat'}}: {{sr.counts.stat}}</span>
+        <span class="dl-tag dl-sr-tag is-attack">{{localize 'DOGMALITER.StatRoll.KindAttack'}}: {{sr.counts.attack}}</span>
+        <span class="dl-tag dl-sr-tag is-hidden">{{localize 'DOGMALITER.StatRoll.KindHidden'}}: {{sr.counts.hidden}}</span>
+      </div>
+      <p class="dl-hint">{{localize 'DOGMALITER.StatRoll.AttributesHint'}}</p>
+      <div class="dl-sr-attrs">
+        {{#each sr.rows as |row|}}
+          <div class="dl-sr-attr is-{{row.kind}}" data-name="{{row.name}}">
+            <span class="dl-sr-attr-name" {{#if row.unused}}data-tooltip="{{localize 'DOGMALITER.StatRoll.Unused'}}"{{/if}}>
+              {{#if row.unused}}<i class="fa-solid fa-ghost dl-muted" inert></i>{{/if}} {{row.name}}
+            </span>
+            <span class="dl-sr-kinds" role="radiogroup" aria-label="{{row.name}}">
+              <label data-tooltip="{{localize 'DOGMALITER.StatRoll.KindStatHint'}}">
+                <input type="radio" name="sr-kind-{{@index}}" value="stat" data-change="statRollKind" data-name="{{row.name}}" {{checked row.isStat}}/>
+                <span><i class="fa-solid fa-dice-d20" inert></i> {{localize 'DOGMALITER.StatRoll.KindStat'}}</span>
+              </label>
+              <label data-tooltip="{{localize 'DOGMALITER.StatRoll.KindAttackHint'}}">
+                <input type="radio" name="sr-kind-{{@index}}" value="attack" data-change="statRollKind" data-name="{{row.name}}" {{checked row.isAttack}}/>
+                <span><i class="fa-solid fa-hand-fist" inert></i> {{localize 'DOGMALITER.StatRoll.KindAttack'}}</span>
+              </label>
+              <label data-tooltip="{{localize 'DOGMALITER.StatRoll.KindHiddenHint'}}">
+                <input type="radio" name="sr-kind-{{@index}}" value="hidden" data-change="statRollKind" data-name="{{row.name}}" {{checked row.isHidden}}/>
+                <span><i class="fa-solid fa-eye-slash" inert></i> {{localize 'DOGMALITER.StatRoll.KindHidden'}}</span>
+              </label>
+            </span>
+            {{#if row.unused}}
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="statRollForget"
+                      aria-label="{{localize 'DOGMALITER.StatRoll.Forget'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Forget'}}">
+                <i class="fa-solid fa-xmark" inert></i></button>
+            {{/if}}
+          </div>
+        {{/each}}
+      </div>
+      <div class="dl-row dl-row--wrap dl-sr-add" data-stat-roll-add>
+        <input type="text" name="name" class="dl-grow" spellcheck="false" placeholder="{{localize 'DOGMALITER.StatRoll.AddName'}}"
+               aria-label="{{localize 'DOGMALITER.StatRoll.AddName'}}"/>
+        <select name="kind" aria-label="{{localize 'DOGMALITER.StatRoll.AddKind'}}">
+          <option value="attack">{{localize 'DOGMALITER.StatRoll.KindAttack'}}</option>
+          <option value="hidden">{{localize 'DOGMALITER.StatRoll.KindHidden'}}</option>
+        </select>
+        <button type="button" class="dl-button dl-button--small" data-action="statRollAdd">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.StatRoll.Add'}}
+        </button>
+      </div>
+
+      {{!-- How the check counts: formulas. --}}
+      <div class="dl-sr-subhead">
+        <span class="dl-set-name">{{localize 'DOGMALITER.StatRoll.Formulas'}}</span>
+        <span class="dl-count">{{sr.formulas.length}}</span>
+        <span class="dl-grow"></span>
+        <button type="button" class="dl-button dl-button--small" data-action="statRollItemAdd" data-list="formulas">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.StatRoll.AddFormula'}}
+        </button>
+      </div>
+      <p class="dl-hint">{{localize 'DOGMALITER.StatRoll.FormulasHint'}}</p>
+      <details class="dl-sr-help">
+        <summary><i class="fa-solid fa-circle-question" inert></i> {{localize 'DOGMALITER.StatRoll.HelpTitle'}}</summary>
+        <ul>
+          <li><code>@die</code> — {{localize 'DOGMALITER.StatRoll.VarDie'}}</li>
+          <li><code>@mult</code> — {{localize 'DOGMALITER.StatRoll.VarMult'}}</li>
+          <li><code>@stat</code> — {{localize 'DOGMALITER.StatRoll.VarStat'}}</li>
+          <li><code>@attack</code> — {{localize 'DOGMALITER.StatRoll.VarAttack'}}</li>
+          <li><code>@attackMult</code> — {{localize 'DOGMALITER.StatRoll.VarAttackMult'}}</li>
+          <li><code>@hit</code> — {{localize 'DOGMALITER.StatRoll.VarHit'}}</li>
+          <li>{{localize 'DOGMALITER.StatRoll.HelpMath'}}</li>
+          <li>{{localize 'DOGMALITER.StatRoll.HelpExamples'}}</li>
+        </ul>
+      </details>
+      {{#each sr.formulas as |f|}}
+        <div class="dl-sr-item" data-item-id="{{f.id}}" data-item-name="{{f.name}}">
+          <div class="dl-sr-item-head">
+            <span class="dl-sr-item-num">{{f.index}}</span>
+            <input type="text" class="dl-sr-item-name" value="{{f.name}}" data-change="statRollItem" data-list="formulas" data-field="name"
+                   spellcheck="false" aria-label="{{localize 'DOGMALITER.StatRoll.Name'}}"/>
+            {{#if f.isDefault}}<span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.StatRoll.DefaultFormulaHint'}}">{{localize 'DOGMALITER.StatRoll.DefaultFormula'}}</span>{{/if}}
+            <span class="dl-grow"></span>
+            <button type="button" class="dl-icon-button" data-action="statRollItemMove" data-list="formulas" data-by="-1" {{#if f.first}}disabled{{/if}}
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Up'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Up'}}"><i class="fa-solid fa-arrow-up" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="statRollItemMove" data-list="formulas" data-by="1" {{#if f.last}}disabled{{/if}}
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Down'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Down'}}"><i class="fa-solid fa-arrow-down" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="statRollItemCopy" data-list="formulas"
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Copy'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Copy'}}"><i class="fa-solid fa-clone" inert></i></button>
+            {{#if f.canDelete}}
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="statRollItemDelete" data-list="formulas"
+                      aria-label="{{localize 'DOGMALITER.StatRoll.Delete'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Delete'}}"><i class="fa-solid fa-trash" inert></i></button>
+            {{/if}}
+          </div>
+          <div class="dl-sr-grid dl-sr-grid--formula">
+            <label>
+              <span>{{localize 'DOGMALITER.StatRoll.Die'}}</span>
+              <select data-change="statRollItem" data-list="formulas" data-field="die" data-type="number">
+                {{#each f.dice as |d|}}<option value="{{d.value}}" {{#if d.selected}}selected{{/if}}>d{{d.value}}</option>{{/each}}
+              </select>
+            </label>
+            <label class="dl-sr-wide">
+              <span>{{localize 'DOGMALITER.StatRoll.Expression'}}</span>
+              <input type="text" class="dl-sr-code" value="{{f.expression}}" data-change="statRollItem" data-list="formulas" data-field="expression" spellcheck="false"/>
+            </label>
+          </div>
+          <p class="dl-sr-preview {{#unless f.preview.ok}}is-error{{/unless}}">{{f.preview.text}}</p>
+          <label class="dl-sr-line">
+            <span>{{localize 'DOGMALITER.StatRoll.FormulaFor'}}</span>
+            <input type="text" value="{{f.attributesText}}" data-change="statRollItem" data-list="formulas" data-field="attributes" data-type="names"
+                   spellcheck="false" placeholder="{{localize 'DOGMALITER.StatRoll.FormulaForAll'}}"/>
+          </label>
+        </div>
+      {{/each}}
+
+      {{!-- The hit roll. --}}
+      <div class="dl-sr-subhead"><span class="dl-set-name">{{localize 'DOGMALITER.StatRoll.Attack'}}</span></div>
+      <div class="dl-sr-grid dl-sr-grid--formula">
+        <label>
+          <span>{{localize 'DOGMALITER.StatRoll.HitDie'}}</span>
+          <select data-change="statRollItem" data-list="hit" data-field="die" data-type="number">
+            {{#each sr.hit.dice as |d|}}<option value="{{d.value}}" {{#if d.selected}}selected{{/if}}>d{{d.value}}</option>{{/each}}
+          </select>
+        </label>
+        <label class="dl-sr-wide">
+          <span>{{localize 'DOGMALITER.StatRoll.HitExpression'}}</span>
+          <input type="text" class="dl-sr-code" value="{{sr.hit.expression}}" data-change="statRollItem" data-list="hit" data-field="expression" spellcheck="false"/>
+        </label>
+      </div>
+      <p class="dl-sr-preview {{#unless sr.hit.preview.ok}}is-error{{/unless}}">{{sr.hit.preview.text}}</p>
+      <div class="dl-sr-grid">
+        <label data-tooltip="{{localize 'DOGMALITER.StatRoll.DistanceMidHint'}}">
+          <span>{{localize 'DOGMALITER.StatRoll.DistanceMid'}}</span>
+          <input type="number" step="any" value="{{sr.distanceMid}}" data-change="statRoll" data-field="distanceMid" data-type="number"/>
+        </label>
+        <label data-tooltip="{{localize 'DOGMALITER.StatRoll.DistanceNearHint'}}">
+          <span>{{localize 'DOGMALITER.StatRoll.DistanceNear'}}</span>
+          <input type="number" step="any" value="{{sr.distanceNear}}" data-change="statRoll" data-field="distanceNear" data-type="number"/>
+        </label>
+        <label class="dl-sr-check">
+          <input type="checkbox" data-change="statRoll" data-field="advantage" data-type="bool" {{checked sr.advantage}}/>
+          <span>{{localize 'DOGMALITER.StatRoll.Advantage'}}</span>
+        </label>
+      </div>
+
+      {{!-- Crit rules. --}}
+      <div class="dl-sr-subhead">
+        <span class="dl-set-name">{{localize 'DOGMALITER.StatRoll.Crits'}}</span>
+        <span class="dl-count">{{sr.crits.length}}</span>
+        <span class="dl-grow"></span>
+        <button type="button" class="dl-button dl-button--small" data-action="statRollItemAdd" data-list="crits">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.StatRoll.AddCrit'}}
+        </button>
+      </div>
+      <p class="dl-hint">{{localize 'DOGMALITER.StatRoll.CritsHint'}}</p>
+      {{#each sr.crits as |c|}}
+        <div class="dl-sr-item dl-sr-crit {{#unless c.enabled}}is-off{{/unless}}" data-item-id="{{c.id}}" data-item-name="{{c.name}}">
+          <div class="dl-sr-item-head">
+            <label class="dl-set-switch" data-tooltip="{{localize 'DOGMALITER.StatRoll.CritOn'}}">
+              <input type="checkbox" data-change="statRollItem" data-list="crits" data-field="enabled" data-type="bool" {{checked c.enabled}}
+                     aria-label="{{localize 'DOGMALITER.StatRoll.CritOn'}}"/>
+              <span class="dl-switch" aria-hidden="true"></span>
+            </label>
+            <input type="text" class="dl-sr-item-name" value="{{c.name}}" data-change="statRollItem" data-list="crits" data-field="name"
+                   spellcheck="false" aria-label="{{localize 'DOGMALITER.StatRoll.Name'}}"/>
+            <span class="dl-grow"></span>
+            <button type="button" class="dl-icon-button" data-action="statRollItemMove" data-list="crits" data-by="-1" {{#if c.first}}disabled{{/if}}
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Up'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Up'}}"><i class="fa-solid fa-arrow-up" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="statRollItemMove" data-list="crits" data-by="1" {{#if c.last}}disabled{{/if}}
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Down'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Down'}}"><i class="fa-solid fa-arrow-down" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="statRollItemCopy" data-list="crits"
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Copy'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Copy'}}"><i class="fa-solid fa-clone" inert></i></button>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="statRollItemDelete" data-list="crits"
+                    aria-label="{{localize 'DOGMALITER.StatRoll.Delete'}}" data-tooltip="{{localize 'DOGMALITER.StatRoll.Delete'}}"><i class="fa-solid fa-trash" inert></i></button>
+          </div>
+
+          <div class="dl-sr-crit-part">
+            <span class="dl-sr-crit-step">{{localize 'DOGMALITER.StatRoll.CritWhen'}}</span>
+            <div class="dl-sr-grid">
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.OnLabel'}}</span>
+                <select data-change="statRollItem" data-list="crits" data-field="on">
+                  {{#each c.ons as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{localize o.label}}</option>{{/each}}
+                </select>
+              </label>
+              <label class="dl-sr-wide">
+                <span>{{localize 'DOGMALITER.StatRoll.Names'}}</span>
+                <input type="text" value="{{c.namesText}}" list="dl-sr-names" data-change="statRollItem" data-list="crits" data-field="names" data-type="names"
+                       spellcheck="false" placeholder="{{localize c.namesPlaceholder}}"/>
+              </label>
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.DieLabel'}}</span>
+                <select data-change="statRollItem" data-list="crits" data-field="die">
+                  {{#each c.dies as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{localize o.label}}</option>{{/each}}
+                </select>
+              </label>
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.SourceLabel'}}</span>
+                <select data-change="statRollItem" data-list="crits" data-field="source">
+                  {{#each c.sources as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{localize o.label}}</option>{{/each}}
+                </select>
+              </label>
+              {{#if c.isAttribute}}
+                <label>
+                  <span>{{localize 'DOGMALITER.StatRoll.CritAttr'}}</span>
+                  <input type="text" value="{{c.attribute}}" list="dl-sr-names" data-change="statRollItem" data-list="crits" data-field="attribute" spellcheck="false"/>
+                </label>
+              {{else}}
+                <label>
+                  <span>{{localize 'DOGMALITER.StatRoll.Threshold'}}</span>
+                  <input type="number" step="1" value="{{c.value}}" data-change="statRollItem" data-list="crits" data-field="value" data-type="number"/>
+                </label>
+              {{/if}}
+            </div>
+          </div>
+
+          <div class="dl-sr-crit-part">
+            <span class="dl-sr-crit-step">{{localize 'DOGMALITER.StatRoll.CritDoes'}}</span>
+            <div class="dl-sr-grid">
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.Multiply'}}</span>
+                <input type="number" step="any" value="{{c.multiply}}" data-change="statRollItem" data-list="crits" data-field="multiply" data-type="number"/>
+              </label>
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.AddBonus'}}</span>
+                <input type="number" step="any" value="{{c.add}}" data-change="statRollItem" data-list="crits" data-field="add" data-type="number"/>
+              </label>
+              <label>
+                <span>{{localize 'DOGMALITER.StatRoll.Label'}}</span>
+                <input type="text" value="{{c.label}}" data-change="statRollItem" data-list="crits" data-field="label" spellcheck="false"/>
+              </label>
+            </div>
+          </div>
+
+          {{#if c.isAttribute}}
+            <div class="dl-sr-crit-part">
+              <span class="dl-sr-crit-step">{{localize 'DOGMALITER.StatRoll.CritAfter'}}</span>
+              <div class="dl-sr-grid">
+                <label data-tooltip="{{localize 'DOGMALITER.StatRoll.ResetToHint'}}">
+                  <span>{{localize 'DOGMALITER.StatRoll.ResetTo'}}</span>
+                  <input type="number" step="1" value="{{c.resetTo}}" data-change="statRollItem" data-list="crits" data-field="resetTo" data-type="number"/>
+                </label>
+                <label data-tooltip="{{localize 'DOGMALITER.StatRoll.StepHint'}}">
+                  <span>{{localize 'DOGMALITER.StatRoll.Step'}}</span>
+                  <input type="number" step="1" value="{{c.step}}" data-change="statRollItem" data-list="crits" data-field="step" data-type="number"/>
+                </label>
+                <label data-tooltip="{{localize 'DOGMALITER.StatRoll.FloorHint'}}">
+                  <span>{{localize 'DOGMALITER.StatRoll.Floor'}}</span>
+                  <input type="number" step="1" value="{{c.floor}}" data-change="statRollItem" data-list="crits" data-field="floor" data-type="number"/>
+                </label>
+                <label>
+                  <span>{{localize 'DOGMALITER.StatRoll.ResetOnLabel'}}</span>
+                  <select data-change="statRollItem" data-list="crits" data-field="resetOn">
+                    {{#each c.resetOns as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{localize o.label}}</option>{{/each}}
+                  </select>
+                </label>
+              </div>
+            </div>
+          {{/if}}
+        </div>
+      {{else}}
+        <p class="dl-empty">{{localize 'DOGMALITER.StatRoll.NoCrits'}}</p>
+      {{/each}}
+      <datalist id="dl-sr-names">{{#each sr.rows as |row|}}<option value="{{row.name}}"></option>{{/each}}</datalist>
+    </fieldset>
+  </div>
+  {{/with}}
 
   {{!-- The attributes every new actor starts with. --}}
   <h3 class="dl-section-title">

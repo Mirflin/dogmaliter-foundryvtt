@@ -1001,6 +1001,37 @@
   gap: 2px;
 }
 
+.dogmaliter .dl-tt-actor-trees[hidden] {
+  display: none;
+}
+
+/* Folded cards: one line each. */
+.dogmaliter .dl-tt-actor-card:not(.is-open) {
+  padding-block: 6px;
+}
+
+.dogmaliter .dl-tt-actor-card:not(.is-open) .dl-row {
+  margin-bottom: 0;
+}
+
+.dogmaliter .dl-tt-fold i {
+  transition: transform 0.15s ease;
+}
+
+.dogmaliter .dl-tt-actor-card.is-open .dl-tt-fold i {
+  transform: rotate(90deg);
+}
+
+.dogmaliter .dl-tt-fold-summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dogmaliter .dl-tt-fold-summary:not(.is-on) {
+  background: rgba(255, 255, 255, 0.05);
+  color: #8a969c;
+}
+
 .dogmaliter .dl-tt-actor-tree {
   display: flex;
   align-items: center;

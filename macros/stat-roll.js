@@ -16,13 +16,22 @@
 //    token — его токен на сцене (может не быть).
 //
 //  Формула:  результат = ⌊ (мультипликатор + d20) / 10 × характеристика ⌋
+//  Формул может быть несколько (FORMULAS ниже): у каждой свой кубик и
+//  своё выражение. Несколько — в окне броска можно выбрать; «Авто»
+//  берёт ту, в чьём списке атрибутов есть характеристика, иначе первую
+//  без списка.
+//
+//  Настройки ниже можно менять без кода: Панель мастера → Макросы →
+//  «Настройки броска». Пока там включено «Брать настройки из панели»,
+//  макрос берёт значения оттуда, а написанные здесь не действуют;
+//  выключено — работают те, что написаны здесь.
 //
 //  С галочкой «Атака» второй d20 + мультипликатор попадания решает
 //  дистанцию: 13+ средняя, 10+ ближняя, меньше — промах.
-//  Фехтование критует, когда d20 характеристики не меньше «Шанса
-//  крита»: результат ×2, шанс возвращается к 20. Каждая атака
-//  фехтованием без крита снижает шанс на 1 (не ниже 13). Любая другая
-//  атака возвращает шанс к 20.
+//  Криты (CRITS ниже) — правила. Исходное одно: фехтование критует,
+//  когда d20 характеристики не меньше «Шанса крита»: результат ×2,
+//  шанс возвращается к 20. Каждая атака фехтованием без крита снижает
+//  шанс на 1 (не ниже 13). Любая другая атака возвращает шанс к 20.
 //
 //  Атака «с преимуществом»: два броска на попадание и два броска
 //  характеристики — в чат идут оба. Заряд тратится один, если попал
@@ -44,20 +53,70 @@
 // ---------------- Настройки ----------------
 
 // Характеристики, которые идут в «Тип атаки», а не в список характеристик.
-const ATTACK_NAMES = ['Ударная сила', 'Фехтование', 'Владение', 'Меткость', 'Рукопашный бой'];
+let ATTACK_NAMES = ['Ударная сила', 'Фехтование', 'Владение', 'Меткость', 'Рукопашный бой'];
 
 // Характеристики, которых нет в списке вовсе.
-const HIDDEN_NAMES = [
+let HIDDEN_NAMES = [
   'Заметность', 'Класс брони', 'Очки движения', 'Время путешествия', 'Регенерация', 'Шанс крита',
   'Атака', 'Блок', 'Уворот', // заряды
 ];
 
-const FENCING = 'Фехтование';  // атака, которая может критовать
-const CRIT = 'Шанс крита';     // атрибут с порогом крита
-const CRIT_RESET = 20;         // к чему порог возвращается
-const CRIT_FLOOR = 13;         // ниже этого порог не опускается
-const DISTANCE_MID = 13;       // дистанция ≥ 13 — средняя
-const DISTANCE_NEAR = 10;      // дистанция ≥ 10 — ближняя, иначе промах
+// Формулы результата. die — кубик (его значение — @die), expression —
+// формула Foundry. В ней: @die, @mult (мультипликатор характеристики),
+// @stat (характеристика), @attack (значение типа атаки, без атаки 0),
+// @attackMult (мультипликатор попадания); floor, ceil, round, min, max,
+// abs; можно и кубики: 1d4. attributes — для каких характеристик эта
+// формула сама выбирается («Авто»); пустой — для остальных.
+let FORMULAS = [
+  { name: 'Обычная', die: 20, expression: 'floor((@mult + @die) / 10 * @stat)', attributes: [] },
+];
+
+// Бросок на попадание: кубик (@hit) и формула; итог решает дистанцию.
+let HIT = { die: 20, expression: '@hit + @attackMult' };
+let DISTANCE_MID = 13;       // итог ≥ 13 — средняя дистанция
+let DISTANCE_NEAR = 10;      // итог ≥ 10 — ближняя, иначе промах
+let ADVANTAGE = true;        // можно ли атаковать с преимуществом
+
+// Криты. Каждое правило проверяется в каждом броске, к которому оно относится.
+//   on        'attack' — атаки (names — типы атаки), 'stat' — любой бросок
+//             (names — характеристики), 'any' — любой бросок (names — и то и то);
+//             пустой names — все
+//   die       какой кубик сравнивается с порогом: 'stat' — характеристики,
+//             'hit' — попадания
+//   source    'attribute' — порог в атрибуте attribute (нет или не число —
+//             resetTo), 'fixed' — порог value
+//   multiply, add  крит: результат × multiply + add
+//   resetTo   после крита порог в атрибуте становится этим
+//   step      бросок этого правила без крита меняет порог на step,
+//             но не дальше floor (не ниже при step < 0, не выше при step > 0)
+//   resetOn   какие другие броски возвращают порог к resetTo:
+//             'none', 'attack' — атаки, 'any' — любые
+let CRITS = [
+  {
+    name: 'Фехтование', enabled: true, label: 'КРИТ',
+    on: 'attack', names: ['Фехтование'], die: 'stat',
+    source: 'attribute', attribute: 'Шанс крита', value: 20,
+    multiply: 2, add: 0,
+    resetTo: 20, step: -1, floor: 13, resetOn: 'attack',
+  },
+];
+
+
+// ---------------- Настройки из панели мастера ----------------
+// Включены (Панель мастера → Макросы → «Настройки броска») — заменяют
+// значения выше. Выключены — game.dogmaliter.statRollConfig() даёт null.
+
+const fromPanel = game.dogmaliter.statRollConfig?.();
+if (fromPanel) {
+  ATTACK_NAMES = fromPanel.attacks;
+  HIDDEN_NAMES = fromPanel.hidden;
+  FORMULAS = fromPanel.formulas;
+  HIT = fromPanel.hit;
+  DISTANCE_MID = fromPanel.distanceMid;
+  DISTANCE_NEAR = fromPanel.distanceNear;
+  ADVANTAGE = fromPanel.advantage;
+  CRITS = fromPanel.crits;
+}
 
 
 // ---------------- Кто бросает ----------------
@@ -88,6 +147,20 @@ const canAttack = attacks.length > 0 && charges.canSpend(actor, 'attack');
 const escape = (text) => foundry.utils.escapeHTML(String(text ?? ''));
 const option = (a) => `<option value="${a.id}">${escape(a.name)} (${escape(a.value)})</option>`;
 
+// Формула по характеристике: та, в чьём списке она есть, иначе первая без списка.
+const formulaFor = (name) => FORMULAS.find((f) => (f.attributes ?? []).some((n) => same(n, name)))
+  ?? FORMULAS.find((f) => !(f.attributes ?? []).length)
+  ?? FORMULAS[0];
+const formulaChoice = FORMULAS.length > 1
+  ? `<div class="form-group">
+      <label>Формула</label>
+      <select name="formula">
+        <option value="auto">Авто — по характеристике</option>
+        ${FORMULAS.map((f, i) => `<option value="${i}">${escape(f.name)} (d${f.die})</option>`).join('')}
+      </select>
+    </div>`
+  : '';
+
 
 // ---------------- Окно броска ----------------
 // Поля атаки бледные, пока не отмечена «Атака» (стиль .dl-stat-roll в системе).
@@ -114,11 +187,11 @@ const choice = await foundry.applications.api.DialogV2.wait({
         <label>Мультипликатор попадания</label>
         <input type="number" name="attackMultiplier" value="0" step="any">
       </div>
-      <div class="form-group dl-stat-roll-attack">
+      ${ADVANTAGE ? `<div class="form-group dl-stat-roll-attack">
         <label class="dl-stat-roll-check" title="Два броска на попадание и характеристику; заряд тратится один">
           <input type="checkbox" name="advantage"> Преимущество
         </label>
-      </div>
+      </div>` : ''}
       <div class="form-group">
         <label>Характеристика</label>
         <select name="ability">${stats.map(option).join('')}</select>
@@ -127,6 +200,7 @@ const choice = await foundry.applications.api.DialogV2.wait({
         <label>Мультипликатор характеристики</label>
         <input type="number" name="multiplier" value="0" step="any" autofocus>
       </div>
+      ${formulaChoice}
     </div>`,
   buttons: [
     {
@@ -143,6 +217,7 @@ const choice = await foundry.applications.api.DialogV2.wait({
           attackMultiplier: Number(form.attackMultiplier?.value),
           abilityId: form.ability.value,
           multiplier: Number(form.multiplier.value),
+          formula: form.formula?.value ?? 'auto',
         };
       },
     },
@@ -180,36 +255,70 @@ if (attack && !charges.canSpend(actor, 'attack')) {
 
 // ---------------- Бросок ----------------
 
-// Порог крита до броска. Если атрибута нет или в нём не число — 20.
+const formula = choice.formula === 'auto' ? formulaFor(ability.name) : (FORMULAS[Number(choice.formula)] ?? formulaFor(ability.name));
+const statValue = Number(ability.value) || 0;
+const attackValue = attack ? Number(attack.value) || 0 : 0;
+
+// Формула: @переменные — числа (в скобках: отрицательное остаётся целым).
+const fill = (expression, data) => Roll.replaceFormulaData(expression, Object.fromEntries(
+  Object.entries(data).map(([key, value]) => [key, `(${Number(value) || 0})`])), { missing: '0' });
+const evaluate = async (expression, data) => (await new Roll(fill(expression, data)).evaluate()).total;
+
+// Правила крита, что относятся к этому броску, и их пороги до броска.
 // value — с бонусами эффектов навыков, bonus — их сумма: записывается
 // значение без бонуса, иначе он останется после конца эффекта.
-const critRaw = actor.findAttribute(CRIT)?.value ?? '';
-const critBonus = actor.findAttribute(CRIT)?.bonus ?? 0;
-const critThreshold = critRaw !== '' && Number.isFinite(Number(critRaw)) ? Number(critRaw) : CRIT_RESET;
-const isFencing = !!attack && same(attack.name, FENCING);
+const named = (rule, ...names) => !(rule.names ?? []).length || rule.names.some((n) => names.some((name) => name && same(n, name)));
+const appliesTo = (rule) => rule.enabled !== false && (
+  rule.on === 'attack' ? !!attack && named(rule, attack.name)
+    : rule.on === 'stat' ? named(rule, ability.name)
+      : named(rule, attack?.name, ability.name));
+const thresholdOf = (rule) => {
+  if (rule.source === 'fixed') return { threshold: Number(rule.value), bonus: 0 };
+  const found = rule.attribute ? actor.findAttribute(rule.attribute) : null;
+  const raw = found?.value ?? '';
+  return {
+    threshold: raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : Number(rule.resetTo),
+    bonus: found?.bonus ?? 0,
+  };
+};
+const rules = CRITS.filter(appliesTo).map((rule) => ({ rule, ...thresholdOf(rule) }));
 
 // Сколько бросков: с преимуществом (только атака) — два.
-const throwCount = attack && choice.advantage ? 2 : 1;
+const throwCount = attack && ADVANTAGE && choice.advantage ? 2 : 1;
 
-// Дистанция (только для атаки): 'miss' | 'near' | 'mid' — по броску.
+// Дистанция (только для атаки): 'miss' | 'near' | 'mid' — по итогу попадания.
 const distanceOf = (total) => (total >= DISTANCE_MID ? 'mid' : total >= DISTANCE_NEAR ? 'near' : 'miss');
-if (attack && !isFencing) await actor.updateAttribute(CRIT, { value: CRIT_RESET });
 
 // Броски: у каждого своя дистанция (для атаки) и свой кубик характеристики.
-const statValue = Number(ability.value);
 const throws = [];
-for (let i = 0; i < throwCount; i++) {
-  let distanceDie = null;
-  let distance = null;
-  if (attack) {
-    distanceDie = (await new Roll('1d20').evaluate()).total;
-    distance = distanceOf(distanceDie + choice.attackMultiplier);
+try {
+  for (let i = 0; i < throwCount; i++) {
+    let distanceDie = null;
+    let hitTotal = null;
+    let distance = null;
+    if (attack) {
+      distanceDie = (await new Roll(`1d${HIT.die}`).evaluate()).total;
+      hitTotal = await evaluate(HIT.expression, { hit: distanceDie, attackMult: choice.attackMultiplier, attack: attackValue });
+      distance = distanceOf(hitTotal);
+    }
+    const die = (await new Roll(`1d${formula.die}`).evaluate()).total;
+    let result = Math.floor(await evaluate(formula.expression, {
+      die, mult: choice.multiplier, stat: statValue, attack: attackValue, attackMult: attack ? choice.attackMultiplier : 0,
+    }));
+    // Криты этого броска: каждый меняет результат по очереди.
+    const crits = [];
+    for (const { rule, threshold } of rules) {
+      const compared = rule.die === 'hit' ? distanceDie : die;
+      if (compared == null || compared < threshold) continue;
+      result = Math.floor(result * Number(rule.multiply ?? 1) + Number(rule.add ?? 0));
+      crits.push(rule);
+    }
+    throws.push({ distanceDie, hitTotal, distance, die, isCrit: crits.length > 0, crits: crits.map((r) => r.name), critRules: crits, result });
   }
-  const die = (await new Roll('1d20').evaluate()).total;
-  const isCrit = isFencing && die >= critThreshold;
-  let result = Math.floor(((choice.multiplier + die) / 10) * statValue);
-  if (isCrit) result *= 2;
-  throws.push({ distanceDie, distance, die, isCrit, result });
+} catch (error) {
+  console.error(error);
+  ui.notifications.error(`Формула броска не сработала: ${error.message}`);
+  return null;
 }
 
 // Лучший бросок: дальше дистанция, потом больше результат. Без преимущества — единственный.
@@ -226,11 +335,23 @@ if (attack) {
 const chargesLeft = charges.get(actor, 'attack').value;
 const chargeNote = !attack ? '' : !hit ? ' (промах — заряд не потрачен)' : !charges.inCombat(actor) ? ' (вне боя — заряд не тратится)' : '';
 
-// Новый порог крита.
-if (anyCrit) {
-  await actor.updateAttribute(CRIT, { value: CRIT_RESET });
-} else if (isFencing && critThreshold - 1 >= CRIT_FLOOR) {
-  await actor.updateAttribute(CRIT, { value: critThreshold - 1 - critBonus });
+// Новые пороги крита (только у правил с порогом в атрибуте).
+for (const rule of CRITS) {
+  if (rule.enabled === false || rule.source === 'fixed' || !rule.attribute) continue;
+  const mine = rules.find((r) => r.rule === rule);
+  if (!mine) {
+    // Чужой бросок: атака или любой возвращает порог.
+    if (rule.resetOn === 'any' || (rule.resetOn === 'attack' && attack)) await actor.updateAttribute(rule.attribute, { value: Number(rule.resetTo) });
+    continue;
+  }
+  if (throws.some((t) => t.critRules.includes(rule))) {
+    await actor.updateAttribute(rule.attribute, { value: Number(rule.resetTo) });
+    continue;
+  }
+  const step = Number(rule.step) || 0;
+  const next = mine.threshold + step;
+  if (step === 0 || (step < 0 && next < Number(rule.floor)) || (step > 0 && next > Number(rule.floor))) continue;
+  await actor.updateAttribute(rule.attribute, { value: next - mine.bonus });
 }
 
 
@@ -239,17 +360,22 @@ if (anyCrit) {
 const DISTANCE_TEXT = { miss: 'Не попал', near: 'Ближняя дистанция', mid: 'Средняя дистанция' };
 const DISTANCE_COLOR = { miss: 'color: red;', near: 'color: darkblue;', mid: 'color: darkgreen;' };
 
-const dieColor = (t) => (t.die >= 20 || t.isCrit ? 'color: green;' : t.die <= 1 ? 'color: red;' : 'color: black;');
+const dieColor = (t) => (t.die >= formula.die || t.isCrit ? 'color: green;' : t.die <= 1 ? 'color: red;' : 'color: black;');
+
+// Формула броска с его числами; кубик — цветом.
+const formulaHtml = (t) => escape(formula.expression).replace(/@([a-zA-Z]+)/g, (match, key) => {
+  const values = { die: t.die, mult: choice.multiplier, stat: statValue, attack: attackValue, attackMult: attack ? choice.attackMultiplier : 0 };
+  if (key === 'die') return `<span style="${dieColor(t)}">${t.die}</span>`;
+  return key in values ? String(values[key]) : '0';
+});
 
 // Один бросок: дистанция, крит, формула и результат, кубик.
 const throwHtml = (t, index) => `
   ${throwCount > 1 ? `<p style="margin-top: 8px; border-top: 1px dashed #999; padding-top: 4px;"><strong>Бросок ${index + 1}${t === best ? ' (лучший)' : ''}</strong></p>` : ''}
   ${attack ? `<p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
-  ${t.isCrit ? `<p><strong>${escape(FENCING)}: </strong><strong style="color: green;">КРИТ</strong></p>` : ''}
+  ${t.critRules.map((rule) => `<p><strong>${escape(rule.name)}: </strong><strong style="color: green;">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
   <div class="dice-result">
-    <div class="dice-formula">
-      ( (<span style="${dieColor(t)}"> ${t.die} </span> + ${choice.multiplier} ) / 10 ) × ${statValue}
-    </div>
+    <div class="dice-formula">${formulaHtml(t)}</div>
     <h4 class="dice-total"><span style="${dieColor(t)}">${t.result}</span></h4>
   </div>
   <p><strong>Выпавший кубик характеристики:</strong> ${t.die}</p>`;
@@ -271,6 +397,7 @@ await ChatMessage.create({
       ${throws.map(throwHtml).join('')}
       <p><strong>Характеристика:</strong> ${escape(ability.name)} (${statValue})</p>
       <p><strong>Мультипликатор характеристики:</strong> ${choice.multiplier}</p>
+      ${FORMULAS.length > 1 ? `<p><strong>Формула:</strong> ${escape(formula.name)}</p>` : ''}
     </div>`,
 });
 
@@ -289,8 +416,10 @@ const summary = {
   attackMultiplier: attack ? choice.attackMultiplier : null,
   distance: best.distance,
   isCrit: anyCrit,
+  crits: [...new Set(throws.flatMap((t) => t.crits))],
+  formula: formula.name,
   advantage: throwCount > 1,
-  throws,
+  throws: throws.map(({ critRules, ...t }) => t),
 };
 const fire = (trigger, values) => game.dogmaliter.fireTrigger(trigger, { values, actor, token, data: summary });
 
@@ -300,8 +429,8 @@ if (attack) {
   if (hit) await fire('attackHit', [attack.name]); // попала, любая дистанция
 }
 await fire('statRoll', [ability.name]);
-if (throws.some((t) => t.die >= 20)) await fire('nat20', [ability.name]);
+if (throws.some((t) => t.die >= formula.die)) await fire('nat20', [ability.name]); // наибольшее на кубике
 if (throws.some((t) => t.die <= 1)) await fire('nat1', [ability.name]);
-if (anyCrit) await fire('crit', [attack.name]);
+if (anyCrit) await fire('crit', [attack?.name ?? ability.name, ...summary.crits]);
 
 return summary;

@@ -1,0 +1,218 @@
+{{!-- GM panel, Music page: module/apps/music.mjs. Now playing; the library
+      (folders, playlists) on the left; the playlist picked on the right. --}}
+{{#*inline "musPlaylist"}}
+  <li class="dl-mus-playlist {{#if playlist.selected}}is-selected{{/if}} {{#if playlist.playing}}is-playing{{/if}}"
+      data-playlist-id="{{playlist.id}}" data-music-drag="playlist" data-id="{{playlist.id}}" draggable="true"
+      data-search-text="{{playlist.search}}">
+    <button type="button" class="dl-mus-play-mini" data-action="musicPlaylistPlay"
+            aria-label="{{#if playlist.playing}}{{localize 'DOGMALITER.Music.Stop'}}{{else}}{{localize 'DOGMALITER.Music.PlayAll'}}{{/if}}"
+            data-tooltip="{{#if playlist.playing}}{{localize 'DOGMALITER.Music.Stop'}}{{else}}{{localize 'DOGMALITER.Music.PlayAll'}}{{/if}}">
+      <i class="fa-solid {{#if playlist.playing}}fa-stop{{else}}fa-play{{/if}}" inert></i>
+    </button>
+    <a class="dl-mus-playlist-name" data-action="musicSelect">
+      <i class="{{playlist.modeIcon}} dl-muted" data-tooltip="{{localize playlist.modeLabel}}" inert></i>
+      <span>{{playlist.name}}</span>
+    </a>
+    <span class="dl-mus-count">{{playlist.count}}</span>
+  </li>
+{{/inline}}
+{{#*inline "musFolder"}}
+  <li class="dl-mus-folder {{#if folder.collapsed}}is-collapsed{{/if}}" data-folder-id="{{folder.id}}" data-search-text="{{folder.search}}">
+    <div class="dl-mus-folder-head" style="{{#if folder.color}}--dl-folder-color: {{folder.color}}{{/if}}">
+      <button type="button" class="dl-mus-caret" data-action="musicFolderToggle" aria-label="{{localize 'DOGMALITER.Music.FolderToggle'}}">
+        <i class="fa-solid {{#if folder.collapsed}}fa-folder{{else}}fa-folder-open{{/if}}" inert></i>
+      </button>
+      <input type="text" class="dl-mus-folder-name" value="{{folder.name}}" data-change="musicFolderName" spellcheck="false"
+             aria-label="{{localize 'DOGMALITER.Music.FolderName'}}"/>
+      <span class="dl-mus-count">{{folder.count}}</span>
+      <span class="dl-mus-folder-tools">
+        <button type="button" class="dl-icon-button" data-action="musicPlaylistCreate" data-tooltip="{{localize 'DOGMALITER.Music.PlaylistCreateHere'}}"
+                aria-label="{{localize 'DOGMALITER.Music.PlaylistCreateHere'}}"><i class="fa-solid fa-plus" inert></i></button>
+        {{#if folder.canNest}}
+          <button type="button" class="dl-icon-button" data-action="musicFolderCreate" data-tooltip="{{localize 'DOGMALITER.Music.SubfolderCreate'}}"
+                  aria-label="{{localize 'DOGMALITER.Music.SubfolderCreate'}}"><i class="fa-solid fa-folder-plus" inert></i></button>
+        {{/if}}
+        <button type="button" class="dl-icon-button" data-action="musicImportFolder" data-tooltip="{{localize 'DOGMALITER.Music.ImportFolderHere'}}"
+                aria-label="{{localize 'DOGMALITER.Music.ImportFolderHere'}}"><i class="fa-solid fa-file-import" inert></i></button>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="musicFolderDelete" data-tooltip="{{localize 'DOGMALITER.Music.FolderDelete'}}"
+                aria-label="{{localize 'DOGMALITER.Music.FolderDelete'}}"><i class="fa-solid fa-trash" inert></i></button>
+      </span>
+    </div>
+    {{#unless folder.collapsed}}
+      <ul class="dl-mus-children">
+        {{#each folder.children as |child|}}{{> musFolder folder=child}}{{/each}}
+        {{#each folder.playlists as |playlist|}}{{> musPlaylist playlist=playlist}}{{/each}}
+        {{#unless folder.count}}<li class="dl-mus-empty-folder">{{localize 'DOGMALITER.Music.FolderEmptyHint'}}</li>{{/unless}}
+      </ul>
+    {{/unless}}
+  </li>
+{{/inline}}
+<section class="dl-tab dl-mus-tab {{#if active}}active{{/if}}" data-tab="music">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabMusic'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.MusicIntro'}}</p>
+  </header>
+
+  {{!-- Now playing --}}
+  <div class="dl-mus-now {{#unless music.nowPlaying.length}}is-quiet{{/unless}}">
+    <div class="dl-mus-now-head">
+      <span class="dl-mus-now-title"><i class="fa-solid fa-headphones" inert></i> {{localize 'DOGMALITER.Music.NowPlaying'}}{{#if music.layered}} <span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Music.TogetherHint'}}"><i class="fa-solid fa-layer-group" inert></i> {{music.nowPlaying.length}}</span>{{/if}}</span>
+      {{#if music.nowPlaying.length}}
+        <button type="button" class="dl-button dl-button--small dl-button--quiet dl-mus-stop-all" data-action="musicStopAll">
+          <i class="fa-solid fa-volume-xmark" inert></i> {{localize 'DOGMALITER.Music.StopAll'}}
+        </button>
+      {{/if}}
+    </div>
+    {{#each music.nowPlaying as |track|}}
+      <div class="dl-mus-now-track" data-music-row data-playlist-id="{{track.playlistId}}" data-sound-id="{{track.soundId}}">
+        <button type="button" class="dl-icon-button" data-action="musicTrackPlay" aria-label="{{localize 'DOGMALITER.Music.Pause'}}"
+                data-tooltip="{{localize 'DOGMALITER.Music.Pause'}}"><i class="fa-solid fa-pause" inert></i></button>
+        <button type="button" class="dl-icon-button" data-action="musicTrackStop" aria-label="{{localize 'DOGMALITER.Music.Stop'}}"
+                data-tooltip="{{localize 'DOGMALITER.Music.Stop'}}"><i class="fa-solid fa-stop" inert></i></button>
+        <span class="dl-mus-now-name">
+          <strong>{{track.name}}</strong> <span class="dl-muted">· {{track.playlist}}</span>
+          {{#if track.repeat}}<i class="fa-solid fa-repeat dl-muted" inert></i>{{/if}}
+        </span>
+        <span class="dl-mus-time" data-music-time="{{track.playlistId}}.{{track.soundId}}"></span>
+        <span class="dl-mus-progress"><span></span></span>
+      </div>
+    {{else}}
+      <span class="dl-muted">{{localize 'DOGMALITER.Music.Silence'}}</span>
+    {{/each}}
+  </div>
+
+  <div class="dl-mus-body">
+    {{!-- The library --}}
+    <aside class="dl-mus-library">
+      <div class="dl-mus-library-head" data-music-root data-tooltip="{{localize 'DOGMALITER.Music.RootDropHint'}}">
+        <span class="dl-mus-col-title"><i class="fa-solid fa-book-open" inert></i> {{localize 'DOGMALITER.Music.Library'}}</span>
+        <span class="dl-title-actions">
+          <button type="button" class="dl-icon-button" data-action="musicPlaylistCreate" data-tooltip="{{localize 'DOGMALITER.Music.PlaylistCreate'}}"
+                  aria-label="{{localize 'DOGMALITER.Music.PlaylistCreate'}}"><i class="fa-solid fa-plus" inert></i></button>
+          <button type="button" class="dl-icon-button" data-action="musicFolderCreate" data-tooltip="{{localize 'DOGMALITER.Music.FolderCreate'}}"
+                  aria-label="{{localize 'DOGMALITER.Music.FolderCreate'}}"><i class="fa-solid fa-folder-plus" inert></i></button>
+          <button type="button" class="dl-icon-button" data-action="musicImportFolder" data-tooltip="{{localize 'DOGMALITER.Music.ImportFolder'}}"
+                  aria-label="{{localize 'DOGMALITER.Music.ImportFolder'}}"><i class="fa-solid fa-file-import" inert></i></button>
+        </span>
+      </div>
+      <input type="text" class="dl-search" data-search="music" value="{{search.music}}" spellcheck="false"
+             placeholder="{{localize 'DOGMALITER.Music.Search'}}" aria-label="{{localize 'DOGMALITER.Music.Search'}}"/>
+      <ul class="dl-mus-tree" data-search-list="music">
+        {{#each music.tree as |folder|}}{{> musFolder folder=folder}}{{/each}}
+        {{#each music.loose as |playlist|}}{{> musPlaylist playlist=playlist}}{{/each}}
+        {{#if music.empty}}<li class="dl-empty">{{localize 'DOGMALITER.Music.LibraryEmpty'}}</li>{{/if}}
+      </ul>
+    </aside>
+
+    {{!-- The playlist picked --}}
+    <div class="dl-mus-detail" data-music-drop {{#if music.detail}}data-playlist-id="{{music.detail.id}}"{{/if}}>
+      {{#with music.detail as |pl|}}
+        <div class="dl-mus-detail-head">
+          <button type="button" class="dl-mus-play-big {{#if pl.playing}}is-playing{{/if}}" data-action="musicPlaylistPlay"
+                  aria-label="{{#if pl.playing}}{{localize 'DOGMALITER.Music.Stop'}}{{else}}{{localize 'DOGMALITER.Music.PlayAll'}}{{/if}}"
+                  data-tooltip="{{#if pl.playing}}{{localize 'DOGMALITER.Music.Stop'}}{{else}}{{localize 'DOGMALITER.Music.PlayAll'}}{{/if}}">
+            <i class="fa-solid {{#if pl.playing}}fa-stop{{else}}fa-play{{/if}}" inert></i>
+          </button>
+          <input type="text" class="dl-mus-title" value="{{pl.name}}" data-change="musicPlaylistName" spellcheck="false"
+                 aria-label="{{localize 'DOGMALITER.Music.PlaylistName'}}"/>
+          <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="musicPlaylistDelete"
+                  data-tooltip="{{localize 'DOGMALITER.Music.PlaylistDelete'}}" aria-label="{{localize 'DOGMALITER.Music.PlaylistDelete'}}">
+            <i class="fa-solid fa-trash" inert></i>
+          </button>
+        </div>
+
+        <div class="dl-mus-options">
+          <label><span>{{localize 'DOGMALITER.Music.Mode'}}</span>
+            <select data-change="musicMode">{{#each pl.modes as |m|}}<option value="{{m.value}}" {{#if m.selected}}selected{{/if}}>{{localize m.label}}</option>{{/each}}</select>
+          </label>
+          <label><span>{{localize 'DOGMALITER.Music.Channel'}}</span>
+            <select data-change="musicChannel">{{#each pl.channels as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{localize c.label}}</option>{{/each}}</select>
+          </label>
+          <label><span>{{localize 'DOGMALITER.Music.Sorting'}}</span>
+            <select data-change="musicSorting">{{#each pl.sortings as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{localize c.label}}</option>{{/each}}</select>
+          </label>
+          <label><span>{{localize 'DOGMALITER.Music.Fade'}}</span>
+            <input type="number" min="0" step="100" value="{{pl.fade}}" placeholder="0" data-change="musicFade"/>
+          </label>
+          <label><span>{{localize 'DOGMALITER.Music.Folder'}}</span>
+            <select data-change="musicFolder">{{#each pl.folderChoices as |f|}}<option value="{{f.id}}" {{#if f.selected}}selected{{/if}}>{{f.label}}</option>{{/each}}</select>
+          </label>
+        </div>
+
+        <div class="dl-mus-add">
+          <input type="file" accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus,.webm,.aac" multiple hidden data-change="musicUpload"/>
+          {{#if @root.music.canUpload}}
+            <button type="button" class="dl-button dl-button--small" data-action="musicUploadPick">
+              <i class="fa-solid fa-upload" inert></i> {{localize 'DOGMALITER.Music.Upload'}}
+            </button>
+          {{/if}}
+          <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="musicAddServerFile">
+            <i class="fa-solid fa-file-audio" inert></i> {{localize 'DOGMALITER.Music.AddFile'}}
+          </button>
+          <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="musicAddServerFolder">
+            <i class="fa-solid fa-folder-tree" inert></i> {{localize 'DOGMALITER.Music.AddFolder'}}
+          </button>
+          <span class="dl-hint dl-mus-drop-hint"><i class="fa-solid fa-arrow-down-to-bracket" inert></i> {{localize 'DOGMALITER.Music.DropHint' dir=pl.uploadDir}}</span>
+        </div>
+
+        <ol class="dl-mus-tracks">
+          {{#each pl.tracks as |track|}}
+            <li class="dl-mus-track {{#if track.playing}}is-playing{{/if}} {{#if track.paused}}is-paused{{/if}}"
+                data-music-row data-sound-id="{{track.id}}" data-id="{{track.id}}" data-playlist-id="{{pl.id}}"
+                data-music-drag="track" draggable="true">
+              <span class="dl-mus-grip" data-tooltip="{{localize 'DOGMALITER.Music.DragHint'}}"><i class="fa-solid fa-grip-vertical" inert></i></span>
+              <button type="button" class="dl-mus-play-mini" data-action="musicTrackPlay"
+                      aria-label="{{#if track.playing}}{{localize 'DOGMALITER.Music.Pause'}}{{else}}{{localize 'DOGMALITER.Music.Play'}}{{/if}}"
+                      data-tooltip="{{#if track.playing}}{{localize 'DOGMALITER.Music.Pause'}}{{else if track.paused}}{{localize 'DOGMALITER.Music.Resume'}}{{else}}{{localize 'DOGMALITER.Music.PlayHint'}}{{/if}}">
+                <i class="fa-solid {{#if track.playing}}fa-pause{{else}}fa-play{{/if}}" inert></i>
+              </button>
+              {{#if track.layerable}}
+                <button type="button" class="dl-icon-button dl-mus-layer" data-action="musicTrackLayer"
+                        aria-label="{{localize 'DOGMALITER.Music.Layer'}}" data-tooltip="{{localize 'DOGMALITER.Music.LayerHint'}}">
+                  <i class="fa-solid fa-layer-group" inert></i></button>
+              {{/if}}
+              <div class="dl-mus-track-main">
+                <input type="text" class="dl-mus-track-name" value="{{track.name}}" data-change="musicTrackName" spellcheck="false"
+                       aria-label="{{localize 'DOGMALITER.Music.TrackName'}}"/>
+                <span class="dl-mus-track-sub">
+                  <span class="dl-muted dl-mus-file" data-tooltip="{{track.path}}">{{track.file}}</span>
+                  {{#if track.paused}}<span class="dl-tag">{{localize 'DOGMALITER.Music.Paused'}}</span>{{/if}}
+                  {{#if track.playing}}<span class="dl-mus-time" data-music-time="{{pl.id}}.{{track.id}}"></span>{{/if}}
+                </span>
+                {{#if track.playing}}<span class="dl-mus-progress"><span></span></span>{{/if}}
+              </div>
+              <label class="dl-mus-volume" data-tooltip="{{localize 'DOGMALITER.Music.Volume'}}: {{track.volumePct}}%">
+                <i class="fa-solid fa-volume-low dl-muted" inert></i>
+                <input type="range" min="0" max="1" step="0.01" value="{{track.volume}}" data-change="musicTrackVolume"
+                       aria-label="{{localize 'DOGMALITER.Music.Volume'}}"/>
+              </label>
+              <button type="button" class="dl-icon-button {{#if track.repeat}}is-on{{/if}}" data-action="musicTrackRepeat"
+                      aria-pressed="{{#if track.repeat}}true{{else}}false{{/if}}" aria-label="{{localize 'DOGMALITER.Music.Repeat'}}"
+                      data-tooltip="{{localize 'DOGMALITER.Music.Repeat'}}"><i class="fa-solid fa-repeat" inert></i></button>
+              <button type="button" class="dl-icon-button {{#if track.previewing}}is-on{{/if}}" data-action="musicTrackPreview"
+                      aria-label="{{localize 'DOGMALITER.Music.Preview'}}" data-tooltip="{{localize 'DOGMALITER.Music.Preview'}}">
+                <i class="fa-solid fa-headphones" inert></i></button>
+              {{#if (or track.playing track.paused)}}
+                <button type="button" class="dl-icon-button" data-action="musicTrackStop" aria-label="{{localize 'DOGMALITER.Music.Stop'}}"
+                        data-tooltip="{{localize 'DOGMALITER.Music.Stop'}}"><i class="fa-solid fa-stop" inert></i></button>
+              {{/if}}
+              <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="musicTrackDelete"
+                      aria-label="{{localize 'DOGMALITER.Music.TrackDelete'}}" data-tooltip="{{localize 'DOGMALITER.Music.TrackDelete'}}">
+                <i class="fa-solid fa-trash" inert></i></button>
+            </li>
+          {{else}}
+            <li class="dl-mus-drop-empty">
+              <i class="fa-solid fa-cloud-arrow-up" inert></i>
+              <p>{{localize 'DOGMALITER.Music.NoTracksHint'}}</p>
+            </li>
+          {{/each}}
+        </ol>
+      {{else}}
+        <div class="dl-mus-pick">
+          <i class="fa-solid fa-compact-disc" inert></i>
+          <p>{{localize 'DOGMALITER.Music.PickHint'}}</p>
+        </div>
+      {{/with}}
+    </div>
+  </div>
+</section>

@@ -12,7 +12,8 @@
  * group's formation follows the mouse over the map, and a click puts it there
  * - a token for every member, side by side around the cell clicked. A
  * player's character (or a linked actor) whose token is already on the scene
- * is moved there instead of getting a second one. Alt + click: the new tokens are hidden.
+ * is moved there instead of getting a second one. Alt + click: the new
+ * tokens are hidden (or shown, when the Settings page has them hidden).
  * Esc or a right click: cancelled. Then the windows come back.
  */
 
@@ -30,6 +31,23 @@ export function registerGroups(onChange) {
     default: [],
     onChange: () => onChange?.(),
   });
+  // New tokens of a group are put down hidden (Alt + click does the other).
+  game.settings.register(SYSTEM_ID, 'groupPlaceHidden', {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: false,
+    onChange: () => onChange?.(),
+  });
+}
+
+/** Are a group's new tokens put down hidden (before Alt)? */
+function placeHidden() {
+  try {
+    return !!game.settings.get(SYSTEM_ID, 'groupPlaceHidden');
+  } catch {
+    return false;
+  }
 }
 
 /** Every group, a copy: [{id, name, actorIds}]. */
@@ -188,7 +206,7 @@ export function placeGroup(groupId) {
   return new Promise((resolve) => {
     const showWindows = hideWindows();
     const view = canvas.app.view;
-    const notice = ui.notifications.info(t('DOGMALITER.Groups.PlaceHint', { name: group.name, count: actors.length }), { permanent: true });
+    const notice = ui.notifications.info(t(placeHidden() ? 'DOGMALITER.Groups.PlaceHintHidden' : 'DOGMALITER.Groups.PlaceHint', { name: group.name, count: actors.length }), { permanent: true });
 
     // The formation under the mouse.
     const preview = new PIXI.Graphics();
@@ -242,7 +260,8 @@ export function placeGroup(groupId) {
       if (event.button === 2) return cancel();
       if (event.button !== 0) return;
       const point = canvas.canvasCoordinatesFromClient({ x: event.clientX, y: event.clientY });
-      const hidden = event.altKey;
+      // Alt does the opposite of the Settings page's choice.
+      const hidden = placeHidden() !== event.altKey;
       const spots = formation(actors, point);
       finish(spots.length);
       try {

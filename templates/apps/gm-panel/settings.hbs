@@ -1,0 +1,109 @@
+{{!-- GM panel, Settings page: module/apps/gm-panel.mjs (#settingsContext,
+      #saveSetting). Every switch writes a world setting as soon as it is
+      changed - there is no save button. --}}
+{{#*inline "dlSetSwitch"}}
+  <label class="dl-set-switch">
+    <input type="checkbox" data-change="setting" data-setting="{{setting}}" {{#if part}}data-part="{{part}}"{{/if}} {{checked on}}/>
+    <span class="dl-switch" aria-hidden="true"></span>
+  </label>
+{{/inline}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="settings">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabSettings'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.SettingsIntro'}}</p>
+  </header>
+
+  {{!-- Cursors: module/helpers/cursors.mjs --}}
+  <div class="dl-card dl-set-card">
+    <h3 class="dl-card-title"><i class="fa-solid fa-arrow-pointer" inert></i> {{localize 'DOGMALITER.Settings.Cursors'}}</h3>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.CursorsPlayers'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.CursorsPlayersHint'}}</span>
+      </div>
+      <select data-change="setting" data-setting="cursorsPlayers" aria-label="{{localize 'DOGMALITER.Settings.CursorsPlayers'}}">
+        {{#each settings.cursorsPlayers as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{localize c.label}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.CursorGm'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.CursorGmHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="cursorGm" on=settings.cursorGm}}
+    </div>
+  </div>
+
+  {{!-- The selected token's panels: module/apps/token-resources.mjs --}}
+  <div class="dl-card dl-set-card">
+    <h3 class="dl-card-title"><i class="fa-solid fa-table-cells-large" inert></i> {{localize 'DOGMALITER.Settings.HudTitle'}}</h3>
+    <p class="dl-hint dl-set-intro">{{localize 'DOGMALITER.Settings.HudIntro'}}</p>
+    {{#each settings.hudPanels as |panel|}}
+      <div class="dl-set-row">
+        <div class="dl-set-text">
+          <span class="dl-set-name">{{localize panel.label}}</span>
+          <span class="dl-hint">{{localize panel.hint}}</span>
+        </div>
+        {{> dlSetSwitch setting="hudPanels" part=panel.key on=panel.on}}
+      </div>
+    {{/each}}
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.HudReset'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.HudResetHint'}}</span>
+      </div>
+      <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="settingsHudReset">
+        <i class="fa-solid fa-arrows-to-dot" inert></i> {{localize 'DOGMALITER.Settings.HudResetButton'}}
+      </button>
+    </div>
+  </div>
+
+  {{!-- Chat and the action log --}}
+  <div class="dl-card dl-set-card">
+    <h3 class="dl-card-title"><i class="fa-solid fa-list-ul" inert></i> {{localize 'DOGMALITER.Settings.Log'}}</h3>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.LogLimit'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.LogLimitHint' min=settings.logLimits.min max=settings.logLimits.max count=settings.logCount}}</span>
+      </div>
+      <input type="number" class="dl-set-number" data-change="setting" data-setting="logLimit" value="{{settings.logLimit}}"
+             min="{{settings.logLimits.min}}" max="{{settings.logLimits.max}}" step="50" aria-label="{{localize 'DOGMALITER.Settings.LogLimit'}}"/>
+    </div>
+  </div>
+
+  {{!-- Lists, sound, groups --}}
+  <div class="dl-card dl-set-card">
+    <h3 class="dl-card-title"><i class="fa-solid fa-sliders" inert></i> {{localize 'DOGMALITER.Settings.Table'}}</h3>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.PlayersFirst'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.PlayersFirstHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="playersFirstSidebar" on=settings.playersFirstSidebar}}
+    </div>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.Footsteps'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.FootstepsHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="footstepsEnabled" on=settings.footstepsEnabled}}
+    </div>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Settings.GroupHidden'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Settings.GroupHiddenHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="groupPlaceHidden" on=settings.groupPlaceHidden}}
+    </div>
+  </div>
+
+  {{!-- Foundry's own --}}
+  <div class="dl-row dl-row--wrap dl-set-foundry">
+    <button type="button" class="dl-button dl-button--quiet" data-action="settingsFoundry">
+      <i class="fa-solid fa-gears" inert></i> {{localize 'DOGMALITER.Settings.FoundrySettings'}}
+    </button>
+    <button type="button" class="dl-button dl-button--quiet" data-action="settingsControls">
+      <i class="fa-solid fa-keyboard" inert></i> {{localize 'DOGMALITER.Settings.FoundryControls'}}
+    </button>
+  </div>
+</section>

@@ -189,6 +189,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     const attributeCount = context.attributeGroups.reduce((sum, group) => sum + group.rows.length, 0) + context.attributes.length;
     context.pages = [
       { id: 'main', icon: 'fas fa-id-card', label: 'DOGMALITER.Sheet.TabMain', count: 0 },
+      { id: 'resources', icon: 'fas fa-heart-pulse', label: 'DOGMALITER.Sheet.TabResources', count: context.activeResources.length },
       { id: 'attributes', icon: 'fas fa-list-ol', label: 'DOGMALITER.Sheet.TabAttributes', count: attributeCount },
       { id: 'inventory', icon: 'fas fa-box-open', label: 'DOGMALITER.Sheet.TabInventory', count: context.inventory.length },
       { id: 'skills', icon: 'fas fa-book', label: 'DOGMALITER.Sheet.TabSkills', count: context.skills.length },
@@ -263,6 +264,11 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     super.activateListeners(html);
     // Anyone who can see the sheet may open an item to read it.
     html.on('click', '[data-action="item-open"]', this._onItemOpen.bind(this));
+    // The resources at a glance on the left: a click opens their page.
+    html.on('click', '[data-action="tab-resources"]', (event) => {
+      event.preventDefault();
+      this._tabs?.[0]?.activate('resources', { triggerCallback: true });
+    });
     // Anyone who can see the sheet may look at its talent trees (only an owner learns).
     html.on('click', '[data-action="talents-open"]', (event) => {
       event.preventDefault();

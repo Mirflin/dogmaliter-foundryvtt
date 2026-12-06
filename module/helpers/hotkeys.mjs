@@ -23,9 +23,11 @@ const GM_PAGES = [
   { page: 'groups', icon: 'fa-solid fa-people-group', label: 'DOGMALITER.Panel.TabGroups' },
   { page: 'regions', icon: 'fa-solid fa-draw-polygon', label: 'DOGMALITER.Panel.TabRegions' },
   { page: 'sounds', icon: 'fa-solid fa-volume-high', label: 'DOGMALITER.Panel.TabSounds' },
+  { page: 'music', icon: 'fa-solid fa-music', label: 'DOGMALITER.Panel.TabMusic' },
   { page: 'log', icon: 'fa-solid fa-list-ul', label: 'DOGMALITER.Panel.TabLog' },
   { page: 'talents', icon: 'fa-solid fa-sitemap', label: 'DOGMALITER.Panel.TabTalents' },
   { page: 'macros', icon: 'fa-solid fa-code', label: 'DOGMALITER.Panel.TabMacros' },
+  { page: 'settings', icon: 'fa-solid fa-gear', label: 'DOGMALITER.Panel.TabSettings' },
 ];
 
 /** The effect manager's pages. */

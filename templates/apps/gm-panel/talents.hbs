@@ -1,7 +1,9 @@
 {{!-- GM panel, Talents page: module/apps/gm-panel.mjs, module/rules/talents.mjs.
       The trees (create, edit, copy, export, import, delete), then every
       character: points (editable: "5" sets, "+2" / "-1" changes), which
-      trees they have, what they spent, open / reset. --}}
+      trees they have, what they spent, open / reset. A character's trees
+      are folded until its card is unfolded (talentFold / talentFoldAll);
+      folded, the head shows how many trees it has and what was spent. --}}
 <section class="dl-tab {{#if active}}active{{/if}}" data-tab="talents">
   <header class="dl-gp-head">
     <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabTalents'}}</h2>
@@ -60,18 +62,34 @@
             data-tooltip="{{localize 'DOGMALITER.Talents.GiveAllHint'}}">
       <i class="fa-solid fa-gift" inert></i> {{localize 'DOGMALITER.Talents.GiveAll'}}
     </button>
+    <button type="button" class="dl-button dl-button--small dl-button--quiet" data-action="talentFoldAll">
+      <i class="fa-solid {{#if talentAllOpen}}fa-angles-up{{else}}fa-angles-down{{/if}}" inert></i>
+      <span>{{#if talentAllOpen}}{{localize 'DOGMALITER.Talents.FoldAll'}}{{else}}{{localize 'DOGMALITER.Talents.UnfoldAll'}}{{/if}}</span>
+    </button>
   </div>
   <p class="dl-hint">{{localize 'DOGMALITER.Talents.PointsHint'}}</p>
 
   <div data-search-list="talents">
     {{#each talentActors as |actor|}}
-      <article class="dl-card dl-tt-actor-card" data-actor-uuid="{{actor.uuid}}" data-search-text="{{actor.name}} {{actor.owners}}">
+      <article class="dl-card dl-tt-actor-card {{#if actor.open}}is-open{{/if}}" data-actor-uuid="{{actor.uuid}}" data-search-text="{{actor.name}} {{actor.owners}}">
         <header class="dl-row">
+          <button type="button" class="dl-icon-button dl-tt-fold" data-action="talentFold" aria-expanded="{{#if actor.open}}true{{else}}false{{/if}}"
+                  aria-label="{{#if actor.open}}{{localize 'DOGMALITER.Talents.Fold'}}{{else}}{{localize 'DOGMALITER.Talents.Unfold'}}{{/if}}"
+                  data-tooltip="{{#if actor.open}}{{localize 'DOGMALITER.Talents.Fold'}}{{else}}{{localize 'DOGMALITER.Talents.Unfold'}}{{/if}}">
+            <i class="fa-solid fa-chevron-right" inert></i>
+          </button>
           <img class="dl-tt-actor-img" src="{{actor.img}}" alt="" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Panel.OpenSheet'}}"/>
           <span class="dl-grow">
             <a class="dl-actor-name" data-action="openSheet">{{actor.name}}</a>
             {{#if actor.owners}}<span class="dl-muted"> — {{actor.owners}}</span>{{/if}}
           </span>
+          <a class="dl-tag dl-tt-fold-summary {{#if actor.assignedCount}}is-on{{/if}}" data-action="talentFold"
+             data-tooltip="{{#if actor.assignedCount}}{{actor.assignedNames}}{{else}}{{localize 'DOGMALITER.Talents.NoTreesAssigned'}}{{/if}}">
+            <i class="fa-solid fa-sitemap" inert></i> {{localize 'DOGMALITER.Talents.TreesCount' count=actor.assignedCount}}
+          </a>
+          {{#if actor.spentTotal}}
+            <span class="dl-tag" data-tooltip="{{localize 'DOGMALITER.Talents.ActorSpentHint'}}"><i class="fa-solid fa-coins" inert></i> {{actor.spentTotal}}</span>
+          {{/if}}
           <span class="dl-tt-pool" data-tooltip="{{localize 'DOGMALITER.Talents.PointsSharedHint'}}">
             <i class="fa-solid fa-star" inert></i>
             <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="shared" data-amount="-1" aria-label="-1"><i class="fa-solid fa-minus" inert></i></button>
@@ -80,7 +98,7 @@
             <button type="button" class="dl-icon-button" data-action="talentPointsAdd" data-pool="shared" data-amount="1" aria-label="+1"><i class="fa-solid fa-plus" inert></i></button>
           </span>
         </header>
-        <div class="dl-tt-actor-trees">
+        <div class="dl-tt-actor-trees" {{#unless actor.open}}hidden{{/unless}}>
           {{#each actor.trees as |tree|}}
             <div class="dl-tt-actor-tree {{#if tree.assigned}}is-on{{/if}}" data-tree-id="{{tree.id}}">
               <label class="dl-chip">

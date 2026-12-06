@@ -22,9 +22,12 @@ export function playersFirst(a, b) {
 /**
  * Foundry's Actors sidebar: in each list (the top one, each folder's), the
  * players' characters are moved above the others - in their order - and get
- * a mark. Folders stay where they are.
+ * a mark. Folders stay where they are. The Settings page of the GM panel can
+ * switch the sidebar part off (`playersFirstSidebar`); the system's own
+ * lists keep the order.
  */
 function reorderDirectory(app, element) {
+  if (!sidebarOn()) return;
   const root = element instanceof HTMLElement ? element : element?.[0];
   if (!root) return;
   const lists = root.querySelectorAll('ol.directory-list, ol.subdirectory');
@@ -60,8 +63,27 @@ function mark(li) {
   name.prepend(icon);
 }
 
+/** The GM's Settings page can leave the Actors sidebar in Foundry's order. */
+function sidebarOn() {
+  try {
+    return game.settings.get('dogmaliter', 'playersFirstSidebar') !== false;
+  } catch {
+    return true;
+  }
+}
+
 /** Call at `init`. */
 export function registerPlayersFirst() {
+  game.settings.register('dogmaliter', 'playersFirstSidebar', {
+    scope: 'world',
+    config: false,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      ui.actors?.render();
+      game.dogmaliter?.gmPanel?.refresh();
+    },
+  });
   Hooks.on('renderActorDirectory', reorderDirectory);
   // Who owns an actor changes: the sidebar's order follows.
   Hooks.on('updateActor', (actor, changes) => {

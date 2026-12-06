@@ -82,6 +82,15 @@ export function registerSettings() {
     },
   });
 
+  // How many entries the action log keeps (module/rules/action-log.mjs).
+  game.settings.register(SYSTEM_ID, 'logLimit', {
+    scope: 'world',
+    config: false,
+    type: Number,
+    default: 500,
+    onChange: refreshPanel,
+  });
+
   // The GM's master switch for every footstep region.
   game.settings.register(SYSTEM_ID, 'footstepsEnabled', {
     scope: 'world',

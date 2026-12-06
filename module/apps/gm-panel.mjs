@@ -18,6 +18,9 @@
  *   Sounds   - quick-sound buttons, the sound bindings (module/audio/
  *              triggers.mjs) and the scene's footstep regions
  *              (module/audio/footsteps.mjs).
+ *   Music    - Foundry's playlists managed in one place (module/apps/
+ *              music.mjs): folders, playlists, uploading tracks, what is
+ *              playing now.
  *   Log      - the action log (module/rules/action-log.mjs).
  *   Talents  - the talent trees (module/rules/talents.mjs): create, edit,
  *              copy, export / import, delete; every character's talent
@@ -27,6 +30,12 @@
  *              the file's text back; the attributes new actors start with.
  *   Hotkeys  - which key opens which window or page (module/helpers/
  *              hotkeys.mjs): Foundry's own keybindings, set here.
+ *   Settings - the system's world settings in one place: whose cursors are
+ *              shown (module/helpers/cursors.mjs), which token panels
+ *              players get, how long the log is,
+ *              the Actors sidebar's order, footsteps, groups put down
+ *              hidden; this GM's own panels back in place; Foundry's own
+ *              settings and controls.
  *
  * Players' characters and every token - values, effects, skills, who plays
  * them - are in the effect manager (module/apps/effect-manager.mjs).
@@ -42,7 +51,8 @@ import { SYSTEM_ID } from '../helpers/settings.mjs';
 import { clearLog, getLog } from '../rules/action-log.mjs';
 import { blankBinding, getBindings, runBinding, setBindings } from '../audio/triggers.mjs';
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
-import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, macroState, resetSystemMacro } from '../rolls/system-macros.mjs';
+import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, macroState, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
+import * as statRoll from '../rolls/stat-roll-config.mjs';
 import { HOTKEY_GROUPS, bindingConflicts, bindingLabel, hotkeyBindings, setHotkey } from '../helpers/hotkeys.mjs';
 import { playersFirst } from '../helpers/players-first.mjs';
 import * as talents from '../rules/talents.mjs';
@@ -50,6 +60,8 @@ import { openTalentEditor } from './talent-editor.mjs';
 import { openTalentViewer } from './talent-viewer.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
 import * as groups from '../rules/groups.mjs';
+import { LOG_LIMITS, logLimit } from '../rules/action-log.mjs';
+import { MUSIC_ACTIONS, MusicPage } from './music.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -63,11 +75,29 @@ export const TABS = [
   { id: 'groups', icon: 'fa-solid fa-people-group', label: 'DOGMALITER.Panel.TabGroups' },
   { id: 'regions', icon: 'fa-solid fa-draw-polygon', label: 'DOGMALITER.Panel.TabRegions' },
   { id: 'sounds', icon: 'fa-solid fa-volume-high', label: 'DOGMALITER.Panel.TabSounds' },
+  { id: 'music', icon: 'fa-solid fa-music', label: 'DOGMALITER.Panel.TabMusic' },
   { id: 'log', icon: 'fa-solid fa-list-ul', label: 'DOGMALITER.Panel.TabLog' },
   { id: 'talents', icon: 'fa-solid fa-sitemap', label: 'DOGMALITER.Panel.TabTalents' },
   { id: 'macros', icon: 'fa-solid fa-code', label: 'DOGMALITER.Panel.TabMacros' },
   { id: 'hotkeys', icon: 'fa-solid fa-keyboard', label: 'DOGMALITER.Panel.TabHotkeys' },
+  { id: 'settings', icon: 'fa-solid fa-gear', label: 'DOGMALITER.Panel.TabSettings' },
 ];
+
+/**
+ * The Settings page's switches: the world setting each one writes, and how.
+ * `kind`: 'bool' (a checkbox), 'choice' (a select of `choices`: value ->
+ * lang key), 'number' (within `min` / `max`), 'part' (one key of an object
+ * setting, a checkbox).
+ */
+const SETTINGS = {
+  cursorsPlayers: { kind: 'choice', choices: { all: 'DOGMALITER.Settings.CursorsAll', gm: 'DOGMALITER.Settings.CursorsGm', none: 'DOGMALITER.Settings.CursorsNone' } },
+  cursorGm: { kind: 'bool' },
+  hudPanels: { kind: 'part' },
+  logLimit: { kind: 'number', ...LOG_LIMITS },
+  playersFirstSidebar: { kind: 'bool' },
+  footstepsEnabled: { kind: 'bool' },
+  groupPlaceHidden: { kind: 'bool' },
+};
 
 /** The Scene page's sub-pages. The ones with a list have a search field. */
 const SCENE_SECTIONS = [
@@ -91,6 +121,9 @@ const REFRESH_HOOKS = [
   'createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior',
   'createMacro', 'updateMacro', 'deleteMacro',
   'createItem', 'updateItem', 'deleteItem',
+  'createPlaylist', 'updatePlaylist', 'deletePlaylist',
+  'createPlaylistSound', 'updatePlaylistSound', 'deletePlaylistSound',
+  'createFolder', 'updateFolder', 'deleteFolder',
 ];
 
 /** Pull users to a scene - Scene#pullUsers is v13+. */
@@ -153,6 +186,13 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       openEffectManager: DogmaLiterGmPanel.#onOpenEffectManager,
       systemMacroReset: DogmaLiterGmPanel.#onSystemMacroReset,
       templateAdd: DogmaLiterGmPanel.#onTemplateAdd,
+      statRollAdd: DogmaLiterGmPanel.#onStatRollAdd,
+      statRollForget: DogmaLiterGmPanel.#onStatRollForget,
+      statRollReset: DogmaLiterGmPanel.#onStatRollReset,
+      statRollItemAdd: DogmaLiterGmPanel.#onStatRollItemAdd,
+      statRollItemCopy: DogmaLiterGmPanel.#onStatRollItemCopy,
+      statRollItemDelete: DogmaLiterGmPanel.#onStatRollItemDelete,
+      statRollItemMove: DogmaLiterGmPanel.#onStatRollItemMove,
       templateDelete: DogmaLiterGmPanel.#onTemplateDelete,
       templateApply: DogmaLiterGmPanel.#onTemplateApply,
       regionTool: DogmaLiterGmPanel.#onRegionTool,
@@ -175,6 +215,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       talentReset: DogmaLiterGmPanel.#onTalentReset,
       talentPointsAdd: DogmaLiterGmPanel.#onTalentPointsAdd,
       talentGiveAll: DogmaLiterGmPanel.#onTalentGiveAll,
+      talentFold: DogmaLiterGmPanel.#onTalentFold,
+      talentFoldAll: DogmaLiterGmPanel.#onTalentFoldAll,
       groupCreate: DogmaLiterGmPanel.#onGroupCreate,
       groupDelete: DogmaLiterGmPanel.#onGroupDelete,
       groupPlace: DogmaLiterGmPanel.#onGroupPlace,
@@ -182,6 +224,12 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       groupAddSelected: DogmaLiterGmPanel.#onGroupAddSelected,
       groupRemove: DogmaLiterGmPanel.#onGroupRemove,
       groupPan: DogmaLiterGmPanel.#onGroupPan,
+      ...Object.fromEntries(MUSIC_ACTIONS.map((name) => [name, function (event, target) {
+        return this.music.act(name, event, target);
+      }])),
+      settingsHudReset: DogmaLiterGmPanel.#onSettingsHudReset,
+      settingsFoundry: DogmaLiterGmPanel.#onSettingsFoundry,
+      settingsControls: DogmaLiterGmPanel.#onSettingsControls,
     },
   };
 
@@ -196,6 +244,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     talents: { template: `${TEMPLATES}/talents.hbs`, scrollable: [''] },
     macros: { template: `${TEMPLATES}/macros.hbs`, scrollable: [''] },
     hotkeys: { template: `${TEMPLATES}/hotkeys.hbs`, scrollable: [''] },
+    settings: { template: `${TEMPLATES}/settings.hbs`, scrollable: [''] },
+    music: { template: `${TEMPLATES}/music.hbs`, scrollable: ['.dl-mus-tree', '.dl-mus-tracks'] },
   };
 
   /** The page shown. */
@@ -220,6 +270,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /** What is typed in each sub-page's search field. */
   #search = {};
 
+  /** The Talents page's characters whose trees are shown (the rest are folded). */
+  #talentsOpen = new Set();
+
   /** A redraw came while a field was being typed in. */
   #refreshPending = false;
 
@@ -240,6 +293,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /* -------------------------------------------- */
   /*  Context                                     */
   /* -------------------------------------------- */
+
+  /** The Music page's state and doings (module/apps/music.mjs). */
+  music = new MusicPage(this);
 
   /** The page shown. */
   get page() {
@@ -283,6 +339,12 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         break;
       case 'groups':
         Object.assign(context, this.#groupsContext());
+        break;
+      case 'settings':
+        Object.assign(context, this.#settingsContext());
+        break;
+      case 'music':
+        Object.assign(context, this.music.context(), { search: this.#search });
         break;
     }
     return context;
@@ -371,6 +433,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       sounds: getBindings().length,
       log: getLog().length,
       talents: talents.getTrees().length,
+      music: game.playlists.size,
       groups: groups.getGroups().length,
       macros: Object.keys(SYSTEM_MACROS).length,
       hotkeys: HOTKEY_GROUPS.flatMap((group) => group.keys).filter((key) => hotkeyBindings(key).length).length,
@@ -474,6 +537,60 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     };
   }
 
+  /** The Settings page: every switch with its value now. */
+  #settingsContext() {
+    const get = (key) => game.settings.get(SYSTEM_ID, key);
+    const choices = (key) => Object.entries(SETTINGS[key].choices).map(([value, label]) => ({ value, label, selected: get(key) === value }));
+    const hud = get('hudPanels') ?? {};
+    return {
+      settings: {
+        cursorsPlayers: choices('cursorsPlayers'),
+        cursorGm: get('cursorGm'),
+        hudPanels: ['resources', 'skills', 'charges'].map((key) => ({
+          key,
+          on: hud[key] !== false,
+          label: `DOGMALITER.Settings.Hud.${key}`,
+          hint: `DOGMALITER.Settings.Hud.${key}Hint`,
+        })),
+        logLimit: logLimit(),
+        logLimits: LOG_LIMITS,
+        logCount: getLog().length,
+        playersFirstSidebar: get('playersFirstSidebar'),
+        footstepsEnabled: get('footstepsEnabled'),
+        groupPlaceHidden: get('groupPlaceHidden'),
+      },
+    };
+  }
+
+  /** A switch of the Settings page changed: write its world setting. */
+  async #saveSetting(input) {
+    const key = input.dataset.setting;
+    const spec = SETTINGS[key];
+    if (!spec) return;
+    let value;
+    switch (spec.kind) {
+      case 'bool':
+        value = input.checked;
+        break;
+      case 'choice':
+        if (!(input.value in spec.choices)) return;
+        value = input.value;
+        break;
+      case 'number': {
+        const number = Number(input.value);
+        if (!Number.isFinite(number)) return this.refresh();
+        value = Math.clamp(Math.round(number), spec.min, spec.max);
+        input.value = value;
+        break;
+      }
+      case 'part':
+        value = { ...(game.settings.get(SYSTEM_ID, key) ?? {}), [input.dataset.part]: input.checked };
+        break;
+    }
+    await game.settings.set(SYSTEM_ID, key, value);
+    this.refresh();
+  }
+
   /** The Macros page: the system's macros, and the attributes new actors start with. */
   async #macrosContext() {
     const macros = [];
@@ -490,7 +607,94 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         '': 'DOGMALITER.Sheet.GroupNone',
         ...Object.fromEntries(Object.entries(CONFIG.DOGMALITER.attributeGroups).map(([key, group]) => [key, group.label])),
       },
+      statRoll: this.#statRollContext(),
     };
+  }
+
+  /**
+   * The stat check's settings (module/rolls/stat-roll-config.mjs): every
+   * attribute name with what the check does with it, and the numbers.
+   */
+  #statRollContext() {
+    const config = statRoll.getStatRollConfig();
+    const lower = (name) => name.trim().toLowerCase();
+    // Names some actor or the template has - those cannot be "forgotten".
+    const inUse = new Set([
+      ...game.settings.get(SYSTEM_ID, 'defaultAttributes').map((a) => lower(a.name ?? '')),
+      ...game.actors.contents.flatMap((actor) => (actor.attributeList ?? []).map((a) => lower(a.name ?? ''))),
+    ]);
+    const rows = statRoll.knownAttributeNames(config).map((name) => {
+      const kind = statRoll.kindOf(config, name);
+      return { name, kind, isStat: kind === 'stat', isAttack: kind === 'attack', isHidden: kind === 'hidden', unused: !inUse.has(lower(name)) };
+    });
+    const count = (kind) => rows.filter((row) => row.kind === kind).length;
+    // An edited world macro without the panel's settings in it ignores them.
+    const macro = systemMacro('statRoll');
+    const dice = (selected) => statRoll.DIE_FACES.map((faces) => ({ value: faces, selected: faces === selected }));
+    const options = (values, selected, prefix) => values.map((value) => ({ value, label: `${prefix}.${value}`, selected: value === selected }));
+    const preview = (expression, faces, kind) => {
+      const result = statRoll.previewFormula(expression, faces, kind);
+      return result.ok
+        ? { ok: true, text: game.i18n.format(kind === 'hit' ? 'DOGMALITER.StatRoll.PreviewHit' : 'DOGMALITER.StatRoll.Preview', { faces, low: result.low, high: result.high }) }
+        : { ok: false, text: game.i18n.format('DOGMALITER.StatRoll.PreviewError', { error: result.error }) };
+    };
+    const last = (list, index) => index === list.length - 1;
+    return {
+      ...config,
+      rows,
+      counts: { stat: count('stat'), attack: count('attack'), hidden: count('hidden') },
+      formulas: config.formulas.map((formula, index, list) => ({
+        ...formula,
+        index: index + 1,
+        isDefault: index === list.findIndex((f) => !f.attributes.length),
+        attributesText: formula.attributes.join(', '),
+        dice: dice(formula.die),
+        preview: preview(formula.expression, formula.die, 'stat'),
+        first: index === 0,
+        last: last(list, index),
+        canDelete: list.length > 1,
+      })),
+      hit: { ...config.hit, dice: dice(config.hit.die), preview: preview(config.hit.expression, config.hit.die, 'hit') },
+      crits: config.crits.map((crit, index, list) => ({
+        ...crit,
+        index: index + 1,
+        namesText: crit.names.join(', '),
+        isAttribute: crit.source === 'attribute',
+        ons: options(['attack', 'stat', 'any'], crit.on, 'DOGMALITER.StatRoll.On'),
+        dies: options(['stat', 'hit'], crit.die, 'DOGMALITER.StatRoll.DieOpt'),
+        sources: options(['attribute', 'fixed'], crit.source, 'DOGMALITER.StatRoll.Source'),
+        resetOns: options(['none', 'attack', 'any'], crit.resetOn, 'DOGMALITER.StatRoll.ResetOn'),
+        namesPlaceholder: `DOGMALITER.StatRoll.NamesAll.${crit.on}`,
+        first: index === 0,
+        last: last(list, index),
+      })),
+      ignored: config.enabled && !!macro && !macro.command.includes('statRollConfig'),
+    };
+  }
+
+  /** A field of the stat check's settings was changed. */
+  async #saveStatRoll(input) {
+    const field = input.dataset.field;
+    const value = (() => {
+      switch (input.dataset.type) {
+        case 'bool': return input.checked;
+        case 'names': return statRoll.cleanNames(input.value);
+        case 'number': {
+          const number = Number(input.value);
+          return input.value.trim() === '' || !Number.isFinite(number) ? undefined : number;
+        }
+        default: return input.type === 'checkbox' ? input.checked : input.value;
+      }
+    })();
+    if (value === undefined) return this.refresh();
+    switch (input.dataset.change) {
+      case 'statRollKind':
+        return statRoll.setKind(input.dataset.name, input.value);
+      case 'statRollItem':
+        return statRoll.setItemField(input.dataset.list, input.closest('[data-item-id]')?.dataset.itemId, field, value);
+      default:
+        if (field in statRoll.STAT_ROLL_DEFAULTS) return statRoll.saveStatRollConfig({ [field]: value });
+    }
   }
 
   /** The Hotkeys page: every window and page a key can open, with its keys. */
@@ -574,7 +778,18 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         orphans: talents.treeIdsWithProgress(actor)
           .filter((id) => !trees.some((tree) => tree.id === id))
           .map((id) => ({ id, spent: talents.spentIn(actor, id), learnt: learntIn(actor, id) })),
-      }));
+      }))
+      .map((actor) => {
+        // Folded, the card shows only how many trees it has and what was spent.
+        const mine = actor.trees.filter((tree) => tree.assigned);
+        return {
+          ...actor,
+          open: this.#talentsOpen.has(actor.uuid),
+          assignedCount: mine.length,
+          assignedNames: mine.map((tree) => tree.name).join(', '),
+          spentTotal: [...actor.trees, ...actor.orphans].reduce((sum, tree) => sum + tree.spent, 0),
+        };
+      });
     return {
       talentTrees: trees.map((tree) => {
         // Points spent in the tree by every character, and by whom (most first).
@@ -594,6 +809,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         };
       }),
       talentActors: actors,
+      talentAllOpen: actors.length > 0 && actors.every((actor) => actor.open),
       talentSearch: this.#search.talents ?? '',
     };
   }
@@ -680,6 +896,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /** @override - listeners on the window itself, which stays across redraws. */
   _onFirstRender(context, options) {
     super._onFirstRender?.(context, options);
+    this.music.attach(this.element);
     this.element.addEventListener('change', (event) => this.#onChange(event));
     this.element.addEventListener('input', (event) => {
       if (event.target.dataset.change !== 'darkness') return;
@@ -725,6 +942,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (input.matches('select, input[type="range"], input[type="checkbox"], input[type="color"]')) {
       queueMicrotask(() => input.blur());
     }
+    if (input.dataset.change?.startsWith('music')) return this.music.change(input);
     switch (input.dataset.change) {
       case 'darkness':
         return scene?.update({ 'environment.darknessLevel': Number(input.value) }, { animateDarkness: 1500 });
@@ -746,6 +964,12 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         return;
       case 'regionColor':
         return DogmaLiterGmPanel.#region(input, scene)?.update({ color: input.value });
+      case 'setting':
+        return this.#saveSetting(input);
+      case 'statRoll':
+      case 'statRollKind':
+      case 'statRollItem':
+        return this.#saveStatRoll(input);
       case 'groupName':
         return groups.renameGroup(input.closest('[data-group-id]')?.dataset.groupId, input.value);
       case 'groupAdd': {
@@ -1104,6 +1328,55 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   /* -------------------------------------------- */
+  /*  Actions: the stat check's settings          */
+  /* -------------------------------------------- */
+
+  /** A name no actor has yet, into the list as what its select says. */
+  static async #onStatRollAdd(event, target) {
+    const box = target.closest('[data-stat-roll-add]');
+    const input = box?.querySelector('input[name="name"]');
+    const name = input?.value.trim();
+    if (!name) return input?.focus();
+    await statRoll.setKind(name, box.querySelector('select[name="kind"]')?.value ?? 'attack');
+  }
+
+  /** A name nobody has: out of the lists (it would be a stat, if it ever appears). */
+  static #onStatRollForget(event, target) {
+    return statRoll.setKind(target.closest('[data-name]')?.dataset.name, 'stat');
+  }
+
+  /** A new formula / crit rule (data-list). */
+  static #onStatRollItemAdd(event, target) {
+    return statRoll.addItem(target.dataset.list);
+  }
+
+  static #onStatRollItemCopy(event, target) {
+    return statRoll.addItem(target.dataset.list, target.closest('[data-item-id]')?.dataset.itemId);
+  }
+
+  static async #onStatRollItemDelete(event, target) {
+    const item = target.closest('[data-item-id]');
+    if (!item) return;
+    const confirmed = await dialogs.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.StatRoll.Delete') },
+      content: `<p>${game.i18n.format('DOGMALITER.StatRoll.DeleteConfirm', { name: foundry.utils.escapeHTML(item.dataset.itemName ?? '') })}</p>`,
+    });
+    if (confirmed) await statRoll.deleteItem(target.dataset.list, item.dataset.itemId);
+  }
+
+  static #onStatRollItemMove(event, target) {
+    return statRoll.moveItem(target.dataset.list, target.closest('[data-item-id]')?.dataset.itemId, Number(target.dataset.by));
+  }
+
+  static async #onStatRollReset() {
+    const confirmed = await dialogs.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.StatRoll.Reset') },
+      content: `<p>${game.i18n.localize('DOGMALITER.StatRoll.ResetConfirm')}</p>`,
+    });
+    if (confirmed) await statRoll.resetStatRollConfig();
+  }
+
+  /* -------------------------------------------- */
   /*  Actions: attributes of new actors           */
   /* -------------------------------------------- */
 
@@ -1197,6 +1470,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
   /** @override */
   async _onClose(options) {
     this.#cancelCapture();
+    this.music.detach();
     return super._onClose?.(options);
   }
 
@@ -1385,6 +1659,51 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (actor) return talents.setPoints(actor, target.dataset.pool, amount, { relative: true });
   }
 
+  /** Show or fold a character's trees. Only the card changes - no redraw. */
+  static #onTalentFold(event, target) {
+    const card = target.closest('[data-actor-uuid]');
+    const uuid = card?.dataset.actorUuid;
+    if (!uuid) return;
+    const open = !this.#talentsOpen.has(uuid);
+    if (open) this.#talentsOpen.add(uuid);
+    else this.#talentsOpen.delete(uuid);
+    DogmaLiterGmPanel.#showFold(card, open);
+    this.#syncFoldAll();
+  }
+
+  /** Show every character's trees, or fold them all. */
+  static #onTalentFoldAll() {
+    const cards = [...this.element.querySelectorAll('section[data-tab="talents"] [data-actor-uuid]')];
+    const open = !cards.every((card) => this.#talentsOpen.has(card.dataset.actorUuid));
+    for (const card of cards) {
+      if (open) this.#talentsOpen.add(card.dataset.actorUuid);
+      else this.#talentsOpen.delete(card.dataset.actorUuid);
+      DogmaLiterGmPanel.#showFold(card, open);
+    }
+    this.#syncFoldAll();
+  }
+
+  static #showFold(card, open) {
+    card.classList.toggle('is-open', open);
+    card.querySelector('.dl-tt-actor-trees')?.toggleAttribute('hidden', !open);
+    const button = card.querySelector('[data-action="talentFold"]');
+    if (!button) return;
+    button.setAttribute('aria-expanded', String(open));
+    const label = game.i18n.localize(open ? 'DOGMALITER.Talents.Fold' : 'DOGMALITER.Talents.Unfold');
+    button.setAttribute('aria-label', label);
+    button.dataset.tooltip = label;
+  }
+
+  /** The "show all / fold all" button follows the cards. */
+  #syncFoldAll() {
+    const button = this.element.querySelector('[data-action="talentFoldAll"]');
+    if (!button) return;
+    const cards = [...this.element.querySelectorAll('section[data-tab="talents"] [data-actor-uuid]')];
+    const allOpen = cards.length > 0 && cards.every((card) => this.#talentsOpen.has(card.dataset.actorUuid));
+    button.querySelector('i')?.setAttribute('class', `fa-solid ${allOpen ? 'fa-angles-up' : 'fa-angles-down'}`);
+    button.querySelector('span').textContent = game.i18n.localize(allOpen ? 'DOGMALITER.Talents.FoldAll' : 'DOGMALITER.Talents.UnfoldAll');
+  }
+
   /** Give (or take) points to every listed character that has a tree - into the shared pool. */
   static async #onTalentGiveAll() {
     const amount = Math.round(Number(this.element.querySelector('[data-talent-give]')?.value) || 0);
@@ -1394,6 +1713,27 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (!actors.length) return ui.notifications.warn(game.i18n.localize('DOGMALITER.Talents.NoActors'));
     for (const actor of actors) await talents.setPoints(actor, 'shared', amount, { relative: true });
     ui.notifications.info(game.i18n.format('DOGMALITER.Talents.GivenAll', { amount, count: actors.length }));
+  }
+
+  /* -------------------------------------------- */
+  /*  Actions: settings                           */
+  /* -------------------------------------------- */
+
+  /** This GM's own token panels back in their places. */
+  static async #onSettingsHudReset() {
+    await game.dogmaliter.resetHudLayout();
+    ui.notifications.info(game.i18n.localize('DOGMALITER.Settings.HudResetDone'));
+  }
+
+  /** Foundry's own settings window. */
+  static #onSettingsFoundry() {
+    game.settings.sheet?.render(true);
+  }
+
+  /** Foundry's Configure Controls. */
+  static #onSettingsControls() {
+    const Config = foundry.applications?.sidebar?.apps?.ControlsConfig ?? globalThis.KeybindingsConfig;
+    if (Config) new Config().render(true);
   }
 
   /* -------------------------------------------- */
@@ -1483,7 +1823,7 @@ export const gmPanel = {
   },
   /**
    * Open the panel - on a page (and a section of the Scene page) if given.
-   * @param {string} [page]      'scene', 'groups', 'regions', 'sounds', 'log', 'talents', 'macros', 'hotkeys'
+   * @param {string} [page]      'scene', 'groups', 'regions', 'sounds', 'log', 'talents', 'macros', 'hotkeys', 'settings'
    * @param {string} [section]   the Scene page's: 'scenes', 'controls', 'lights', 'doors', 'sounds'
    */
   open(page = null, section = null) {
