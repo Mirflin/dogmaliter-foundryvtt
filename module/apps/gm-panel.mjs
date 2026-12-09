@@ -281,8 +281,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     if (!this.rendered) return;
     const focused = document.activeElement;
     // Any field, a select too: redrawing a select whose list is open closes
-    // the list and loses the choice. A select, slider or checkbox gives the
-    // focus up once it is changed (see #onChange), so the redraw follows.
+    // the list and loses the choice. A select, slider, checkbox or radio gives
+    // the focus up once it is changed (see #onChange), so the redraw follows.
     if (focused && this.element.contains(focused) && focused.matches('input, select, textarea')) {
       this.#refreshPending = true;
       return;
@@ -939,7 +939,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     const input = event.target;
     const scene = this.scene;
     // Done with it: let the redraw that waits for the focus to leave go ahead.
-    if (input.matches('select, input[type="range"], input[type="checkbox"], input[type="color"]')) {
+    if (input.matches('select, input[type="range"], input[type="checkbox"], input[type="radio"], input[type="color"]')) {
       queueMicrotask(() => input.blur());
     }
     if (input.dataset.change?.startsWith('music')) return this.music.change(input);

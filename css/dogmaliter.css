@@ -3755,6 +3755,8 @@
   container-type: inline-size;
 }
 .dogmaliter.dl-gm-panel .window-content {
+  overflow: clip;
+  min-height: 0;
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -4680,6 +4682,7 @@
   border-radius: 12px;
 }
 .dogmaliter .dl-sr-kinds label {
+  position: relative;
   display: inline-flex;
   margin: 0;
   cursor: pointer;
@@ -4689,6 +4692,8 @@
 }
 .dogmaliter .dl-sr-kinds input {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   margin: 0;

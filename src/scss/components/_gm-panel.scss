@@ -2610,6 +2610,10 @@
 }
 
 &.dl-gm-panel .window-content {
+  // Each page scrolls itself; the frame never does - not even to show a
+  // focused field (that slid the pages up, empty below).
+  overflow: clip;
+  min-height: 0;
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -3709,6 +3713,9 @@ input[type='number'].dl-set-number {
   border-radius: 12px;
 
   label {
+    // The hidden radio sits inside its own label: placed against the
+    // window instead, focusing it scrolled the whole panel up.
+    position: relative;
     display: inline-flex;
     margin: 0;
     cursor: pointer;
@@ -3720,6 +3727,8 @@ input[type='number'].dl-set-number {
 
   input {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     margin: 0;
