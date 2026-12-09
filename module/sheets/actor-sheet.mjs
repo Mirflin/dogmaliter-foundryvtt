@@ -58,6 +58,47 @@ import { effectInfo, outcomeChips, removeEffect, skillEffects } from '../rules/o
 import { passiveLabels } from '../rules/passives.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
 
+/** Office 37: is the actor an anomaly (a person with powers) rather than an office worker? */
+export function isAnomaly(actor) {
+  return actor?.getFlag?.('dogmaliter', 'profile') === 'anomaly';
+}
+
+export function setAnomaly(actor, anomaly) {
+  return actor.setFlag('dogmaliter', 'profile', anomaly ? 'anomaly' : 'staff');
+}
+
+/**
+ * A ragged burn hole: a closed shape round the middle of a 200x200 box,
+ * its radius wobbling at several scales (gentle lobes, smaller bites, a
+ * fine tear) - near round overall, so the burn eats the page evenly through
+ * its whole time. Returns the SVG (a data URL), its radius at an angle as a share of
+ * the box (`at`), and the smallest such share (`min`).
+ */
+function burnBlob() {
+  const waves = [];
+  const wave = (k, from, to) => waves.push({ k, a: from + Math.random() * (to - from), p: Math.random() * Math.PI * 2 });
+  for (let k = 2; k <= 5; k++) wave(k, 1.5, 4);
+  for (let k = 6; k <= 14; k++) wave(k, 0.7, 1.8);
+  for (let k = 17; k <= 61; k += 4) wave(k, 0.3, 0.9);
+  const points = 360;
+  const jitter = Array.from({ length: points }, () => (Math.random() - 0.5) * 1.6);
+  const radius = (angle) => 62 + waves.reduce((sum, w) => sum + w.a * Math.sin(w.k * angle + w.p), 0);
+  const path = [];
+  let min = Infinity;
+  for (let i = 0; i < points; i++) {
+    const angle = (i / points) * Math.PI * 2;
+    const r = Math.min(96, Math.max(22, radius(angle) + jitter[i]));
+    min = Math.min(min, r);
+    path.push(`${(100 + Math.cos(angle) * r).toFixed(1)} ${(100 + Math.sin(angle) * r).toFixed(1)}`);
+  }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><path d='M${path.join('L')}Z'/></svg>`;
+  return {
+    url: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+    at: (angle) => Math.min(96, Math.max(22, radius(angle))) / 200,
+    min: min / 200,
+  };
+}
+
 /** The description's field, which is also the name of its editor on the sheet. */
 const DESCRIPTION = 'system.biography';
 
@@ -68,7 +109,8 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
       classes: ['dogmaliter', 'sheet', 'actor', 'r20-sheet'],
       template: 'systems/dogmaliter/templates/actor/actor-sheet.hbs',
       width: 900,
-      height: 760,
+      // The clipboard (Office 37's look) takes a little height for its clip.
+      height: 800,
       resizable: true,
       submitOnChange: true,
       closeOnSubmit: false,
@@ -185,6 +227,9 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     });
     // The left side: the resources switched on, who plays it, the pages.
     context.activeResources = context.resources.filter((resource) => resource.enabled);
+    // Office 37: an office worker's clipboard, or an anomaly's case file (the GM decides).
+    context.isAnomaly = isAnomaly(actor);
+    context.canSetProfile = game.user.isGM;
     context.owners = game.users.filter((user) => !user.isGM && actor.testUserPermission(user, 'OWNER')).map((user) => user.name).join(', ');
     const attributeCount = context.attributeGroups.reduce((sum, group) => sum + group.rows.length, 0) + context.attributes.length;
     context.pages = [
@@ -254,7 +299,180 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
   async _render(force = false, options = {}) {
     const rendered = this._state === this.constructor.RENDER_STATES.RENDERED;
     if (!force && rendered && this._hasUnsavedDescription()) return;
-    return super._render(force, options);
+    await super._render(force, options);
+    this._applyProfile();
+  }
+
+  /** The window as the actor's file: the anomaly's look and the stamp's word. */
+  _applyProfile() {
+    const root = this.element?.[0];
+    if (!root) return;
+    const anomaly = isAnomaly(this.actor);
+    root.classList.toggle('dl-anomaly', anomaly);
+    const stamp = game.i18n.localize(anomaly ? 'DOGMALITER.Sheet.StampAnomaly' : 'DOGMALITER.Sheet.StampStaff');
+    root.style.setProperty('--dl-stamp', JSON.stringify(stamp));
+  }
+
+  /* -------------------------------------------- */
+  /*  Turning the pages                           */
+  /* -------------------------------------------- */
+
+  /** @override - a page change turns the file's page over. */
+  _onChangeTab(event, tabs, active) {
+    super._onChangeTab?.(event, tabs, active);
+    const previous = this._dlPage;
+    this._dlPage = active;
+    if (previous && previous !== active) this._turnPage(previous, active);
+  }
+
+  /**
+   * A page turned over. Copies of the pages do the moving (no names, inert)
+   * over the page area and are gone when it is over.
+   *   An office worker's clipboard: forward, the old page curls up from the
+   *   bottom and rolls away over the clip, showing the new one under it;
+   *   back, the new page unrolls down over the old one.
+   *   An anomaly's file: the old page catches fire at its bottom edge and
+   *   burns away, sparks and ash rising; the new one is under it.
+   */
+  _turnPage(from, to) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const form = this.element?.[0]?.querySelector('form.r20');
+    const body = form?.querySelector('.r20-body');
+    const oldPage = body?.querySelector(`.tab[data-tab="${from}"]`);
+    const newPage = body?.querySelector(`.tab[data-tab="${to}"]`);
+    if (!oldPage || !newPage) return;
+    form.querySelectorAll('.dl-leaf').forEach((leaf) => leaf.remove());
+    clearTimeout(this._dlLeafTimer);
+
+    const order = [...form.querySelectorAll('.r20-nav-item[data-tab]')].map((item) => item.dataset.tab);
+    const forward = order.indexOf(to) > order.indexOf(from);
+    const burn = isAnomaly(this.actor);
+    const box = { left: body.offsetLeft, top: body.offsetTop, width: body.clientWidth, height: body.clientHeight };
+    const scroll = body.scrollTop;
+    const div = (className, parent) => {
+      const el = document.createElement('div');
+      el.className = className;
+      parent?.append(el);
+      return el;
+    };
+    const leafOf = (page, kind) => {
+      const leaf = div(`dl-leaf dl-leaf--${kind}`);
+      leaf.inert = true;
+      leaf.setAttribute('aria-hidden', 'true');
+      Object.assign(leaf.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+      // Two layers: each can be cut by its own burn hole (an anomaly's page burns from two places).
+      const sheet = div('dl-leaf-sheet', div('dl-leaf-page', leaf));
+      const copy = page.cloneNode(true);
+      copy.classList.add('active');
+      copy.removeAttribute('data-tab');
+      copy.removeAttribute('data-group');
+      copy.style.marginTop = `-${scroll}px`;
+      for (const el of copy.querySelectorAll('[name], [id]')) {
+        el.removeAttribute('name');
+        el.removeAttribute('id');
+      }
+      sheet.append(copy);
+      return leaf;
+    };
+
+    let leaves;
+    let lasts;
+    if (burn) {
+      const leaf = leafOf(oldPage, 'burn');
+      this._igniteLeaf(leaf, box, div);
+      leaves = [leaf];
+      lasts = 1900;
+    } else {
+      leaves = forward ? [leafOf(oldPage, 'out')] : [leafOf(oldPage, 'under'), leafOf(newPage, 'in')];
+      for (const leaf of leaves) if (!leaf.classList.contains('dl-leaf--under')) div('dl-leaf-roll', leaf);
+      lasts = 1350;
+    }
+    form.append(...leaves);
+    this._dlLeafTimer = setTimeout(() => leaves.forEach((leaf) => leaf.remove()), lasts);
+  }
+
+  /**
+   * The burning page's fire. It catches in two places - along the bottom
+   * edge, then a moment later at one side - and the two holes grow into
+   * each other. Each hole is a ragged blob drawn here (burnBlob), so the
+   * burning edge is known exactly: sparks, ash and smoke are born on it. The CSS draws the holes, rims, scorch and glow from
+   * --dl-blob1.., --dl-bx1.., --dl-bmax1...
+   */
+  _igniteLeaf(leaf, box, div) {
+    const { width: w, height: h } = box;
+    const fires = [
+      { x: w * (0.25 + Math.random() * 0.5), y: h * 0.97, start: 0 },
+      { x: Math.random() < 0.5 ? w * 0.04 : w * 0.96, y: h * (0.3 + Math.random() * 0.4), start: 0.15, part: 0.5 },
+    ];
+    fires.forEach((fire, i) => {
+      fire.blob = burnBlob();
+      // Grown to its full size the first blob covers nearly all the page (the
+      // last scrap in a far corner goes out with the CSS's fade); the second
+      // goes only part of the way.
+      const reach = Math.max(...[[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => Math.hypot(x - fire.x, y - fire.y)));
+      fire.max = (reach / fire.blob.min) * (fire.part ?? 0.9);
+      leaf.style.setProperty(`--dl-blob${i + 1}`, `url("${fire.blob.url}")`);
+      leaf.style.setProperty(`--dl-bx${i + 1}`, `${fire.x}px`);
+      leaf.style.setProperty(`--dl-by${i + 1}`, `${fire.y}px`);
+      leaf.style.setProperty(`--dl-bmax${i + 1}`, `${fire.max}px`);
+    });
+    // The rims: each layer cut by both holes, so a rim never lies over the other hole.
+    const cut = (parent) => div('dl-burn-cut2', div('dl-burn-cut1', parent));
+    const scorch = cut(div('dl-leaf-scorch-wrap', leaf));
+    div('dl-leaf-scorch is-1', scorch);
+    div('dl-leaf-scorch is-2', scorch);
+    const rims = cut(div('dl-leaf-edge-wrap', leaf));
+    for (const n of [1, 2]) div(`dl-leaf-char is-${n}`, rims);
+    for (const n of [1, 2]) div(`dl-leaf-hot is-${n}`, rims);
+    const fx = div('dl-leaf-sparks', leaf);
+
+    // The burn's easing, as in the CSS (dl-burn: 1 s, cubic-bezier(.45, 0, .55, 1)
+    // - close to smoothstep); the second fire runs from 15% of it.
+    const time = 1;
+    const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+    const sizeAt = (fire, t) => fire.max * smooth((t - fire.start) / (1 - fire.start));
+    const inside = (fire, x, y, t) => {
+      const size = sizeAt(fire, t);
+      if (size <= 0) return false;
+      const angle = Math.atan2(y - fire.y, x - fire.x);
+      return Math.hypot(x - fire.x, y - fire.y) < fire.blob.at(angle) * size;
+    };
+    const onEdge = (t) => {
+      for (let tries = 0; tries < 12; tries++) {
+        const fire = Math.random() < 0.65 ? fires[0] : fires[1];
+        const size = sizeAt(fire, t);
+        if (size < 6) continue;
+        const angle = Math.random() * Math.PI * 2;
+        const r = fire.blob.at(angle) * size;
+        const x = fire.x + Math.cos(angle) * r;
+        const y = fire.y + Math.sin(angle) * r;
+        const other = fire === fires[0] ? fires[1] : fires[0];
+        if (x > 2 && x < w - 2 && y > 2 && y < h - 2 && !inside(other, x, y, t)) return { x, y };
+      }
+      return null;
+    };
+    const rnd = (from, to) => from + Math.random() * (to - from);
+    const spawn = (count, kind, from, to, make) => {
+      for (let i = 0; i < count; i++) {
+        const delay = rnd(from, to) * time;
+        const at = onEdge(delay / time);
+        if (!at) continue;
+        const el = div(`dl-fx dl-fx--${kind}`, fx);
+        el.style.left = `${at.x}px`;
+        el.style.top = `${at.y}px`;
+        el.style.animationDelay = `${delay.toFixed(3)}s`;
+        for (const [key, value] of Object.entries(make())) {
+          if (key === 'duration') el.style.animationDuration = `${value.toFixed(3)}s`;
+          else el.style.setProperty(`--dl-${key}`, value);
+        }
+      }
+    };
+    // Sparks: white, inked round; fly up fast.
+    spawn(36, 'spark', 0.05, 0.95, () => ({ duration: rnd(0.45, 0.8), size: `${rnd(1.5, 3.5)}px`, dx: `${rnd(-30, 30)}px`, rise: `${-rnd(50, 140)}px` }));
+    // Ash: dark flakes, tumbling as they drift up.
+    spawn(24, 'ash', 0.15, 0.95, () => ({ duration: rnd(0.8, 1.1), size: `${rnd(3, 8)}px`, dx: `${rnd(-50, 50)}px`, rise: `${-rnd(40, 110)}px`, spin: `${rnd(-720, 720)}deg` }));
+    // Smoke: soft puffs that swell and thin out.
+    spawn(12, 'smoke', 0.1, 0.6, () => ({ duration: rnd(0.8, 1.1), size: `${rnd(40, 90)}px`, dx: `${rnd(-25, 25)}px`, rise: `${-rnd(50, 110)}px` }));
   }
 
   /* -------------------------------------------- */
@@ -291,6 +509,13 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
       this._filterSkills(html);
     });
     this._filterSkills(html);
+    // The page the sheet opens on (or comes back to after a redraw).
+    this._dlPage = this._tabs?.[0]?.active ?? this._dlPage;
+    // Office worker or anomaly: the GM's call.
+    if (game.user.isGM) html.on('click', '[data-action="profile-toggle"]', (event) => {
+      event.preventDefault();
+      setAnomaly(this.actor, !isAnomaly(this.actor));
+    });
     if (!this.isEditable) return;
 
     html.on('click', '[data-action="attribute-add"]', this._onAttributeAdd.bind(this));

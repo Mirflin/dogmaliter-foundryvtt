@@ -11,15 +11,15 @@
   margin: 10px 0 0;
   padding: 0 0 4px;
   border: none;
-  border-bottom: 1px dashed #37424a;
-  color: #8c9ba4;
+  border-bottom: 1px dashed $r20-line;
+  color: $r20-muted;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .dogmaliter .r20-attr-group i {
-  color: var(--r20-group-color, #16a3a8);
+  color: $r20-cyan;
 }
 .dogmaliter .r20-attr-list--main .r20-attr-row input[name$=".name"] {
   font-weight: 700;
@@ -29,11 +29,11 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #5c6b74;
+  color: $r20-line;
   cursor: grab;
 }
 .dogmaliter .r20-attr-grip:hover {
-  color: #16a3a8;
+  color: $r20-cyan;
 }
 .dogmaliter .r20-attr-grip:active {
   cursor: grabbing;
@@ -42,24 +42,24 @@
   opacity: 0.4;
 }
 .dogmaliter .r20-attr-row.is-drop-before {
-  box-shadow: 0 -2px 0 #16a3a8;
+  box-shadow: 0 -2px 0 $r20-cyan;
 }
 .dogmaliter .r20-attr-row.is-drop-after {
-  box-shadow: 0 2px 0 #16a3a8;
+  box-shadow: 0 2px 0 $r20-cyan;
 }
 
 /* A skill effect's temporary attribute (module/documents/actor.mjs) */
 .dogmaliter .r20-attr-row.is-temporary {
   min-height: 32px;
   padding: 2px 0;
-  border: 1px dashed rgba(143, 211, 255, 0.45);
+  border: 1px dashed fade(accent, 0.45);
   border-radius: 4px;
-  background: rgba(143, 211, 255, 0.06);
+  background: fade(accent, 0.06);
 }
 .dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-icon {
   display: flex;
   justify-content: center;
-  color: #8fd3ff;
+  color: $r20-cyan;
 }
 .dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-name,
 .dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-value {
@@ -67,10 +67,10 @@
   font-weight: 600;
 }
 .dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-value {
-  color: #8fd3ff;
+  color: $r20-cyan;
 }
 .dogmaliter .r20-attr-row.is-temporary .r20-attr-temp-note {
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 11px;
   font-style: italic;
 }

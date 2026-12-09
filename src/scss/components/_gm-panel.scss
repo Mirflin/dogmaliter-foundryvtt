@@ -291,7 +291,7 @@
   background: $r20-cyan-deep;
   border: 1px solid $r20-cyan;
   border-radius: 3px;
-  color: #fff;
+  color: $dl-on-accent;
   font-family: $font-primary;
   font-size: 13px;
   font-weight: 700;
@@ -325,8 +325,8 @@
   }
 
   &.is-warning {
-    background: #a8741a;
-    border-color: #d39b35;
+    background: $r20-cyan-deep;
+    border-color: $r20-cyan;
   }
 
   &:disabled {
@@ -429,7 +429,7 @@
   background: $r20-cyan-deep;
 
   &::after {
-    background: #fff;
+    background: $dl-on-accent;
     transform: translateX(14px);
   }
 }
@@ -483,10 +483,10 @@
   height: 10px;
   background: $r20-line;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--dl-user-color, transparent);
+  box-shadow: 0 0 0 2px oklch(from var(--dl-user-color, transparent) l 0 h);
 
   &.is-online {
-    background: #3fbf6f;
+    background: $r20-cyan;
   }
 }
 
@@ -602,7 +602,7 @@
 
 // A skill effect's bonus (module/rules/outcomes.mjs) - the field is the stored value.
 .dl-attr-bonus {
-  color: #b48ce0;
+  color: $r20-cyan;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -721,14 +721,14 @@
   }
 
   &:hover span {
-    border-color: var(--dl-chip-color, #{$r20-cyan});
+    border-color: $r20-cyan;
     color: $r20-text;
   }
 
   input:checked + span {
-    background: var(--dl-chip-color, #{$r20-cyan-deep});
-    border-color: var(--dl-chip-color, #{$r20-cyan});
-    color: #fff;
+    background: $r20-cyan-deep;
+    border-color: $r20-cyan;
+    color: $dl-on-accent;
   }
 
   input:focus-visible + span {
@@ -768,10 +768,10 @@
   &.active {
     background: $r20-cyan-deep;
     border-color: $r20-cyan;
-    color: #fff;
+    color: $dl-on-accent;
 
     .dl-count {
-      color: #fff;
+      color: $dl-on-accent;
       opacity: 0.8;
     }
   }
@@ -840,10 +840,10 @@
 /* Resources on a card: the bar in the resource's colour */
 
 .dl-attr--resource {
-  border-top: 2px solid var(--dl-resource-color, #{$r20-cyan});
+  border-top: 2px solid $r20-cyan;
 
   .dl-bar > span {
-    background: var(--dl-resource-color, #{$r20-cyan});
+    background: $r20-cyan;
   }
 }
 
@@ -889,7 +889,7 @@
 /* Regions */
 
 .dl-region {
-  border-left: 4px solid var(--dl-region-color, #{$r20-line});
+  border-left: 4px solid oklch(from var(--dl-region-color, #{$r20-line}) l 0 h);
 
   &.is-off {
     opacity: 0.6;
@@ -978,12 +978,12 @@
 /* A binding with neither a sound nor a macro */
 
 .dl-binding.is-empty {
-  border-color: #a8741a;
+  border-color: $r20-cyan-deep;
 }
 
 .dl-binding-warning {
   margin: 6px 0 0;
-  color: #d39b35;
+  color: $r20-cyan;
   font-size: 11px;
 }
 
@@ -1011,8 +1011,8 @@
     display: none;
   }
 
-  &--charge { border-left-color: #c8463f; }
-  &--resource { border-left-color: #3f7ccc; }
+  &--charge { border-left-color: $r20-danger; }
+  &--resource { border-left-color: $r20-cyan-deep; }
   &--attribute { border-left-color: $r20-cyan; }
   &--note { border-left-color: $r20-muted; }
 }
@@ -1046,7 +1046,7 @@
   margin-left: 4px;
   font-weight: 700;
 
-  &.is-up { color: #3fbf6f; }
+  &.is-up { color: $r20-cyan; }
   &.is-down { color: $r20-danger; }
 }
 
@@ -1176,7 +1176,7 @@
   font-size: 11px;
 
   &--cost {
-    color: #e3c56b;
+    color: $r20-cyan;
   }
 }
 
@@ -1232,18 +1232,18 @@
 }
 
 .dl-skill-chip--roll {
-  color: #e3c56b;
+  color: $r20-cyan;
 }
 
 .dl-skill-chip--outcome {
-  color: #b48ce0;
+  color: $r20-cyan;
 }
 
 // One outcome in the skill editor, its modifiers indented under it.
 .dl-skill-outcome {
   margin-bottom: 6px;
   padding: 6px 6px 0;
-  border-left: 2px solid #6c4f8f;
+  border-left: 2px solid $r20-cyan-deep;
 
   > .dl-button {
     margin-bottom: 6px;
@@ -1318,7 +1318,7 @@
   margin: 0 0 2px;
   padding: 4px 6px;
   border: 1px solid transparent;
-  border-left: 3px solid var(--dl-folder-color, transparent);
+  border-left: 3px solid oklch(from var(--dl-folder-color, transparent) l 0 h);
   border-radius: 4px;
   cursor: pointer;
 
@@ -1569,7 +1569,7 @@
 
     .dl-se-nav-label {
       text-decoration: line-through;
-      text-decoration-color: rgba($r20-muted, 0.6);
+      text-decoration-color: fade(muted, 0.6);
     }
   }
 }
@@ -1600,7 +1600,7 @@
   }
 
   &.is-note {
-    color: #e3c56b;
+    color: $r20-cyan;
   }
 }
 
@@ -1632,8 +1632,8 @@
   gap: 10px;
   margin: 0 0 14px;
   padding: 8px 12px;
-  background: rgba(#e3c56b, 0.1);
-  border: 1px solid rgba(#e3c56b, 0.45);
+  background: fade(accent, 0.1);
+  border: 1px solid fade(accent, 0.45);
   border-radius: 4px;
   color: $r20-text;
   font-size: 12px;
@@ -1720,7 +1720,7 @@
   }
 
   &.is-selected {
-    background: rgba($r20-cyan, 0.12);
+    background: fade(accent, 0.12);
     border-color: $r20-cyan;
     box-shadow: inset 0 0 0 1px $r20-cyan;
 
@@ -1762,8 +1762,8 @@
   flex: 0 0 22px;
   height: 22px;
   border-radius: 50%;
-  background: #6c4f8f;
-  color: #fff;
+  background: $r20-cyan-deep;
+  color: $dl-on-accent;
   font-size: 11px;
   font-weight: 700;
   line-height: 22px;
@@ -1782,8 +1782,8 @@
   border-radius: 4px;
 
   &.is-on {
-    background: rgba(#b48ce0, 0.07);
-    border-color: rgba(#b48ce0, 0.5);
+    background: fade(accent, 0.07);
+    border-color: fade(accent, 0.5);
     border-style: solid;
   }
 
@@ -1889,7 +1889,7 @@
     display: flex;
     gap: 8px;
     padding: 5px 0;
-    border-bottom: 1px solid rgba($r20-line, 0.5);
+    border-bottom: 1px solid fade(line, 0.5);
     font-size: 12px;
     line-height: 1.35;
 
@@ -1905,7 +1905,7 @@
       color: $r20-muted;
 
       > i {
-        color: #b48ce0;
+        color: $r20-cyan;
       }
     }
   }
@@ -1936,7 +1936,7 @@
   }
 
   &.is-note {
-    color: #e3c56b;
+    color: $r20-cyan;
   }
 }
 
@@ -1978,21 +1978,21 @@
   }
 
   &--passive {
-    color: #b48ce0;
+    color: $r20-cyan;
   }
 }
 
 .dl-skill-chip--condition {
-  color: #7fc7e8;
+  color: $r20-cyan;
 }
 
 // What a passive skill does (module/rules/passives.mjs).
 .dl-skill-chip--passive {
-  color: #8fd19e;
+  color: $r20-cyan;
 }
 
 .dl-se-passive {
-  border-left: 3px solid rgba(143, 209, 158, 0.6);
+  border-left: 3px solid fade(accent, 0.6);
 
   > .dl-hint {
     margin: 2px 0 6px;
@@ -2125,12 +2125,12 @@
   font-size: 11px;
 
   .is-combat {
-    color: #e0a03a;
+    color: $r20-cyan;
   }
 }
 
 .dl-em-token-count {
-  color: #b48ce0;
+  color: $r20-cyan;
 }
 
 .dl-em {
@@ -2174,7 +2174,7 @@
   font-size: 11px;
 
   &.is-combat {
-    color: #e0a03a;
+    color: $r20-cyan;
   }
 }
 
@@ -2214,7 +2214,7 @@
   }
 
   &.is-cooling {
-    border-color: rgba($r20-danger, 0.6);
+    border-color: fade(danger, 0.6);
   }
 }
 
@@ -2242,9 +2242,9 @@
 
 .dl-em-stacks {
   padding: 0 6px;
-  background: rgba(#b48ce0, 0.2);
+  background: fade(accent, 0.2);
   border-radius: 8px;
-  color: #d2b5f0;
+  color: $r20-muted;
   font-size: 11px;
 }
 
@@ -2262,7 +2262,7 @@
 }
 
 .dl-em-mods {
-  color: #b48ce0;
+  color: $r20-cyan;
 }
 
 .dl-em-field {
@@ -2448,11 +2448,11 @@
   }
 
   &.is-ready {
-    border-color: #3fa96b;
+    border-color: $r20-cyan;
 
     > i,
     strong {
-      color: #5cc98a;
+      color: $r20-cyan;
     }
   }
 
@@ -2466,11 +2466,11 @@
   }
 
   &.is-passive {
-    border-color: #b48ce0;
+    border-color: $r20-cyan;
 
     > i,
     strong {
-      color: #d2b5f0;
+      color: $r20-muted;
     }
   }
 }
@@ -2543,7 +2543,7 @@
 }
 
 .dl-sv-row.is-ok .dl-sv-row-state {
-  color: #5cc98a;
+  color: $r20-cyan;
 }
 
 .dl-sv-row.is-bad {
@@ -2569,7 +2569,7 @@
 
   > i {
     width: 28px;
-    color: #b48ce0;
+    color: $r20-cyan;
     font-size: 18px;
     text-align: center;
   }
@@ -2791,7 +2791,7 @@ button.dl-gp-status-row {
 }
 
 .dl-gp-pause.is-paused {
-  color: #e3c56b;
+  color: $r20-cyan;
 }
 
 .dl-gp-head {
@@ -2826,7 +2826,7 @@ button.dl-gp-status-row {
   margin: 0;
 
   &.is-edited {
-    border-left: 3px solid #e3c56b;
+    border-left: 3px solid $r20-cyan;
   }
 
   &.is-outdated,
@@ -2855,8 +2855,8 @@ button.dl-gp-status-row {
 .dl-gp-macro-state {
   font-size: 12px;
 
-  &.is-current { color: #3fbf6f; }
-  &.is-edited { color: #e3c56b; }
+  &.is-current { color: $r20-cyan; }
+  &.is-edited { color: $r20-cyan; }
   &.is-outdated,
   &.is-missing { color: $r20-danger; }
 }
@@ -2956,22 +2956,22 @@ button.dl-gp-status-row {
   }
 
   &.is-conflict {
-    border-color: #e3c56b;
+    border-color: $r20-cyan;
 
     > i {
-      color: #e3c56b;
+      color: $r20-cyan;
       font-size: 11px;
     }
   }
 }
 
 .dl-log-row--talent {
-  border-left-color: #b48ce0;
+  border-left-color: $r20-cyan;
 }
 
 .dl-log-kind-icon {
   margin-right: 2px;
-  color: #b48ce0;
+  color: $r20-cyan;
 }
 
 // A narrow panel: the pages as icons only.
@@ -3135,7 +3135,7 @@ button.dl-gp-status-row {
   margin: 0 0 4px;
   padding: 0;
   border: none;
-  color: var(--dl-group-color, #{$r20-muted});
+  color: $r20-muted;
   font-family: $font-primary;
   font-size: 12px;
   font-weight: 700;
@@ -3196,7 +3196,7 @@ button.dl-gp-status-row {
   }
 
   &--resource .dl-bar > span {
-    background: var(--dl-resource-color, #{$r20-cyan});
+    background: $r20-cyan;
   }
 }
 
@@ -3263,7 +3263,7 @@ input[type='text'].dl-grp-name {
   height: 32px;
   background: transparent;
   border-color: transparent;
-  color: #fff;
+  color: $r20-text;
   font-size: 17px;
   font-weight: 700;
 
@@ -3289,7 +3289,7 @@ input[type='text'].dl-grp-name {
 }
 
 .dl-grp-down {
-  background: rgba($r20-danger, 0.15);
+  background: fade(danger, 0.15);
   color: $r20-danger;
 }
 
@@ -3331,14 +3331,14 @@ input[type='text'].dl-grp-name {
   padding: 6px 8px;
   background: $r20-bg;
   border: 1px solid $r20-line;
-  border-top: 2px solid var(--dl-res-color, #{$r20-cyan});
+  border-top: 2px solid $r20-cyan;
   border-radius: 4px;
 
   .dl-bar {
     flex: 1 0 100%;
 
     > span {
-      background: var(--dl-res-color, #{$r20-cyan});
+      background: $r20-cyan;
     }
   }
 }
@@ -3375,11 +3375,11 @@ input[type='text'].dl-grp-name {
   padding: 6px 12px;
 
   & + .dl-grp-member {
-    border-top: 1px solid rgba($r20-line, 0.6);
+    border-top: 1px solid fade(line, 0.6);
   }
 
   &:hover {
-    background: rgba($r20-cyan, 0.05);
+    background: fade(accent, 0.05);
   }
 
   &.is-away .dl-grp-member-img {
@@ -3449,7 +3449,7 @@ input[type='text'].dl-grp-name {
   width: 62px;
 
   .dl-bar > span {
-    background: var(--dl-res-color, #{$r20-cyan});
+    background: $r20-cyan;
   }
 
   &.is-low .dl-grp-res-value {
@@ -3501,7 +3501,7 @@ input[type='text'].dl-grp-name {
   padding: 10px 0;
 
   & + .dl-set-row {
-    border-top: 1px solid rgba($r20-line, 0.6);
+    border-top: 1px solid fade(line, 0.6);
   }
 
   > select {
@@ -3585,7 +3585,7 @@ input[type='number'].dl-set-number {
     background: $r20-cyan-deep;
 
     &::after {
-      background: #fff;
+      background: $dl-on-accent;
       transform: translateX(18px);
     }
   }
@@ -3607,8 +3607,8 @@ input[type='number'].dl-set-number {
 .dl-sr-warn {
   margin: 0;
   padding: 6px 10px;
-  background: rgba($r20-danger, 0.12);
-  border: 1px solid rgba($r20-danger, 0.5);
+  background: fade(danger, 0.12);
+  border: 1px solid fade(danger, 0.5);
   border-radius: 4px;
   color: $r20-danger;
 }
@@ -3639,7 +3639,7 @@ input[type='number'].dl-set-number {
   gap: 6px;
   margin-top: 6px;
   padding-top: 8px;
-  border-top: 1px solid rgba($r20-line, 0.7);
+  border-top: 1px solid fade(line, 0.7);
 
   .dl-tag {
     margin: 0;
@@ -3648,12 +3648,12 @@ input[type='number'].dl-set-number {
 
 .dl-sr-tag {
   &.is-attack {
-    background: rgba(#e0a050, 0.18);
-    color: #f0b86a;
+    background: fade(accent, 0.18);
+    color: $r20-cyan;
   }
 
   &.is-hidden {
-    background: rgba(255, 255, 255, 0.06);
+    background: fade(text, 0.06);
     color: $r20-muted;
   }
 }
@@ -3678,7 +3678,7 @@ input[type='number'].dl-set-number {
   }
 
   &.is-attack {
-    border-left-color: #c98a3a;
+    border-left-color: $r20-cyan-deep;
   }
 
   &.is-hidden {
@@ -3687,7 +3687,7 @@ input[type='number'].dl-set-number {
     .dl-sr-attr-name {
       color: $r20-muted;
       text-decoration: line-through;
-      text-decoration-color: rgba($r20-muted, 0.5);
+      text-decoration-color: fade(muted, 0.5);
     }
   }
 
@@ -3754,12 +3754,12 @@ input[type='number'].dl-set-number {
 
   input[value='stat']:checked + span {
     background: $r20-cyan-deep;
-    color: #fff;
+    color: $dl-on-accent;
   }
 
   input[value='attack']:checked + span {
-    background: #9a6526;
-    color: #fff;
+    background: $r20-cyan-deep;
+    color: $dl-on-accent;
   }
 
   input[value='hidden']:checked + span {
@@ -3831,7 +3831,7 @@ input[type='number'].dl-set-number {
   border-radius: 4px;
 
   &.dl-sr-crit {
-    border-left-color: #3f9a4f;
+    border-left-color: $r20-cyan;
   }
 
   &.is-off > :not(.dl-sr-item-head) {
@@ -3936,12 +3936,12 @@ input[type='text'].dl-sr-item-name {
   align-items: start;
   gap: 8px;
   padding-top: 6px;
-  border-top: 1px dashed rgba($r20-line, 0.8);
+  border-top: 1px dashed fade(line, 0.8);
 }
 
 .dl-sr-crit-step {
   padding-top: 20px;
-  color: #6fc27c;
+  color: $r20-cyan;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -4051,7 +4051,7 @@ input[type='text'].dl-sr-item-name {
   max-height: 220px;
   padding: 8px 12px;
   overflow-y: auto;
-  background: linear-gradient(90deg, rgba($r20-cyan, 0.12), transparent 70%), $r20-panel;
+  background: linear-gradient(90deg, fade(accent, 0.12), transparent 70%), $r20-panel;
   border: 1px solid $r20-line;
   border-left: 3px solid $r20-cyan;
   border-radius: 4px;
@@ -4225,7 +4225,7 @@ input[type='text'].dl-sr-item-name {
   padding: 0;
   background: none;
   border: none;
-  color: var(--dl-folder-color, #{$r20-cyan});
+  color: oklch(from var(--dl-folder-color, #{$r20-cyan}) l 0 h);
   cursor: pointer;
 
   &:hover,
@@ -4359,7 +4359,7 @@ input[type='text'].dl-mus-folder-name {
     background: $r20-cyan-deep;
     border-color: $r20-cyan;
     box-shadow: none;
-    color: #fff;
+    color: $dl-on-accent;
     outline: none;
   }
 }
@@ -4368,7 +4368,7 @@ input[type='text'].dl-mus-folder-name {
 .dl-mus-track.is-playing .dl-mus-play-mini {
   background: $r20-cyan-deep;
   border-color: $r20-cyan;
-  color: #fff;
+  color: $dl-on-accent;
 }
 
 // The playlist picked.
@@ -4403,7 +4403,7 @@ input[type='text'].dl-mus-folder-name {
   background: $r20-cyan-deep;
   border: 1px solid $r20-cyan;
   border-radius: 50%;
-  color: #fff;
+  color: $dl-on-accent;
   font-size: 15px;
   cursor: pointer;
 
@@ -4426,7 +4426,7 @@ input[type='text'].dl-mus-title {
   height: 34px;
   background: transparent;
   border-color: transparent;
-  color: #fff;
+  color: $r20-text;
   font-size: 18px;
   font-weight: 700;
 
@@ -4515,7 +4515,7 @@ input[type='text'].dl-mus-title {
   border-radius: 4px;
 
   & + .dl-mus-track {
-    border-top-color: rgba($r20-line, 0.5);
+    border-top-color: fade(line, 0.5);
   }
 
   &:hover {
@@ -4523,8 +4523,8 @@ input[type='text'].dl-mus-title {
   }
 
   &.is-playing {
-    background: rgba($r20-cyan, 0.08);
-    border-color: rgba($r20-cyan, 0.4);
+    background: fade(accent, 0.08);
+    border-color: fade(accent, 0.4);
   }
 
   &.is-drop-target {

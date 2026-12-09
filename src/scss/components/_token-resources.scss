@@ -7,7 +7,7 @@
   gap: 6px;
   margin: 0 0 6px;
   padding: 6px 8px;
-  background: rgba($r20-bg, 0.92);
+  background: fade(bg, 0.92);
   border: 1px solid $r20-line;
   border-radius: 6px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -61,7 +61,7 @@
   padding: 4px 6px;
   background: $r20-panel;
   border: 1px solid $r20-line;
-  border-top: 2px solid var(--dl-tr-color, #{$r20-cyan});
+  border-top: 2px solid $r20-cyan;
   border-radius: 4px;
 }
 
@@ -92,7 +92,7 @@
     text-align: center;
 
     &:focus {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: $r20-cyan;
       outline: none;
     }
   }
@@ -120,7 +120,7 @@
 
     &:hover,
     &:focus-visible {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: $r20-cyan;
       box-shadow: none;
       outline: none;
     }
@@ -140,7 +140,7 @@
   > span {
     display: block;
     height: 100%;
-    background: var(--dl-tr-color, #{$r20-cyan});
+    background: $r20-cyan;
   }
 }
 
@@ -237,7 +237,7 @@
   &.is-active {
     background: $r20-cyan-deep;
     border-color: $r20-cyan;
-    color: #fff;
+    color: $dl-on-accent;
   }
 }
 
@@ -307,7 +307,7 @@
   background: $r20-cyan-deep;
   border: 1px solid $r20-cyan;
   border-radius: 3px;
-  color: #fff;
+  color: $dl-on-accent;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -328,7 +328,7 @@
   padding: 3px 6px;
   background: $r20-panel;
   border: 1px solid $r20-line;
-  border-left: 3px solid var(--dl-tr-color, #{$r20-cyan});
+  border-left: 3px solid $r20-cyan;
   border-radius: 4px;
 
   &.is-empty {
@@ -355,7 +355,7 @@
 
     &:hover,
     &:focus-visible {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: $r20-cyan;
       box-shadow: none;
       outline: none;
     }
@@ -364,7 +364,7 @@
 
 .dl-tc-icon {
   flex: 0 0 16px;
-  color: var(--dl-tr-color, #{$r20-cyan});
+  color: $r20-cyan;
   text-align: center;
 }
 

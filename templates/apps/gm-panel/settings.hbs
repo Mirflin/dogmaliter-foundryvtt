@@ -13,6 +13,34 @@
     <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.SettingsIntro'}}</p>
   </header>
 
+  {{!-- Office 37's look: module/helpers/theme.mjs --}}
+  <div class="dl-card dl-set-card">
+    <h3 class="dl-card-title"><i class="fa-solid fa-circle-half-stroke" inert></i> {{localize 'DOGMALITER.Theme.Title'}}</h3>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Theme.Setting'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Theme.SettingHint'}}</span>
+      </div>
+      <select data-change="setting" data-setting="uiTheme" aria-label="{{localize 'DOGMALITER.Theme.Setting'}}">
+        {{#each settings.uiTheme as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{localize c.label}}</option>{{/each}}
+      </select>
+    </div>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Theme.Mono'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Theme.MonoHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="monochromeFoundry" on=settings.monochromeFoundry}}
+    </div>
+    <div class="dl-set-row">
+      <div class="dl-set-text">
+        <span class="dl-set-name">{{localize 'DOGMALITER.Theme.Board'}}</span>
+        <span class="dl-hint">{{localize 'DOGMALITER.Theme.BoardHint'}}</span>
+      </div>
+      {{> dlSetSwitch setting="monochromeCanvas" on=settings.monochromeCanvas}}
+    </div>
+  </div>
+
   {{!-- Cursors: module/helpers/cursors.mjs --}}
   <div class="dl-card dl-set-card">
     <h3 class="dl-card-title"><i class="fa-solid fa-arrow-pointer" inert></i> {{localize 'DOGMALITER.Settings.Cursors'}}</h3>

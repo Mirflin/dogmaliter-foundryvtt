@@ -184,9 +184,24 @@ With several tokens selected they show the first and how many more there are.
 
 **Moving them**: each panel is dragged by its head (the name) and stays where it is dropped, floating over the screen; the skills panel is also **resized** by its bottom-right corner (the squares fill it, as many to a row as fit). A **double click** on the head puts a panel back in its place and size. Kept per user (the `hudLayout` setting), so it follows the player to another browser; `game.dogmaliter.resetHudLayout()` puts them all back.
 
+## Office 37: the look
+
+The system is drawn for **Office 37**: the hero sees in black and white only, and so does the table. No colour anywhere - a modern world of anomalies and the office that puts them down, printed like a manga page.
+
+- **A window is a panel**: a thick ink frame, a hard shadow, a black title strip with the stamp «37». Heads are condensed capitals (Oswald), numbers are typed (JetBrains Mono).
+- **Ink, not colour**: the picked page or option is inked over (negative), a hovered one gets screentone (dots), a dangerous button hatching, a hidden attribute a redaction bar. Health, mana and AP bars tell themselves apart by texture - solid, dots, hatching. Pictures in the windows are grey.
+- **Light or dark, per user** (GM panel -> Settings -> «Офис 37: вид», Foundry's settings, or the half-moon **Theme** button in the head of any system window): **Светлая** (paper) - black ink on white; **Тёмная** (ink) - black as the main colour, the same page in negative. The talent board is always the dark page.
+- **The character sheet is a clipboard**: a hardboard with a steel clip holds the case file - a stack of graph paper with binder holes, the side as a perforated tear-off strip, the pages as index tabs, the portrait as an ID photo under a paperclip, the name on label-maker tape, the «ОФИС 37» rubber stamp on each page, tape on the pictures.
+- **Pages turn**: on a worker's clipboard, going forward the old page curls up from its bottom edge into a shaded roll and rolls away over the clip (the roll thins out to nothing at the top); going back the new page unrolls down over the old one - 1.2 s. In an anomaly's file the old page catches fire in two places - at its bottom edge, then at a side - and burns away in 1 s: two ragged holes (shapes drawn anew each time, `burnBlob`) grow into each other, with a charred rim with glowing embers, a flickering white-hot edge, a scorch ahead of it, sparks, tumbling ash and smoke; a last scrap goes out with a fade (`_turnPage`, `_igniteLeaf`, `burnBlob` in `module/sheets/actor-sheet.mjs`; `--dl-fold`, `--dl-burn1`, `--dl-burn2` registered in `src/scss/global/_office37.scss`). Off with the system's "reduce motion" setting.
+- **Office worker or anomaly** (the actor's flag `dogmaliter.profile`: `staff` / `anomaly`; the GM clicks the badge under the name): a worker gets the clipboard; an anomaly - a person with powers - gets the subject's file: caution tape round the board, a black binder clip, the photo stapled on with corner marks and a flicker now and then, the name on white tape, dotted paper, the «АНОМАЛИЯ» stamp, pages that burn away. Players cannot switch it, so a hidden role stays hidden.
+- **Foundry in greys** (world, on by default): Foundry's own orange and other colours become greys, chat messages get the ink frame, token borders by disposition - white friendly, grey neutral, black hostile.
+- **Map in greys** (world, off by default): the map itself - scene art, tokens, lights - in greys, as the hero sees it.
+- **Roll cards in the chat**: the top face of a die is inked over, a 1 is struck out, the crit stamp is tilted - by classes (`dl-die is-max|is-min`, `dl-dist`, `dl-crit-mark`), so the cards follow the theme. A world macro edited by hand before this keeps its old inline colours; **Restore the original** on the Macros page updates it.
+- The default colours of resources, charges, attribute groups and talent trees are greys too; ones set by hand in a world stay as they are.
+
 ## Dialogs
 
-Every window that asks something - confirmations, the stat check and reaction, a skill's multiplier, giving a skill, importing a tree, a talent's options - is in the panels' dark colours and wider than Foundry's (520px): `module/helpers/dialogs.mjs` (`wait`, `confirm`, `prompt`, same options as Foundry's DialogV2), styles in `src/scss/components/_dialogs.scss`.
+Every window that asks something - confirmations, the stat check and reaction, a skill's multiplier, giving a skill, importing a tree, a talent's options - is in the panels' colours and wider than Foundry's (520px): `module/helpers/dialogs.mjs` (`wait`, `confirm`, `prompt`, same options as Foundry's DialogV2), styles in `src/scss/components/_dialogs.scss`.
 
 ## GM panel
 
@@ -291,7 +306,12 @@ A Region Behavior: draw a region, open its configuration -> **Behaviors** -> "+"
 | `templates/actor/actor-sheet.hbs` | the markup: the left side and the pages |
 | `module/documents/actor.mjs` | attribute storage (`attributeList`, `addAttribute`, `removeAttribute`), roll data, the name going on the tokens |
 | `module/helpers/fonts.mjs` | the editor's fonts |
-| `src/scss/components/_r20-sheet.scss` | the sheet's styles and colours (variables at the top) |
+| `module/helpers/theme.mjs` | Office 37's themes and greys: the Theme button in windows' heads, the `uiTheme`, `monochromeFoundry`, `monochromeCanvas` settings, the body classes, grey token borders |
+| `src/scss/utils/_office37.scss` | the palette (paper and ink), the fonts, the ink mixins (`fade`, `halftone`, `hatch`, `panel-shadow`, `stamp`, `redacted`) |
+| `src/scss/components/_office37-look.scss` | the look inside the system's windows: frames, heads, buttons, navigation, switches, bars |
+| `src/scss/components/_office37-clipboard.scss` | the character sheet as a clipboard, the anomaly's file, the page turning |
+| `src/scss/global/_office37.scss` | outside them: the chat's roll cards, Foundry in greys, the map in greys |
+| `src/scss/components/_r20-sheet.scss` | the sheet's styles |
 | `lang/en.json` | all sheet labels (`DOGMALITER.Sheet.*`) |
 
 Attributes are stored in `system.attributes`, keyed by a random id so a rename never moves the data: `{ "k3Jd9...": { "name": "Hit Points", "value": "22", "max": "30" } }`. Values are stored as text; a numeric one becomes a number in roll data. The description is HTML in `system.biography`.

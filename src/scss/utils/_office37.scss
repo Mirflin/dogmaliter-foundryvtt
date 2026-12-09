@@ -1,0 +1,137 @@
+// ================================================================
+//  Office 37 - the palette and the ink.
+// ================================================================
+//
+// The hero of Office 37 sees the world in black and white only, so the
+// system does too: paper, ink and greys - not one hue. What colour used to
+// tell (on, off, danger, chosen) is told the way a manga page does it:
+// solid ink, a screentone (halftone dots), hatching, a strike, a redaction
+// bar.
+//
+// Two themes, one per user (the `uiTheme` setting, module/helpers/theme.mjs):
+//   paper  (default) - a printed page: white paper, black ink;
+//   ink    (body.dl-theme-ink) - the page in negative, for the dark.
+// Every colour below is a CSS custom property, so the theme switches
+// without a reload; the Sass names ($r20-*, from the sheet's first palette)
+// stay and point at them.
+//
+//   --dl-bg          window ground
+//   --dl-panel       cards, fields - the paper itself
+//   --dl-panel-2     toolbars, table heads, hover
+//   --dl-line        thin rules
+//   --dl-ink         strong lines: frames, title bars
+//   --dl-on-ink      text on --dl-ink
+//   --dl-text        text
+//   --dl-muted       quiet text
+//   --dl-accent      what is on / chosen / a link: the strongest ink
+//   --dl-accent-deep filled buttons, selections
+//   --dl-on-accent   text on them
+//   --dl-accent-soft a faint wash of ink (tags)
+//   --dl-danger      what destroys (always also marked by hatching)
+//   --dl-tone        screentone dots
+//   --dl-shadow      the hard drop shadow of a panel
+//   --dl-board       the clipboard under the character sheet's paper
+
+// ---------------- The two themes ----------------
+
+@mixin office37-paper {
+  --dl-bg: #ececea;
+  --dl-panel: #fafaf9;
+  --dl-panel-2: #dedede;
+  --dl-line: #a9a9a9;
+  --dl-ink: #121212;
+  --dl-on-ink: #f6f6f6;
+  --dl-text: #151515;
+  --dl-muted: #5e5e5e;
+  --dl-accent: #0d0d0d;
+  --dl-accent-deep: #161616;
+  --dl-on-accent: #fafafa;
+  --dl-accent-soft: rgba(0, 0, 0, 0.09);
+  --dl-danger: #2a2a2a;
+  --dl-tone: rgba(0, 0, 0, 0.32);
+  --dl-shadow: rgba(0, 0, 0, 0.9);
+  --dl-board: #3b3b39;
+}
+
+@mixin office37-ink {
+  --dl-bg: #101010;
+  --dl-panel: #181818;
+  --dl-panel-2: #262626;
+  --dl-line: #474747;
+  --dl-ink: #e9e9e9;
+  --dl-on-ink: #0e0e0e;
+  --dl-text: #e8e8e8;
+  --dl-muted: #9b9b9b;
+  --dl-accent: #f4f4f4;
+  --dl-accent-deep: #ececec;
+  --dl-on-accent: #0e0e0e;
+  --dl-accent-soft: rgba(255, 255, 255, 0.1);
+  --dl-danger: #d6d6d6;
+  --dl-tone: rgba(255, 255, 255, 0.28);
+  --dl-shadow: rgba(0, 0, 0, 0.95);
+  --dl-board: #4a4a48;
+}
+
+// ---------------- The Sass names ----------------
+
+$r20-bg: var(--dl-bg);
+$r20-panel: var(--dl-panel);
+$r20-panel-2: var(--dl-panel-2);
+$r20-line: var(--dl-line);
+$r20-text: var(--dl-text);
+$r20-muted: var(--dl-muted);
+$r20-cyan: var(--dl-accent);
+$r20-cyan-deep: var(--dl-accent-deep);
+$r20-cyan-soft: var(--dl-accent-soft);
+$r20-danger: var(--dl-danger);
+
+$dl-ink: var(--dl-ink);
+$dl-on-ink: var(--dl-on-ink);
+$dl-on-accent: var(--dl-on-accent);
+$dl-tone: var(--dl-tone);
+$dl-shadow: var(--dl-shadow);
+
+// The letters: stamped heads, typed numbers, a printed serif for names.
+$font-display: 'Oswald', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+$font-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
+$font-serif: 'PT Serif', 'Times New Roman', serif;
+
+/// A palette colour at some strength: fade(line, 0.5) - half the line colour.
+@function fade($name, $alpha) {
+  @return color-mix(in srgb, var(--dl-#{$name}) #{$alpha * 100%}, transparent);
+}
+
+// ---------------- The ink ----------------
+
+/// Screentone: a grid of dots in the tone colour.
+@mixin halftone($step: 5px, $dot: 0.9px, $color: var(--dl-tone)) {
+  background-image: radial-gradient(circle, #{$color} #{$dot}, transparent #{$dot + 0.35px});
+  background-size: $step $step;
+}
+
+/// Hatching: diagonal strokes.
+@mixin hatch($color: var(--dl-tone), $gap: 6px, $width: 1.5px) {
+  background-image: repeating-linear-gradient(-45deg, #{$color} 0 #{$width}, transparent #{$width} #{$gap});
+}
+
+/// The hard shadow a manga panel throws.
+@mixin panel-shadow($x: 5px, $y: 5px) {
+  box-shadow: $x $y 0 var(--dl-shadow);
+}
+
+/// A stamped label: condensed capitals, spaced.
+@mixin stamp($size: 12px) {
+  font-family: $font-display;
+  font-size: $size;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/// A redaction bar: the text inked over, still readable in negative.
+@mixin redacted {
+  padding: 0 4px;
+  background: var(--dl-ink);
+  color: var(--dl-on-ink);
+  text-decoration: none;
+}

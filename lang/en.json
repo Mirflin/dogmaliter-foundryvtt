@@ -19,6 +19,11 @@
       "Inactive": "Inactive Effects"
     },
     "Sheet": {
+      "ProfileStaff": "Staff · Office 37",
+      "ProfileAnomaly": "Anomaly · subject",
+      "ProfileSwitch": "GM only: office worker or anomaly - changes the sheet's look",
+      "StampStaff": "OFFICE 37",
+      "StampAnomaly": "ANOMALY",
       "NamePlaceholder": "Character name",
       "TabMain": "Main",
       "TabAttributes": "Attributes",
@@ -1384,6 +1389,19 @@
       "Imported": "Tracks added to \"{name}\": {count}.",
       "FolderEmpty": "The folder {path} has no audio files (or all are in the playlist already).",
       "Moved": "The track \"{name}\" moved to \"{to}\"."
+    },
+    "Theme": {
+      "Title": "Office 37: look",
+      "Setting": "Theme: light or dark",
+      "SettingHint": "Yours only. \"Light\" - black ink on white paper, a manga page; \"Dark\" - black as the main colour, the same page in negative. Also flipped by the half-moon button in any system window's head.",
+      "Paper": "Light (paper)",
+      "Ink": "Dark (ink)",
+      "Mono": "Black and white Foundry interface",
+      "MonoHint": "For the whole world: Foundry's own orange and other colours turn grey; token borders on the map by disposition - white (friendly), grey (neutral), black (hostile).",
+      "Board": "Map in greys",
+      "BoardHint": "For the whole world: the map itself - the scene's art, tokens, lights - as the hero sees it. Windows and interface stay as they are.",
+      "Toggle": "Light / dark theme",
+      "Short": "Theme"
     }
   },
   "TYPES": {

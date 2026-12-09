@@ -1,0 +1,830 @@
+// ================================================================
+//  Office 37: the character sheet is a clipboard.
+//  A hardboard with a steel clip on top holds the case file: a stack of
+//  paper with binder holes down the left, the side as a tear-off strip,
+//  the pages as index tabs, an ID photo under a paperclip, the name on a
+//  label-maker tape, graph paper under the page, the office's rubber stamp
+//  on each page's head, tape on the pictures.
+//  Greys only; the steel and the board keep their greys in both themes.
+// ================================================================
+
+$clip-steel: linear-gradient(180deg, #e6e6e6 0%, #b9b9b9 38%, #8d8d8d 62%, #c9c9c9 100%);
+
+// ---------------- The board ----------------
+
+&.r20-sheet .window-content {
+  position: relative;
+  padding: 30px 22px 16px 16px;
+  background-color: var(--dl-board);
+  // Hardboard: fine fibres and a darker edge.
+  background-image:
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.35) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 7px);
+  overflow: hidden;
+
+  // The steel clip, over the paper's top edge.
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: 3;
+    top: 5px;
+    left: 50%;
+    width: 190px;
+    height: 36px;
+    transform: translateX(-50%);
+    background:
+      radial-gradient(circle at 16px 18px, #5a5a5a 0 3px, #f0f0f0 3.5px 4.5px, transparent 5px),
+      radial-gradient(circle at calc(100% - 16px) 18px, #5a5a5a 0 3px, #f0f0f0 3.5px 4.5px, transparent 5px),
+      $clip-steel;
+    border: 1px solid #4a4a4a;
+    border-radius: 8px 8px 4px 4px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+      0 4px 6px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+
+  // Its lever: a bent wire loop above the clip.
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 4;
+    top: 1px;
+    left: 50%;
+    width: 76px;
+    height: 18px;
+    transform: translateX(-50%);
+    border: 4px solid #9a9a9a;
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 -1px 0 #4a4a4a;
+    pointer-events: none;
+  }
+}
+
+// ---------------- The paper ----------------
+
+.r20 {
+  position: relative;
+  z-index: 1;
+  padding-left: 26px;
+  background-color: $r20-panel;
+  // Binder holes down the left margin, showing the board through.
+  background-image: radial-gradient(
+    circle at 13px 50%,
+    var(--dl-board) 0 6px,
+    fade(line, 0.9) 6.5px 7.5px,
+    transparent 8px
+  );
+  background-repeat: repeat-y;
+  background-size: 26px 110px;
+  background-position: 0 20px;
+  // The sheets under the top one, and the stack's shadow on the board.
+  box-shadow:
+    3px 3px 0 -1px $r20-panel,
+    3px 3px 0 0 $r20-line,
+    6px 6px 0 -1px $r20-panel,
+    6px 6px 0 0 $r20-line,
+    8px 12px 18px rgba(0, 0, 0, 0.5);
+}
+
+// The side: a tear-off strip, perforated along its edge.
+.r20-side {
+  background: $r20-panel;
+  border-right: 2px dashed fade(line, 0.9);
+}
+
+// The page: graph paper.
+.r20-body {
+  padding-top: 26px;
+  background-image:
+    linear-gradient(fade(line, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, fade(line, 0.22) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-attachment: local;
+}
+
+// ---------------- Who: an ID photo, a paperclip, a label tape ----------------
+
+.r20-side-who {
+  position: relative;
+  padding-top: 18px;
+  border-bottom: 1px dashed fade(line, 0.9);
+
+  // The paperclip holding the photo: two wire loops.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    left: calc(50% + 28px);
+    border: 2.5px solid #8f8f8f;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: 4px;
+    width: 14px;
+    height: 46px;
+    border-radius: 7px;
+    transform: rotate(10deg);
+    box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  &::after {
+    top: 10px;
+    width: 8px;
+    height: 30px;
+    margin-left: 3px;
+    border-radius: 4px;
+    border-top-color: transparent;
+    transform: rotate(10deg);
+  }
+}
+
+.r20-side-portrait {
+  width: 96px;
+  height: 112px;
+  padding: 5px 5px 18px;
+  // The photo's grey backdrop inside a white print border.
+  background: linear-gradient(#bdbdba, #9d9d9a) content-box, #fbfbfa;
+  border: 1px solid #b5b5b5;
+  border-radius: 0;
+  box-shadow: 2px 3px 0 fade(ink, 0.25);
+  transform: rotate(-2.5deg);
+  filter: grayscale(1) contrast(1.1);
+}
+
+// The name: embossed letters on black label-maker tape.
+.r20 .r20-side-who input.r20-name {
+  width: auto;
+  max-width: 100%;
+  field-sizing: content;
+  min-width: 90px;
+  height: auto;
+  margin-top: 4px;
+  padding: 3px 12px;
+  background: #151515;
+  border: none;
+  border-radius: 2px;
+  color: #f2f2f2;
+  font-family: $font-mono;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 -1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 1px 2px 0 fade(ink, 0.3);
+  transform: rotate(-1deg);
+
+  &:hover,
+  &:focus {
+    background: #222;
+    outline: 1px dashed fade(ink, 0.6);
+    outline-offset: 2px;
+  }
+
+  &::placeholder {
+    color: #8a8a8a;
+  }
+}
+
+.r20-side-owner {
+  font-family: $font-mono;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.r20-resources {
+  border-bottom: 1px dashed fade(line, 0.9);
+}
+
+.r20-resource {
+  border-left-width: 1px;
+  border-radius: 0;
+  background: $r20-panel;
+  border-color: $dl-ink;
+}
+
+// ---------------- The pages: index tabs ----------------
+// The picked one is cut like a divider's tab, pointing at its page.
+
+.r20-nav-item.active,
+.r20-nav-item.active:hover {
+  padding-right: 16px;
+  box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
+}
+
+.r20-side-actions {
+  border-top: 1px dashed fade(line, 0.9);
+}
+
+// ---------------- The page's head: the office's rubber stamp ----------------
+
+.r20-page-head {
+  position: relative;
+  padding-right: 150px;
+
+  &::after {
+    // The word comes from the sheet (actor-sheet.mjs, _applyProfile), in the user's language.
+    content: var(--dl-stamp, 'ОФИС 37');
+    position: absolute;
+    top: -6px;
+    right: 6px;
+    padding: 2px 10px;
+    border: 3px double fade(ink, 0.55);
+    color: fade(ink, 0.55);
+    font-family: $font-display;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    transform: rotate(-7deg);
+    // Worn ink: the stamp did not print evenly.
+    mask-image: radial-gradient(circle at 30% 60%, #000 55%, rgba(0, 0, 0, 0.55) 100%);
+    pointer-events: none;
+  }
+}
+
+// ---------------- Pictures: taped to the page ----------------
+
+.r20-image {
+  border-radius: 0;
+  border-color: $dl-ink;
+}
+
+.r20-image-frame::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: -9px;
+  left: 50%;
+  width: 72px;
+  height: 18px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(190, 190, 185, 0.55);
+  border-left: 1px dashed rgba(0, 0, 0, 0.15);
+  border-right: 1px dashed rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+// ---------------- Whose file: the badge under the name ----------------
+
+.r20-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  margin: 2px 0 0;
+  padding: 1px 8px;
+  background: none;
+  border: 1px solid $dl-ink;
+  border-radius: 0;
+  color: $r20-text;
+  font-family: $font-mono;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+button.r20-profile {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: $dl-ink;
+    color: $dl-on-ink;
+    box-shadow: none;
+    outline: none;
+  }
+}
+
+// ---------------- Turning the pages ----------------
+// actor-sheet.mjs (_turnPage) lays copies of the pages over the page area.
+// --dl-fold and --dl-burn are registered in global/_office37.scss, so they
+// animate smoothly.
+
+.dl-leaf {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.dl-leaf--under {
+  z-index: 4;
+}
+
+.dl-leaf-page {
+  position: absolute;
+  inset: 0;
+}
+
+.dl-leaf-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 26px 20px 24px;
+  background-color: $r20-panel;
+  background-image:
+    linear-gradient(fade(line, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, fade(line, 0.22) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+// ---- The clipboard: the page curls up from the bottom and rolls away ----
+// --dl-fold 0 -> 1: the fold line climbs from the bottom edge to the top.
+// Under it the page is gone; on it, a roll of paper (its back, shaded
+// round), which grows at first and thins out to nothing at the top - no
+// hard stop. Back: the same, played backwards - the page unrolls down.
+
+.dl-leaf--out,
+.dl-leaf--in {
+  animation: dl-curl 1200ms cubic-bezier(0.42, 0.05, 0.3, 1) both;
+
+  .dl-leaf-page {
+    clip-path: inset(0 0 calc(var(--dl-fold) * 100%) 0);
+  }
+}
+
+.dl-leaf--in {
+  animation-direction: reverse;
+}
+
+.dl-leaf-roll {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: calc(var(--dl-fold) * 100%);
+  height: calc(min(var(--dl-fold) * 0.8, (1 - var(--dl-fold)) * 0.8, 0.11) * 100%);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--dl-panel) 62%, #000) 0%,
+    color-mix(in srgb, var(--dl-panel) 72%, #fff) 28%,
+    var(--dl-panel) 52%,
+    color-mix(in srgb, var(--dl-panel) 80%, #000) 82%,
+    color-mix(in srgb, var(--dl-panel) 55%, #000) 100%
+  );
+  border-radius: 0 0 50% 50% / 0 0 18% 18%;
+  // The roll's shadow on the page under it, and a softer one on the flat page above.
+  box-shadow:
+    0 12px 16px -6px rgba(0, 0, 0, 0.45),
+    0 -4px 8px -4px rgba(0, 0, 0, 0.3);
+}
+
+@keyframes dl-curl {
+  from {
+    --dl-fold: 0;
+  }
+
+  to {
+    --dl-fold: 1;
+  }
+}
+
+// ---- The anomaly's file: the page burns away (1 s) ----
+// Two fires (actor-sheet.mjs, _igniteLeaf): one along the bottom edge, one
+// at a side a moment later. Each is a ragged blob (--dl-blob1/2, drawn by
+// burnBlob) growing from where it caught; the page is cut away inside both.
+// Round the holes: a scorch, a charred rim following the ragged edge with
+// embers glowing in it, a white-hot flickering line at the burning edge, a
+// white glow. Sparks, ash and smoke are elements born on the edge.
+
+
+// Fire $n's blob: its size and place, plus $plus (a rim of the same width
+// whatever the size; it grows in with the first moments of the fire).
+@function burn-size($n, $plus: 0px) {
+  $s: calc(var(--dl-burn#{$n}) * var(--dl-bmax#{$n}) + min(1, var(--dl-burn#{$n}) * 30) * #{$plus});
+  @return $s $s;
+}
+
+@function burn-pos($n, $plus: 0px) {
+  $half: calc(var(--dl-burn#{$n}) * var(--dl-bmax#{$n}) * 0.5 + min(1, var(--dl-burn#{$n}) * 30) * #{$plus * 0.5});
+  @return calc(var(--dl-bx#{$n}) - #{$half}) calc(var(--dl-by#{$n}) - #{$half});
+}
+
+/// Everything but fire $n's hole.
+@mixin burn-cut($n) {
+  position: absolute;
+  inset: 0;
+  mask-image: var(--dl-blob#{$n}), linear-gradient(#000, #000);
+  mask-size: burn-size($n), 100% 100%;
+  mask-position: burn-pos($n), 0 0;
+  mask-repeat: no-repeat;
+  mask-composite: exclude;
+}
+
+/// Fire $n's blob grown by $plus (cut by the holes above it, it is a rim).
+@mixin burn-fill($n, $plus) {
+  position: absolute;
+  inset: 0;
+  mask-image: var(--dl-blob#{$n});
+  mask-size: burn-size($n, $plus);
+  mask-position: burn-pos($n, $plus);
+  mask-repeat: no-repeat;
+}
+
+.dl-leaf--burn {
+  animation: dl-burn 1000ms cubic-bezier(0.45, 0, 0.55, 1) both;
+
+  // The last scraps (a far corner) go out instead of vanishing at the end.
+  .dl-leaf-page,
+  .dl-leaf-scorch-wrap,
+  .dl-leaf-edge-wrap {
+    animation: dl-burn-last 1000ms linear both;
+  }
+
+  .dl-leaf-page {
+    @include burn-cut(1);
+  }
+
+  .dl-leaf-sheet {
+    @include burn-cut(2);
+  }
+}
+
+.dl-burn-cut1 {
+  @include burn-cut(1);
+}
+
+.dl-burn-cut2 {
+  @include burn-cut(2);
+}
+
+// Scorch: the paper greying just ahead of the flame.
+.dl-leaf-scorch-wrap {
+  position: absolute;
+  inset: 0;
+  filter: blur(6px);
+}
+
+.dl-leaf-scorch {
+  background: fade(ink, 0.36);
+
+  &.is-1 {
+    @include burn-fill(1, 150px);
+  }
+
+  &.is-2 {
+    @include burn-fill(2, 110px);
+  }
+}
+
+// The rims and their glow (the glow is outside the cuts: it lights the
+// new page through the hole too).
+.dl-leaf-edge-wrap {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 9px rgba(255, 255, 255, 0.5));
+}
+
+// Charred paper, embers still glowing in it.
+.dl-leaf-char {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0.7px, transparent 1.4px) 0 0 / 7px 9px,
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0.6px, transparent 1.2px) 3px 4px / 11px 8px,
+    #0b0b0b;
+  animation: dl-burn-embers 180ms steps(2) infinite;
+
+  &.is-1 {
+    @include burn-fill(1, 36px);
+  }
+
+  &.is-2 {
+    @include burn-fill(2, 30px);
+  }
+}
+
+// The line burning right now.
+.dl-leaf-hot {
+  background: #fff;
+  animation: dl-burn-flicker 90ms steps(2) infinite;
+
+  &.is-1 {
+    @include burn-fill(1, 7px);
+  }
+
+  &.is-2 {
+    @include burn-fill(2, 6px);
+  }
+}
+
+.dl-leaf-sparks {
+  position: absolute;
+  inset: 0;
+}
+
+.dl-fx {
+  position: absolute;
+  width: var(--dl-size);
+  height: var(--dl-size);
+  margin: calc(var(--dl-size) / -2) 0 0 calc(var(--dl-size) / -2);
+  opacity: 0;
+  pointer-events: none;
+  animation-fill-mode: both;
+  animation-timing-function: ease-out;
+}
+
+.dl-fx--spark {
+  z-index: 3;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.85), 0 0 6px 1px rgba(255, 255, 255, 0.9);
+  animation-name: dl-fx-rise;
+}
+
+.dl-fx--ash {
+  z-index: 2;
+  background: #262626;
+  border-radius: 1px 4px 1px 3px;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3);
+  animation-name: dl-fx-ash;
+}
+
+.dl-fx--smoke {
+  z-index: 1;
+  background: radial-gradient(circle, fade(ink, 0.3) 0, fade(ink, 0.12) 40%, transparent 68%);
+  border-radius: 50%;
+  filter: blur(3px);
+  animation-name: dl-fx-smoke;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+}
+
+@keyframes dl-burn {
+  0% {
+    --dl-burn1: 0;
+    --dl-burn2: 0;
+  }
+
+  15% {
+    --dl-burn2: 0;
+  }
+
+  100% {
+    --dl-burn1: 1;
+    --dl-burn2: 1;
+  }
+}
+
+@keyframes dl-burn-last {
+  0%,
+  80% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes dl-burn-flicker {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.7;
+  }
+}
+
+@keyframes dl-burn-embers {
+  from {
+    background-position: 0 0, 3px 4px, 0 0;
+  }
+
+  to {
+    background-position: 2px 1px, 0 6px, 0 0;
+  }
+}
+
+@keyframes dl-fx-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dl-dx), var(--dl-rise)) scale(0.3);
+  }
+}
+
+@keyframes dl-fx-ash {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate3d(1, 0.6, 0.2, 0deg);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dl-dx), var(--dl-rise)) rotate3d(1, 0.6, 0.2, var(--dl-spin));
+  }
+}
+
+@keyframes dl-fx-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+
+  30% {
+    opacity: 0.8;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dl-dx), var(--dl-rise)) scale(1.7);
+  }
+}
+
+// ================================================================
+//  The anomaly's file: the same paper, another folder.
+//  Caution tape round the board, a black binder clip instead of the steel
+//  one, the photo stapled on and flickering, the name on white tape, dotted
+//  paper, the «АНОМАЛИЯ» stamp, pages that turn sideways.
+// ================================================================
+
+&.dl-anomaly.r20-sheet .window-content {
+  padding: 26px 22px 14px 14px;
+  background-color: #1b1b1b;
+  border: 9px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #111 0 12px, #d9d9d6 12px 24px) 9;
+
+  // A black binder clip.
+  &::before {
+    top: 4px;
+    width: 120px;
+    height: 30px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0 2px, transparent 2px),
+      linear-gradient(180deg, #3a3a3a 0%, #111 55%, #050505 100%);
+    border: 1px solid #000;
+    border-radius: 3px 3px 10px 10px;
+  }
+
+  // Its two wire handles, folded back.
+  &::after {
+    top: -3px;
+    width: 100px;
+    height: 16px;
+    border: 3px solid #b8b8b8;
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    box-shadow: inset 0 0 0 3px transparent, 0 -1px 0 #333;
+    background: linear-gradient(90deg, transparent 0 22px, #b8b8b8 22px 25px, transparent 25px calc(100% - 25px), #b8b8b8 calc(100% - 25px) calc(100% - 22px), transparent calc(100% - 22px));
+  }
+}
+
+&.dl-anomaly {
+  // Dotted paper instead of squares.
+  .r20-body,
+  .dl-leaf-sheet {
+    background-image: radial-gradient(circle, fade(line, 0.55) 0.9px, transparent 1.3px);
+    background-size: 16px 16px;
+  }
+
+  // The photo: stapled on, high contrast, corner marks, a flicker now and then.
+  .r20-side-who {
+    &::before,
+    &::after {
+      top: 14px;
+      width: 18px;
+      height: 4px;
+      border: none;
+      border-radius: 1px;
+      background: linear-gradient(180deg, #e0e0e0, #7a7a7a);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    &::before {
+      left: calc(50% - 40px);
+      transform: rotate(-4deg);
+    }
+
+    &::after {
+      left: calc(50% + 22px);
+      margin-left: 0;
+      transform: rotate(3deg);
+    }
+  }
+
+  .r20-side-portrait {
+    padding: 6px;
+    background:
+      linear-gradient($dl-ink, $dl-ink) top left / 14px 2px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) top left / 2px 14px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) top right / 14px 2px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) top right / 2px 14px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) bottom left / 14px 2px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) bottom left / 2px 14px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) bottom right / 14px 2px no-repeat,
+      linear-gradient($dl-ink, $dl-ink) bottom right / 2px 14px no-repeat,
+      linear-gradient(#8a8a87, #5a5a58) content-box,
+      $r20-panel;
+    border: none;
+    box-shadow: none;
+    transform: rotate(1.5deg);
+    filter: grayscale(1) contrast(1.45) brightness(0.95);
+    animation: dl-anomaly-flicker 7s steps(1) infinite;
+  }
+
+  // The name: black letters on white tape.
+  .r20 .r20-side-who input.r20-name {
+    background: #f0f0ee;
+    color: #111;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8), 0 -1px 0 rgba(0, 0, 0, 0.2);
+    box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+    transform: rotate(1deg);
+
+    &:hover,
+    &:focus {
+      background: #fff;
+    }
+  }
+
+  .r20-profile {
+    background: $dl-ink;
+    color: $dl-on-ink;
+  }
+
+  // The stamp: heavier, more crooked.
+  .r20-page-head::after {
+    border: 3px solid fade(ink, 0.65);
+    color: fade(ink, 0.65);
+    font-size: 19px;
+    transform: rotate(-10deg);
+  }
+
+  // The picked page: tape stripes instead of solid ink.
+  .r20-nav-item.active,
+  .r20-nav-item.active:hover {
+    background: repeating-linear-gradient(-45deg, $dl-ink 0 8px, fade(ink, 0.82) 8px 16px);
+  }
+}
+
+// Now and then the photo jumps, as if the camera could not hold it.
+@keyframes dl-anomaly-flicker {
+  0%,
+  91%,
+  100% {
+    transform: rotate(1.5deg);
+    clip-path: none;
+  }
+
+  92% {
+    transform: rotate(1.5deg) translateX(-3px);
+    clip-path: inset(0 0 55% 0);
+  }
+
+  93% {
+    transform: rotate(1.5deg) translateX(4px);
+    clip-path: inset(40% 0 0 0);
+  }
+
+  94% {
+    transform: rotate(1.5deg) translateX(-1px) skewX(-6deg);
+    clip-path: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  &.dl-anomaly .r20-side-portrait {
+    animation: none;
+  }
+}
+
+// ---------------- Narrow: no room for the stamp ----------------
+
+@container r20-sheet (max-width: 640px) {
+  .r20-page-head {
+    padding-right: 0;
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .r20-side-who::before,
+  .r20-side-who::after {
+    display: none;
+  }
+}

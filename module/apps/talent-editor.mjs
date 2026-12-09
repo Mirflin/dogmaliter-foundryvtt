@@ -294,7 +294,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
         fromName: this.#nodeName(target.from),
         toName: this.#nodeName(target.to),
         fromMaxRank,
-        lineColor: target.color || tree.lineColor || '#c9a54a',
+        lineColor: target.color || tree.lineColor || '#d0d0d0',
         styleChoices: LINK_STYLES,
         dashChoices: LINK_DASHES,
         opChoices: CONFIG.DOGMALITER.requirementOps,

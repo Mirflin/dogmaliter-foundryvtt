@@ -85,7 +85,7 @@ export class TalentCanvas {
     const style = this.stage.style;
     style.setProperty('--dl-tt-accent', tree.accent);
     style.setProperty('--dl-tt-line', tree.lineColor);
-    style.setProperty('--dl-tt-bg', tree.bgColor || '#14181b');
+    style.setProperty('--dl-tt-bg', tree.bgColor || '#121212');
     style.backgroundImage = tree.img ? `url("${tree.img.replace(/"/g, '%22')}")` : '';
     this.stage.classList.toggle('has-image', !!tree.img);
     this.stage.classList.toggle('show-grid', !!decor.grid);

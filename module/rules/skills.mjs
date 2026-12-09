@@ -501,10 +501,10 @@ function passiveNote(bonus, escape) {
   return `${amount} (${bonus.sources.map((source) => escape(source.name)).join(', ')})`;
 }
 
-/** A die's value coloured as the stat check macro does: its top face green, 1 red. */
+/** A die's value marked as the stat check macro does: its top face, and 1 (styled by .dl-die). */
 function dieSpan(value, faces) {
-  const color = value >= faces ? 'color: green;' : value <= 1 ? 'color: red;' : '';
-  return `<span style="${color}">${value}</span>`;
+  const mark = value >= faces ? ' is-max' : value <= 1 ? ' is-min' : '';
+  return `<span class="dl-die${mark}">${value}</span>`;
 }
 
 /** The skill's roll in the card: its formula with the dice that came up, the total, then the details. */
@@ -530,12 +530,12 @@ function skillRollCard(roll, formula, multiplier, escape, t, line) {
 
 /** The stat check's part of the chat card, as the stat check macro shows it. */
 function statCard(check, escape, t, line) {
-  const color = check.die >= 20 ? 'color: green;' : check.die <= 1 ? 'color: red;' : 'color: black;';
+  const mark = check.die >= 20 ? 'dl-die is-max' : check.die <= 1 ? 'dl-die is-min' : 'dl-die';
   return `
     ${line(t('DOGMALITER.SkillCard.StatCheck'), `${escape(check.name)} (${check.value})`)}
     <div class="dice-result">
-      <div class="dice-formula">( (<span style="${color}"> ${check.die} </span> + ${check.multiplier} ) / 10 ) × ${check.value}</div>
-      <h4 class="dice-total"><span style="${color}">${check.result}</span></h4>
+      <div class="dice-formula">( (<span class="${mark}">${check.die}</span> + ${check.multiplier} ) / 10 ) × ${check.value}</div>
+      <h4 class="dice-total"><span class="${mark}">${check.result}</span></h4>
     </div>
     ${line(t('DOGMALITER.SkillCard.StatDie'), check.die)}
     ${line(t('DOGMALITER.SkillCard.StatMultiplierLine'), check.multiplier)}`;

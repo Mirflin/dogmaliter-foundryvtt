@@ -11,6 +11,16 @@
       <input class="r20-name" name="name" type="text" value="{{actor.name}}"
              placeholder="{{localize 'DOGMALITER.Sheet.NamePlaceholder'}}" spellcheck="false" aria-label="{{localize 'DOGMALITER.Sheet.NamePlaceholder'}}"/>
       {{#if owners}}<span class="r20-side-owner"><i class="fas fa-user" inert></i> {{owners}}</span>{{/if}}
+      {{!-- Office 37: whose file this is - an office worker's or an anomaly's.
+            The GM switches it with a click. --}}
+      {{#if canSetProfile}}
+        <button type="button" class="r20-profile" data-action="profile-toggle" data-tooltip="{{localize 'DOGMALITER.Sheet.ProfileSwitch'}}">
+      {{else}}
+        <span class="r20-profile">
+      {{/if}}
+          <i class="fas {{#if isAnomaly}}fa-eye{{else}}fa-id-badge{{/if}}" inert></i>
+          {{#if isAnomaly}}{{localize 'DOGMALITER.Sheet.ProfileAnomaly'}}{{else}}{{localize 'DOGMALITER.Sheet.ProfileStaff'}}{{/if}}
+      {{#if canSetProfile}}</button>{{else}}</span>{{/if}}
     </div>
 
     {{!-- Health, mana, AP - the ones switched on, at a glance; a click opens

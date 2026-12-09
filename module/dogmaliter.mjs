@@ -31,6 +31,7 @@ import { registerHotkeys } from './helpers/hotkeys.mjs';
 import { registerPlayersFirst } from './helpers/players-first.mjs';
 import { registerCursors } from './helpers/cursors.mjs';
 import { registerMusic } from './apps/music.mjs';
+import { registerTheme } from './helpers/theme.mjs';
 import * as talentRules from './rules/talents.mjs';
 import * as groups from './rules/groups.mjs';
 import { openTalentEditor } from './apps/talent-editor.mjs';
@@ -83,6 +84,7 @@ Hooks.once('init', function () {
   registerEditorFonts();
 
   registerSettings();
+  registerTheme();
   registerStatRollConfig(() => gmPanel.refresh());
   groups.registerGroups(() => gmPanel.refresh());
   registerCursors();

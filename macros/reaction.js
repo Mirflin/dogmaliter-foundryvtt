@@ -130,11 +130,11 @@ const roll = await new Roll(picked.die).evaluate();
 const die = roll.total;
 const result = die + choice.multiplier;
 
-// Наибольшее, что может выпасть, — зелёным, единица — красным.
+// Наибольшее, что может выпасть, и единица — выделены (стиль .dl-die в системе).
 const dieMax = roll.dice.reduce((sum, d) => sum + d.number * d.faces, 0);
-let dieColor = 'color: black;';
-if (die >= dieMax) dieColor = 'color: green;';
-else if (die <= 1) dieColor = 'color: red;';
+let dieClass = 'dl-die';
+if (die >= dieMax) dieClass = 'dl-die is-max';
+else if (die <= 1) dieClass = 'dl-die is-min';
 
 
 // ---------------- Сообщение в чат ----------------
@@ -150,9 +150,9 @@ await ChatMessage.create({
       <h3>${escape(picked.label)} — ${escape(actor.name)}</h3>
       <div class="dice-result">
         <div class="dice-formula">
-          ${escape(picked.die)}: <span style="${dieColor}"> ${die} </span> + ${choice.multiplier}
+          ${escape(picked.die)}: <span class="${dieClass}">${die}</span> + ${choice.multiplier}
         </div>
-        <h4 class="dice-total"><span style="${dieColor}">${result}</span></h4>
+        <h4 class="dice-total"><span class="${dieClass}">${result}</span></h4>
       </div>
       <p><strong>Выпавший кубик (${escape(picked.die)}):</strong> ${die}</p>
       <p><strong>Мультипликатор:</strong> ${choice.multiplier}</p>

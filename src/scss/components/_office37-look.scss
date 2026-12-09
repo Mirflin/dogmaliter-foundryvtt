@@ -1,0 +1,433 @@
+// ================================================================
+//  Office 37: the look.
+//  The palette (utils/_office37.scss) only paints; this layer draws.
+//  A window is a manga panel: a thick ink frame, a hard shadow, a black
+//  title strip stamped «37». Picked things are inked over (negative),
+//  hovered ones get screentone, dangerous ones hatching, hidden ones a
+//  redaction bar. Numbers are typed (mono), heads are stamped (condensed
+//  capitals), pictures are grey.
+//  Imported last inside `.dogmaliter`, so it wins over the components at the
+//  same specificity.
+// ================================================================
+
+// ---------------- The window: a panel ----------------
+
+&.application,
+&.window-app {
+  border: 2px solid $dl-ink;
+  border-radius: 0;
+  @include panel-shadow(6px, 6px);
+
+  ::selection {
+    background: $dl-ink;
+    color: $dl-on-ink;
+  }
+
+  img {
+    filter: grayscale(1) contrast(1.08);
+  }
+}
+
+&.application .window-header,
+&.window-app .window-header,
+&.r20-sheet .window-header {
+  background: $dl-ink;
+  border-bottom: 2px solid $dl-ink;
+  border-radius: 0;
+  color: $dl-on-ink;
+
+  .window-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: $dl-on-ink;
+    @include stamp(14px);
+
+    // The office's number, stamped before every title.
+    &::before {
+      content: '37';
+      flex: 0 0 auto;
+      padding: 0 5px;
+      background: $dl-on-ink;
+      color: $dl-ink;
+      font-family: $font-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1.35;
+    }
+  }
+
+  .window-icon {
+    color: $dl-on-ink;
+  }
+
+  a.header-button,
+  .header-button,
+  button.header-control {
+    color: fade(on-ink, 0.7);
+
+    &:hover,
+    &:focus-visible {
+      color: $dl-on-ink;
+      text-shadow: none;
+    }
+  }
+}
+
+// ---------------- Heads ----------------
+
+.r20-heading,
+.dl-se-heading {
+  font-family: $font-display;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.r20-page-head,
+.dl-gp-head {
+  padding-bottom: 8px;
+  border-bottom: 3px solid $dl-ink;
+}
+
+.dl-gp-head h2,
+.dl-gp-head h3 {
+  font-family: $font-display;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+// A card's head: a strip of screentone, the words on paper.
+.dl-card-title {
+  margin: -10px -12px 10px;
+  padding: 5px 12px;
+  border-bottom: 1.5px solid $dl-ink;
+  color: $r20-text;
+  @include halftone(4px, 0.7px);
+  @include stamp(12px);
+
+  > span:not(.dl-count),
+  > :not(.dl-title-actions):not(.dl-count) {
+    padding: 0 4px;
+    background: $r20-panel;
+  }
+
+  .dl-count {
+    padding: 0 4px;
+    background: $r20-panel;
+    font-family: $font-mono;
+  }
+}
+
+.dl-section-title {
+  padding-bottom: 3px;
+  border-bottom: 2px solid $dl-ink;
+  color: $r20-text;
+  @include stamp(12px);
+}
+
+.dl-label,
+.r20-label {
+  font-family: $font-display;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+// ---------------- Cards ----------------
+
+.dl-card {
+  border: 1.5px solid $dl-ink;
+  border-radius: 0;
+}
+
+// ---------------- Buttons ----------------
+
+.dl-button,
+.r20-button {
+  background: $dl-ink;
+  border: 1.5px solid $dl-ink;
+  border-radius: 0;
+  color: $dl-on-ink;
+  box-shadow: 3px 3px 0 fade(ink, 0.35);
+  transition: transform 60ms, box-shadow 60ms;
+  @include stamp(12px);
+
+  &:hover:not(:disabled) {
+    background: $dl-ink;
+    color: $dl-on-ink;
+    box-shadow: 4px 4px 0 fade(ink, 0.5);
+    transform: translate(-1px, -1px);
+  }
+
+  // Pressed: the panel sinks into the page.
+  &:active:not(:disabled) {
+    box-shadow: 0 0 0 transparent;
+    transform: translate(2px, 2px);
+  }
+
+  &:disabled {
+    box-shadow: none;
+    opacity: 0.45;
+  }
+}
+
+.dl-button--quiet,
+.r20-button.r20-button--quiet {
+  background: $r20-panel;
+  border-color: $dl-ink;
+  color: $r20-text;
+  box-shadow: 2px 2px 0 fade(ink, 0.25);
+
+  &:hover:not(:disabled) {
+    background: $r20-panel;
+    color: $r20-text;
+    @include halftone(4px, 0.7px);
+  }
+}
+
+.dl-button--danger {
+  background: $r20-panel;
+  border-color: $dl-ink;
+  color: $r20-text;
+  @include hatch(var(--dl-tone), 6px, 1.5px);
+
+  &:hover:not(:disabled) {
+    background-color: $dl-ink;
+    color: $dl-on-ink;
+  }
+}
+
+.dl-icon-button {
+  border-radius: 0;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: $dl-ink;
+    border-color: $dl-ink;
+    color: $dl-on-ink;
+  }
+}
+
+.dl-icon-button--danger:hover:not(:disabled) {
+  @include hatch(var(--dl-on-ink), 5px, 1.5px);
+  background-color: $dl-ink;
+}
+
+// ---------------- Navigation: the picked page in negative ----------------
+
+.dl-gp-nav-item,
+.dl-gp-nav-subitem,
+.dl-gp-status-row,
+.r20-nav-item {
+  border-radius: 0;
+  @include stamp(12px);
+}
+
+.dl-gp-nav-subitem,
+.dl-gp-status-row {
+  font-family: $font-primary;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+
+button.dl-gp-nav-item,
+button.dl-gp-nav-subitem,
+button.dl-gp-status-row,
+.r20-nav-item {
+  &:hover,
+  &:focus-visible {
+    background-color: $r20-panel;
+    color: $r20-text;
+    @include halftone(4px, 0.7px);
+  }
+}
+
+.dl-gp-nav-item.is-current,
+button.dl-gp-nav-item.is-current:hover,
+.r20-nav-item.active,
+.r20-nav-item.active:hover {
+  background: $dl-ink;
+  border-color: $dl-ink;
+  box-shadow: 3px 3px 0 fade(ink, 0.3);
+  color: $dl-on-ink;
+}
+
+.dl-gp-nav-subitem.is-current {
+  background: $r20-panel;
+  border-color: $dl-ink;
+  color: $r20-text;
+}
+
+// ---------------- Tags, counts, switches ----------------
+
+.dl-tag {
+  background: $r20-panel;
+  border: 1px solid $dl-ink;
+  border-radius: 0;
+  color: $r20-text;
+  font-family: $font-display;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.dl-switch {
+  box-sizing: border-box;
+  width: 32px;
+  background: $r20-panel;
+  border: 1.5px solid $dl-ink;
+  border-radius: 0;
+
+  &::after {
+    top: 1.5px;
+    left: 1.5px;
+    width: 10px;
+    height: 10px;
+    background: $dl-ink;
+    border-radius: 0;
+  }
+}
+
+.dl-toggle.is-on .dl-switch,
+input:checked + .dl-switch {
+  background: $dl-ink;
+
+  &::after {
+    background: $dl-on-ink;
+    transform: translateX(16px);
+  }
+}
+
+// ---------------- Inputs ----------------
+
+input[type='text'],
+input[type='number'],
+input[type='search'],
+select,
+textarea {
+  border-radius: 0;
+
+  &:focus {
+    border-color: $dl-ink;
+    box-shadow: 2px 2px 0 $dl-ink;
+    outline: none;
+  }
+}
+
+input[type='number'],
+.dl-output,
+.dl-count {
+  font-family: $font-mono;
+  font-variant-numeric: tabular-nums;
+}
+
+// ---------------- Bars: one pattern per resource ----------------
+// The colours are gone, so the fill tells resources apart by its texture.
+
+.dl-bar,
+.r20-resource-bar,
+.dl-tr-bar {
+  background: $r20-panel;
+  border: 1px solid $dl-ink;
+  border-radius: 0;
+
+  > span {
+    background-color: $dl-ink;
+  }
+}
+
+.r20-resource-bar,
+.dl-tr-bar {
+  height: 6px;
+}
+
+[data-resource='mana'] .dl-bar > span,
+[data-resource='mana'] .r20-resource-bar > span,
+[data-resource='mana'] .dl-tr-bar > span {
+  background-color: $r20-panel;
+  @include halftone(3px, 0.9px, var(--dl-ink));
+}
+
+[data-resource='ap'] .dl-bar > span,
+[data-resource='ap'] .r20-resource-bar > span,
+[data-resource='ap'] .dl-tr-bar > span {
+  background-color: $r20-panel;
+  @include hatch(var(--dl-ink), 4px, 1.6px);
+}
+
+// ---------------- Secrets: a redaction bar ----------------
+
+.dl-sr-attr.is-hidden .dl-sr-attr-name {
+  flex: 0 1 auto;
+  margin-right: auto;
+  @include redacted;
+}
+
+// ---------------- The talent board: always a dark page ----------------
+// The tree's own background is dark (talents.mjs defaults), so whatever
+// is drawn on it takes the negative palette, whichever theme the user has.
+
+.dl-tt-stage {
+  @include office37-ink;
+}
+
+// ---------------- Scrollbars ----------------
+
+.window-content,
+.window-content * {
+  scrollbar-color: $dl-ink transparent;
+  scrollbar-width: thin;
+}
+
+// The settings' bigger switch.
+.dl-set-switch .dl-switch {
+  border-radius: 0;
+
+  &::after {
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 0;
+  }
+}
+
+.dl-set-switch input:checked + .dl-switch::after {
+  transform: translateX(18px);
+}
+
+// The sheet's resource switches, the same square switch.
+.r20-res-switch .r20-switch {
+  box-sizing: border-box;
+  background: $r20-panel;
+  border: 1.5px solid $dl-ink;
+  border-radius: 0;
+
+  &::after {
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    background: $dl-ink;
+    border-radius: 0;
+  }
+}
+
+.r20-res-switch input:checked + .r20-switch {
+  background: $dl-ink;
+
+  &::after {
+    background: $dl-on-ink;
+    transform: translateX(18px);
+  }
+}
+
+// Foundry's checkboxes: an empty paper box, a checked one inked over.
+input[type='checkbox'] {
+  --checkbox-background-color: var(--dl-panel);
+  --checkbox-checked-color: var(--dl-ink);
+  --checkbox-checkmark-color: var(--dl-on-ink);
+  --checkbox-disabled-color: var(--dl-line);
+}

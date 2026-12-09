@@ -7,9 +7,9 @@ export const DOGMALITER = {};
  * sheet, the GM panel and the token's bars (module/documents/token.mjs).
  */
 DOGMALITER.resources = {
-  health: { label: 'DOGMALITER.Resource.health', color: '#c8463f' },
-  mana: { label: 'DOGMALITER.Resource.mana', color: '#3f7ccc' },
-  ap: { label: 'DOGMALITER.Resource.ap', color: '#c99a2e' },
+  health: { label: 'DOGMALITER.Resource.health', color: '#f2f2f2' },
+  mana: { label: 'DOGMALITER.Resource.mana', color: '#a8a8a8' },
+  ap: { label: 'DOGMALITER.Resource.ap', color: '#6f6f6f' },
 };
 
 /**
@@ -21,9 +21,9 @@ DOGMALITER.resources = {
  * the attribute's name on the sheet.
  */
 DOGMALITER.charges = {
-  attack: { name: 'Атака', icon: 'fa-solid fa-hand-fist', color: '#c8463f' },
-  block: { name: 'Блок', icon: 'fa-solid fa-shield-halved', color: '#3f7ccc' },
-  dodge: { name: 'Уворот', icon: 'fa-solid fa-person-running', color: '#3fa96b' },
+  attack: { name: 'Атака', icon: 'fa-solid fa-hand-fist', color: '#f2f2f2' },
+  block: { name: 'Блок', icon: 'fa-solid fa-shield-halved', color: '#a8a8a8' },
+  dodge: { name: 'Уворот', icon: 'fa-solid fa-person-running', color: '#6f6f6f' },
 };
 
 /**
@@ -47,9 +47,9 @@ DOGMALITER.skillCosts = {
  * An attribute's group is picked on the GM panel (`defaultAttributes`).
  */
 DOGMALITER.attributeGroups = {
-  main: { label: 'DOGMALITER.Sheet.MainAttributes', icon: 'fa-solid fa-thumbtack', color: '#16a3a8' },
-  attack: { label: 'DOGMALITER.Sheet.AttackAttributes', icon: 'fa-solid fa-hand-fist', color: '#d9534f' },
-  combat: { label: 'DOGMALITER.Sheet.CombatAttributes', icon: 'fa-solid fa-shield-halved', color: '#e0a03a' },
+  main: { label: 'DOGMALITER.Sheet.MainAttributes', icon: 'fa-solid fa-thumbtack', color: '#f2f2f2' },
+  attack: { label: 'DOGMALITER.Sheet.AttackAttributes', icon: 'fa-solid fa-hand-fist', color: '#a8a8a8' },
+  combat: { label: 'DOGMALITER.Sheet.CombatAttributes', icon: 'fa-solid fa-shield-halved', color: '#6f6f6f' },
 };
 
 /**

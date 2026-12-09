@@ -216,7 +216,7 @@ export function placeGroup(groupId) {
       const point = canvas.canvasCoordinatesFromClient({ x: clientX, y: clientY });
       preview.clear();
       for (const spot of formation(actors, point)) {
-        preview.lineStyle(3, 0x16a3a8, 0.95).beginFill(0x16a3a8, 0.25);
+        preview.lineStyle(3, 0xffffff, 0.95).beginFill(0xffffff, 0.22);
         preview.drawRoundedRect(spot.x + 2, spot.y + 2, spot.width - 4, spot.height - 4, 8);
         preview.endFill();
       }

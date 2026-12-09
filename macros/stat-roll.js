@@ -358,25 +358,26 @@ for (const rule of CRITS) {
 // ---------------- Сообщение в чат ----------------
 
 const DISTANCE_TEXT = { miss: 'Не попал', near: 'Ближняя дистанция', mid: 'Средняя дистанция' };
-const DISTANCE_COLOR = { miss: 'color: red;', near: 'color: darkblue;', mid: 'color: darkgreen;' };
+// Чёрно-белое оформление — классы системы (стиль .dl-die, .dl-dist, .dl-crit-mark).
+const DISTANCE_CLASS = { miss: 'dl-dist is-miss', near: 'dl-dist is-near', mid: 'dl-dist is-mid' };
 
-const dieColor = (t) => (t.die >= formula.die || t.isCrit ? 'color: green;' : t.die <= 1 ? 'color: red;' : 'color: black;');
+const dieClass = (t) => (t.die >= formula.die || t.isCrit ? 'dl-die is-max' : t.die <= 1 ? 'dl-die is-min' : 'dl-die');
 
-// Формула броска с его числами; кубик — цветом.
+// Формула броска с его числами; кубик — выделен.
 const formulaHtml = (t) => escape(formula.expression).replace(/@([a-zA-Z]+)/g, (match, key) => {
   const values = { die: t.die, mult: choice.multiplier, stat: statValue, attack: attackValue, attackMult: attack ? choice.attackMultiplier : 0 };
-  if (key === 'die') return `<span style="${dieColor(t)}">${t.die}</span>`;
+  if (key === 'die') return `<span class="${dieClass(t)}">${t.die}</span>`;
   return key in values ? String(values[key]) : '0';
 });
 
 // Один бросок: дистанция, крит, формула и результат, кубик.
 const throwHtml = (t, index) => `
-  ${throwCount > 1 ? `<p style="margin-top: 8px; border-top: 1px dashed #999; padding-top: 4px;"><strong>Бросок ${index + 1}${t === best ? ' (лучший)' : ''}</strong></p>` : ''}
-  ${attack ? `<p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
-  ${t.critRules.map((rule) => `<p><strong>${escape(rule.name)}: </strong><strong style="color: green;">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
+  ${throwCount > 1 ? `<p class="dl-throw-head"><strong>Бросок ${index + 1}${t === best ? ' (лучший)' : ''}</strong></p>` : ''}
+  ${attack ? `<p><strong>Дистанция:</strong> <span class="${DISTANCE_CLASS[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
+  ${t.critRules.map((rule) => `<p><strong>${escape(rule.name)}: </strong><strong class="dl-crit-mark">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
   <div class="dice-result">
     <div class="dice-formula">${formulaHtml(t)}</div>
-    <h4 class="dice-total"><span style="${dieColor(t)}">${t.result}</span></h4>
+    <h4 class="dice-total"><span class="${dieClass(t)}">${t.result}</span></h4>
   </div>
   <p><strong>Выпавший кубик характеристики:</strong> ${t.die}</p>`;
 

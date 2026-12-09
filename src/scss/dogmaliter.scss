@@ -4,13 +4,24 @@
 // Import utilities.
 @import 'utils/typography';
 @import 'utils/colors';
+@import 'utils/office37';
 @import 'utils/mixins';
 @import 'utils/variables';
+
+/* Office 37: the palette, per user's theme (module/helpers/theme.mjs) */
+body {
+  @include office37-paper;
+}
+
+body.dl-theme-ink {
+  @include office37-ink;
+}
 
 /* Global styles */
 @import 'global/window';
 @import 'global/grid';
 @import 'global/flex';
+@import 'global/office37';
 
 /* Styles limited to dogmaliter sheets */
 .dogmaliter {
@@ -22,6 +33,8 @@
   @import 'components/gm-panel';
   @import 'components/token-resources';
   @import 'components/dialogs';
+  @import 'components/office37-look';
+  @import 'components/office37-clipboard';
 }
 
 /* Putting a group on the map (module/rules/groups.mjs): the windows step aside */
@@ -36,7 +49,7 @@ body.dl-placing-group #board {
 /* Foundry's Actors sidebar: a player's character (module/helpers/players-first.mjs) */
 .dl-player-mark {
   margin-right: 5px;
-  color: #16a3a8;
+  color: $r20-cyan;
   font-size: 0.85em;
 }
 

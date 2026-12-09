@@ -53,6 +53,7 @@ import { blankBinding, getBindings, runBinding, setBindings } from '../audio/tri
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
 import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, macroState, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
 import * as statRoll from '../rolls/stat-roll-config.mjs';
+import { THEMES } from '../helpers/theme.mjs';
 import { HOTKEY_GROUPS, bindingConflicts, bindingLabel, hotkeyBindings, setHotkey } from '../helpers/hotkeys.mjs';
 import { playersFirst } from '../helpers/players-first.mjs';
 import * as talents from '../rules/talents.mjs';
@@ -97,6 +98,9 @@ const SETTINGS = {
   playersFirstSidebar: { kind: 'bool' },
   footstepsEnabled: { kind: 'bool' },
   groupPlaceHidden: { kind: 'bool' },
+  uiTheme: { kind: 'choice', choices: THEMES },
+  monochromeFoundry: { kind: 'bool' },
+  monochromeCanvas: { kind: 'bool' },
 };
 
 /** The Scene page's sub-pages. The ones with a list have a search field. */
@@ -558,6 +562,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         playersFirstSidebar: get('playersFirstSidebar'),
         footstepsEnabled: get('footstepsEnabled'),
         groupPlaceHidden: get('groupPlaceHidden'),
+        uiTheme: choices('uiTheme'),
+        monochromeFoundry: get('monochromeFoundry'),
+        monochromeCanvas: get('monochromeCanvas'),
       },
     };
   }

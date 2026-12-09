@@ -18,7 +18,7 @@
   font-size: 14px;
   margin-bottom: 4px;
   padding-bottom: 3px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid fade(text, 0.18);
 }
 .dl-stat-tip h4 {
   margin: 6px 0 2px;
@@ -52,15 +52,15 @@
   opacity: 0.75;
 }
 .dl-stat-tip-row.is-talent b {
-  color: #ffd27a;
+  color: $r20-cyan;
 }
 .dl-stat-tip-row.is-effect b {
-  color: #8fd3ff;
+  color: $r20-cyan;
 }
 .dl-stat-tip-row.is-total {
   margin-top: 3px;
   padding-top: 3px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  border-top: 1px solid fade(text, 0.18);
   font-weight: 700;
 }
 .dl-stat-tip-none {
@@ -77,5 +77,5 @@
 }
 /* Breakdown tooltip: what skills spent */
 .dl-stat-tip-row.is-skill b {
-  color: #ff9a8a;
+  color: $r20-danger;
 }

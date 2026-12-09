@@ -48,7 +48,7 @@
 
     strong,
     b {
-      color: #fff;
+      color: $r20-text;
     }
 
     h3,
@@ -172,7 +172,7 @@
       &:focus-visible {
         border-color: $r20-cyan;
         box-shadow: none;
-        color: #fff;
+        color: $dl-on-accent;
         outline: none;
       }
 
@@ -181,7 +181,7 @@
       &[autofocus] {
         background: $r20-cyan-deep;
         border-color: $r20-cyan;
-        color: #fff;
+        color: $dl-on-accent;
 
         &:hover,
         &:focus-visible {

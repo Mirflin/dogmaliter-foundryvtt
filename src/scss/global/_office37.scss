@@ -1,0 +1,184 @@
+// ================================================================
+//  Office 37 outside the system's windows: chat cards, Foundry's own
+//  interface in greys (body.dl-mono), the map in greys (body.dl-mono-board).
+//  Unlayered on purpose: Foundry keeps its styles in cascade layers, and an
+//  unlayered rule wins over any of them.
+// ================================================================
+
+// ---------------- Roll cards in the chat ----------------
+// macros/stat-roll.js, macros/reaction.js, module/rules/skills.mjs mark the
+// dice with classes, not colours: the top face, a 1, the distance, a crit.
+
+.chat-message {
+  .dl-die {
+    font-family: $font-mono;
+    font-variant-numeric: tabular-nums;
+
+    // The top face: inked over, the number in paper.
+    &.is-max {
+      padding: 0 4px;
+      background: #111;
+      color: #f4f4f4;
+      font-weight: 800;
+    }
+
+    &.is-min {
+      opacity: 0.6;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  .dl-dist {
+    font-family: $font-display;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    &.is-miss {
+      opacity: 0.65;
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+
+    &.is-near {
+      font-weight: 500;
+    }
+
+    &.is-mid {
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .dl-crit-mark {
+    display: inline-block;
+    padding: 0 8px;
+    background: #111;
+    color: #f4f4f4;
+    font-family: $font-display;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+  }
+
+  .dl-throw-head {
+    margin-top: 8px;
+    padding-top: 4px;
+    border-top: 1px dashed currentColor;
+  }
+}
+
+// ---------------- Foundry in greys ----------------
+
+body.dl-mono,
+body.dl-mono .themed {
+  --color-warm-1: #e2e2e2;
+  --color-warm-2: #9a9a9a;
+  --color-warm-3: #2e2e2e;
+  --color-cool-3: #3d3d3d;
+  --color-cool-4: #252525;
+  --color-cool-5: #0e0e0e;
+  --color-cool-5-25: rgba(14, 14, 14, 0.25);
+  --color-cool-5-50: rgba(14, 14, 14, 0.5);
+  --color-cool-5-75: rgba(14, 14, 14, 0.75);
+  --color-cool-5-90: rgba(14, 14, 14, 0.9);
+  --color-light-1: #f4f4f4;
+  --color-light-2: #e4e4e4;
+  --color-light-3: #cfcfcf;
+  --color-light-4: #b7b7b7;
+  --color-light-5: #8d8d8d;
+  --color-light-6: #6d6d6d;
+  --color-text-hyperlink: #f0f0f0;
+  --color-text-accent: #e8e8e8;
+  --color-text-selection-bg: #5a5a5a;
+  --color-border-highlight: #efefef;
+  --color-border-highlight-alt: #bdbdbd;
+  --color-shadow-highlight: #efefef;
+  --color-shadow-primary: #ffffff;
+  --color-underline-active: #d8d8d8;
+  --color-level-error: #ffffff;
+  --color-level-error-bg: rgba(10, 10, 10, 0.92);
+  --color-level-error-border: #ffffff;
+  --color-level-warning: #f0f0f0;
+  --color-level-warning-bg: rgba(60, 60, 60, 0.92);
+  --color-level-warning-border: #d0d0d0;
+  --color-level-success: #e0e0e0;
+  --color-level-success-bg: rgba(90, 90, 90, 0.9);
+  --color-level-success-border: #bdbdbd;
+  --color-level-info: #cfcfcf;
+  --color-level-info-bg: rgba(40, 40, 40, 0.9);
+  --color-level-info-border: #8e8e8e;
+  --color-ownership-none: #4a4a4a;
+  --color-ownership-observer: #8a8a8a;
+  --color-ownership-owner: #d0d0d0;
+  --color-rating-good: #f0f0f0;
+  --color-rating-fair: #a8a8a8;
+  --color-rating-poor: #5a5a5a;
+  --color-blind-bg: #e6e6e6;
+  --color-blind-background: #e6e6e6;
+  --color-blind-border: #3a3a3a;
+  --color-emote-bg: #f0f0f0;
+  --color-emote-background: #f0f0f0;
+  --color-emote-border: #6a6a6a;
+  --color-whisper-bg: #dcdcdc;
+  --color-whisper-background: #dcdcdc;
+  --color-whisper-border: #2a2a2a;
+  --color-secret-bg: rgba(0, 0, 0, 0.06);
+  --color-revealed-bg: rgba(0, 0, 0, 0.03);
+  // The chat's parchment: plain paper.
+  --chat-message-background: #f1f1ef;
+}
+
+body.dl-mono {
+  // What is left in colour - pictures in the sidebar, the players' colours -
+  // the hero sees in greys too.
+  #sidebar img,
+  #players .player-active,
+  #players .player-inactive,
+  #players .player-color {
+    filter: grayscale(1);
+  }
+
+  .chat-message {
+    border: 1.5px solid #111;
+    border-radius: 0;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.85);
+    color: #151515;
+
+    .message-sender,
+    .dice-roll h3 {
+      font-family: $font-display;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+  }
+}
+
+// ---------------- The map in greys ----------------
+
+body.dl-mono-board #board {
+  filter: grayscale(1);
+}
+
+// ---------------- The sheet's page turning (components/_office37-clipboard.scss) ----------------
+// Registered, so an animation moves them smoothly instead of jumping.
+
+@property --dl-fold {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --dl-burn1 {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --dl-burn2 {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
