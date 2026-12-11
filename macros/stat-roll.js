@@ -369,9 +369,12 @@ const formulaHtml = (t) => escape(formula.expression).replace(/@([a-zA-Z]+)/g, (
   return key in values ? String(values[key]) : '0';
 });
 
+// Разделитель между бросками (с преимуществом): линия, посередине — подпись или ромбик (стиль .dl-roll-sep в системе).
+const separator = (label = '') => `<div class="dl-roll-sep">${label ? `<span>${label}</span>` : '<span class="dl-roll-sep-mark"></span>'}</div>`;
+
 // Один бросок: дистанция, крит, формула и результат, кубик.
 const throwHtml = (t, index) => `
-  ${throwCount > 1 ? `<p style="margin-top: 8px; border-top: 1px dashed #999; padding-top: 4px;"><strong>Бросок ${index + 1}${t === best ? ' (лучший)' : ''}</strong></p>` : ''}
+  ${throwCount > 1 ? separator(`Бросок ${index + 1}${t === best ? ' (лучший)' : ''}`) : ''}
   ${attack ? `<p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
   ${t.critRules.map((rule) => `<p><strong>${escape(rule.name)}: </strong><strong style="color: green;">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
   <div class="dice-result">
@@ -395,6 +398,7 @@ await ChatMessage.create({
       <h3>${escape(ability.name)} — ${escape(actor.name)}</h3>
       ${attackLines}
       ${throws.map(throwHtml).join('')}
+      ${throwCount > 1 ? separator() : ''}
       <p><strong>Характеристика:</strong> ${escape(ability.name)} (${statValue})</p>
       <p><strong>Мультипликатор характеристики:</strong> ${choice.multiplier}</p>
       ${FORMULAS.length > 1 ? `<p><strong>Формула:</strong> ${escape(formula.name)}</p>` : ''}

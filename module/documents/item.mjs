@@ -1,3 +1,5 @@
+import { applyLevel } from '../rules/skill-levels.mjs';
+
 /**
  * Extend the basic Item with some very simple modifications.
  * @extends {Item}
@@ -10,6 +12,12 @@ export class DogmaLiterItem extends Item {
     // As with the actor class, items are documents that can have their data
     // preparation methods overridden (such as prepareBaseData()).
     super.prepareData();
+  }
+
+  /** A skill at a level works as that level says (module/rules/skill-levels.mjs). */
+  prepareDerivedData() {
+    super.prepareDerivedData();
+    applyLevel(this);
   }
 
   /**

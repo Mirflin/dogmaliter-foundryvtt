@@ -9,6 +9,12 @@
         <span class="dl-kind-badge dl-kind-badge--{{skill.kind}}"><i class="{{skill.kindIcon}}" inert></i> {{localize skill.kindLabel}}</span>
         {{#each skill.tags as |tag|}}<span class="dl-skill-chip">{{tag}}</span>{{/each}}
       </div>
+      {{#if skill.levels.length}}
+        <div class="dl-sv-levels" data-tooltip="{{localize 'DOGMALITER.SkillLevels.ViewHint'}}">
+          <i class="fa-solid fa-signal" inert></i>
+          {{#each skill.levels as |level|}}<span class="dl-level-badge {{#if level.current}}is-current{{/if}}">{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}</span>{{/each}}
+        </div>
+      {{/if}}
       {{#if skill.where}}
         <span class="dl-sv-where">
           <i class="fa-solid {{#if skill.folder}}fa-folder{{else}}fa-location-dot{{/if}}" inert></i>

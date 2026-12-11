@@ -1447,3 +1447,18 @@ $r20-danger: #e06b72;
     }
   }
 }
+
+/* A skill's level (module/rules/skill-levels.mjs): the GM's select, the players' badge. */
+.r20-skill-level {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 90px;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.r20-skill-level-badge {
+  flex: 0 0 auto;
+  color: $r20-cyan;
+}

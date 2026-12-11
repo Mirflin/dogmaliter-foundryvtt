@@ -912,7 +912,7 @@
       "ReduceHint": "How many turns to take off the cooldown; 0 ends it",
       "ReduceLabel": "Cooldown −{turns} t.: {what}",
       "LogReduce": "Cooldown −{turns} turns: {list}",
-      "TypeAttribute": "Attribute for N turns",
+      "TypeAttribute": "Attribute",
       "AttributeHint": "The attribute changes by the amount while it lasts; a target without that attribute has it while the effect lasts, and loses it after.",
       "Temporary": "temporary",
       "TemporaryHint": "A skill effect's temporary attribute - it goes when the effect ends",
@@ -927,7 +927,13 @@
       "StackUpTo": "stacks up to {max}",
       "StackNoLimit": "stacks",
       "TargetBoth": "Self and targets",
-      "TargetBothShort": "self and targets"
+      "TargetBothShort": "self and targets",
+      "Timing": "How long",
+      "TimingTurns": "for N turns",
+      "TimingInstant": "at once (for good)",
+      "InstantLabel": "{name} at once",
+      "ValueName": "Health, Mana, AP or an attribute",
+      "InstantHint": "Changes the value itself, for good: Health / Mana / AP (kept within 0 and the max) or an attribute by name. A bearer without it: nothing. A negative number takes away."
     },
     "Condition": {
       "Title": "Conditions",
@@ -948,7 +954,20 @@
       "NoTargets": "no targets",
       "None": "No conditions.",
       "Add": "Add condition",
-      "NotMet": "\"{name}\": conditions not met - {list}."
+      "NotMet": "\"{name}\": conditions not met - {list}.",
+      "Consume": "On use",
+      "ConsumeHint": "What using the skill does to this effect: leaves it, takes it off whole, takes off as many stacks as asked for, or takes off a set number of stacks.",
+      "ConsumeNone": "keep it",
+      "ConsumeAll": "take it off",
+      "ConsumeStacks": "take the stacks off",
+      "ConsumeCount": "take N stacks off",
+      "ConsumeCountLabel": "How many stacks to take off",
+      "ConsumeCountHint": "How many stacks using the skill takes off - more or fewer than the condition asks for. One with fewer loses all it has.",
+      "ConsumeAllShort": "taken off",
+      "ConsumeStacksShort": "taken off ×{stacks}",
+      "Consumed": "“{name}” - {list}",
+      "LogConsumed": "Effect “{name}” taken off (skill)",
+      "StepConsume": "The conditions' effects are taken off: {list}"
     },
     "Effects": {
       "Title": "Effects & skills",
@@ -1014,6 +1033,31 @@
       "EditHint": "\"12\" sets, \"-3\" / \"+5\" changes. The purple number beside is the skill effects' bonus.",
       "UnlinkedHint": "The token is not linked to its actor: changes are this token's only."
     },
+    "SkillLevels": {
+      "Levels": "Levels",
+      "Level": "Skill level",
+      "Short": "lv. {level}",
+      "NameWithLevel": "{name} (lv. {level})",
+      "Raised": "{name}: level ↑ {level}",
+      "Lowered": "{name}: level ↓ {level}",
+      "Add": "Add a level (a copy of the one shown)",
+      "Start": "Add levels",
+      "StartHint": "The skill has one version. With levels, each level can work its own way.",
+      "Name": "Name",
+      "NamePlaceholder": "1, 2, A…",
+      "MoveDown": "Move lower (left)",
+      "MoveUp": "Move higher (right)",
+      "Remove": "Remove this level",
+      "RemoveTitle": "Remove level",
+      "RemoveText": "Remove level “{level}” and everything set in it? Characters at this level go back to the first.",
+      "FirstHint": "The first level is the one the skill is given at by default. Name, picture, tags and folder are shared by all levels.",
+      "Hint": "Everything below is this level's only: kind, description, roll, cost, conditions, effects, passives. Name, picture, tags and folder are shared.",
+      "BadFormulaAt": "Bad formula “{formula}” (level {level}).",
+      "GivenAt": "Level the rank gives",
+      "GivenAtHint": "The level the rank gives the skill at. A character with it lower goes up to it.",
+      "SetHint": "This character's level of the skill (GM only)",
+      "ViewHint": "The skill's levels; the current one is marked"
+    },
     "SkillEditor": {
       "Sections": "Skill sections",
       "SectionMain": "Main",
@@ -1064,7 +1108,9 @@
       "SectionPassives": "Passive effects",
       "ActiveIgnoresPassives": "The skill is active — passive effects do nothing until it is passive.",
       "ActiveBanner": "This section only works for passive skills.",
-      "MakePassive": "Make passive"
+      "MakePassive": "Make passive",
+      "SectionAim": "Aiming",
+      "SectionFx": "Look"
     },
     "SkillCard": {
       "DialogTitle": "Skill \"{name}\"",
@@ -1086,7 +1132,15 @@
       "SkillMultiplierLine": "Skill multiplier",
       "StatDie": "Stat die rolled",
       "StatMultiplierLine": "Stat multiplier",
-      "PassiveBonus": "Passive bonus"
+      "PassiveBonus": "Passive bonus",
+      "Hit": "Hit",
+      "Miss": "a miss - nobody hit",
+      "Unfit": "Hit, but do not qualify",
+      "Consumed": "Taken off",
+      "ShowToken": "Show on the map",
+      "TokenGone": "That token is gone.",
+      "TokenElsewhere": "The token is on another scene: {scene}.",
+      "TokenUnseen": "You cannot see that token."
     },
     "SkillView": {
       "Copy": "Owned by {name}",
@@ -1175,7 +1229,13 @@
       "PassivesNone": "No passive effects.",
       "PassivesHint": "Works all the time while the character has the skill.",
       "FromPassive": "From passives: {label}",
-      "FromPassiveSources": "From: {list}"
+      "FromPassiveSources": "From: {list}",
+      "Aim": "Aiming (exp.)",
+      "AimText": "Using it, the player points on the map where it goes; whoever it hits are the targets.",
+      "ConsumeAll": "Using the skill takes the effect off.",
+      "ConsumeStacks": "Using the skill takes off {stacks} stacks.",
+      "InstantText": "changes the value at once, for good",
+      "Fx": "Look"
     },
     "Passive": {
       "Type": {
@@ -1384,6 +1444,119 @@
       "Imported": "Tracks added to \"{name}\": {count}.",
       "FolderEmpty": "The folder {path} has no audio files (or all are in the playlist already).",
       "Moved": "The track \"{name}\" moved to \"{to}\"."
+    },
+    "Aim": {
+      "Experimental": "experimental",
+      "Mode": {
+        "label": "How the skill finds its targets",
+        "target": "Targeted",
+        "projectile": "Projectile",
+        "self": "Area around self",
+        "point": "Area at a point"
+      },
+      "ModeHint": {
+        "target": "As always: the targets are the tokens the player targeted.",
+        "projectile": "The player points at a place; it flies there from their token and hits the first token on the way.",
+        "self": "Hits everyone within the radius of the user's token.",
+        "point": "The player points at a place; hits everyone within the radius around it."
+      },
+      "Intro": "Instead of the targeted tokens a skill can find its own: using it, the player points on the map where it goes and sees who it will hit. Left click lets it go, Esc or right click gives up (nothing is spent).",
+      "Range": "Range",
+      "RangeHint": "cells from the token; 0 - no limit",
+      "Radius": "Radius",
+      "RadiusHint": "cells",
+      "Width": "Width",
+      "WidthHint": "cells: how wide the projectile is (0 - a thin line)",
+      "StopOnHit": "Flies to the point and bursts at the first token it touches on the way",
+      "IncludeSelf": "Catches the user too",
+      "Walls": "Does not fly through walls",
+      "Color": "Colour",
+      "HowItWorks": "Whoever it hits are the targets: outcomes \"on targets\" act on them, conditions on targets are checked on them (one who does not meet them is left out), \"max targets\" takes the nearest. A miss still uses the skill. The character needs a token on the current scene.",
+      "NothingOnTargets": "Aiming is on, but the skill has no outcomes or conditions on targets - hitting changes nothing.",
+      "RadiusShort": "radius {cells} cells",
+      "RangeShort": "range {cells} cells",
+      "RangeAny": "any range",
+      "ConditionLater": "checked on whoever it hits",
+      "NoToken": "{name}: the character needs a token on this scene to aim.",
+      "Hits": "Hits: {count}",
+      "Controls": "Left click - go · Esc / right click - cancel",
+      "Step": "Aim: {aim} - whoever it hits are the targets",
+      "Pierce": "Beam - hits everyone its width touches on the way (else only the first)",
+      "Beam": "Beam",
+      "WidthShort": "width {cells} cells",
+      "Affects": {
+        "label": "Whom it hits",
+        "all": "everyone",
+        "enemies": "enemies only",
+        "allies": "allies only"
+      },
+      "AffectsHint": "enemies - tokens of another disposition (friendly / hostile / neutral) than the user's token",
+      "AffectsShort": {
+        "enemies": "enemies only",
+        "allies": "allies only"
+      }
+    },
+    "Fx": {
+      "Intro": "What using the skill looks like, for everyone on the scene: what flies from the token, the trail it leaves and what bursts where it lands. Pick a ready look and adjust it; the preview below plays it over and over (with the aim). An ordinary skill flies to the targeted tokens; with none, it bursts on the character.",
+      "Presets": "Ready looks",
+      "Preset": {
+        "none": "No effect",
+        "default": "Plain",
+        "fireball": "Fireball",
+        "frost": "Ice shard",
+        "lightning": "Lightning",
+        "arcane": "Arcane star",
+        "arrow": "Arrow",
+        "poison": "Poison",
+        "holy": "Holy light",
+        "shadow": "Shadow",
+        "heal": "Healing"
+      },
+      "Custom": "Own",
+      "Colors": "Colours",
+      "Color": "main",
+      "Glow": "glow",
+      "Additive": "Glows (light adds up; off - like paint, for shadow and smoke)",
+      "HeadTitle": "What flies",
+      "TrailTitle": "Trail",
+      "BurstTitle": "Impact",
+      "Size": "size ×",
+      "Speed": "speed ×",
+      "Duration": "duration ×",
+      "BurstSizeHint": "The burst's size on a token hit (an area's is its radius)",
+      "HeadImg": "Picture / GIF / video instead of the projectile (turned along the flight)",
+      "TrailImg": "Picture / GIF / video of the trail (left along the way)",
+      "BurstImg": "Picture / GIF / video where it lands",
+      "PickImage": "Pick a file",
+      "ClearImage": "Remove",
+      "ImagesHint": "Pictures: png, webp, svg; a GIF plays (in Chrome, the Foundry app, Firefox 133+; elsewhere its first frame); a webm / mp4 video loops, muted. A transparent background looks best.",
+      "Head": {
+        "orb": "Orb",
+        "shard": "Shard",
+        "arrow": "Arrow",
+        "bolt": "Lightning (from the user)",
+        "star": "Star",
+        "none": "Nothing"
+      },
+      "Trail": {
+        "glow": "Glowing tail",
+        "sparks": "Sparks",
+        "embers": "Embers and smoke",
+        "smoke": "Smoke",
+        "frost": "Snowflakes",
+        "none": "No trail"
+      },
+      "Burst": {
+        "flash": "Flash",
+        "ring": "Ring",
+        "explosion": "Explosion",
+        "nova": "Spikes (nova)",
+        "mist": "Cloud",
+        "sparkle": "Sparkles",
+        "radiance": "Radiance (rays)",
+        "none": "Nothing"
+      },
+      "Step": "Look: {look}"
     }
   },
   "TYPES": {

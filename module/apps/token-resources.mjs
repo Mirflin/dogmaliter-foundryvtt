@@ -38,6 +38,7 @@
 import * as charges from '../rules/charges.mjs';
 import { barOrder, check as checkSkill, hiddenInBar, setBarOrder, setShownInBar, statLabel, useSkill } from '../rules/skills.mjs';
 import { outcomeChips } from '../rules/outcomes.mjs';
+import { nameWithLevel } from '../rules/skill-levels.mjs';
 import { SYSTEM_ID } from '../helpers/settings.mjs';
 
 const PANELS = {
@@ -343,7 +344,7 @@ async function render() {
         ...(state.targets && !state.targets.ok ? [state.targets.label] : []),
       ].join(', ');
       const tooltip = [
-        cost ? `${item.name} — ${cost}` : item.name,
+        cost ? `${nameWithLevel(item)} — ${cost}` : nameWithLevel(item),
         statLabel(item),
         outcomes,
         blocked ? `⛔ ${blocked}` : '',

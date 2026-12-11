@@ -126,6 +126,88 @@ DOGMALITER.passiveScopes = {
   name: 'DOGMALITER.Passive.Scope.name',
 };
 
+/**
+ * What using the skill does to a condition's effect (module/rules/outcomes.mjs):
+ * nothing, takes it off whole, or takes off the stacks the condition asks for.
+ */
+DOGMALITER.conditionConsume = {
+  none: 'DOGMALITER.Condition.ConsumeNone',
+  all: 'DOGMALITER.Condition.ConsumeAll',
+  stacks: 'DOGMALITER.Condition.ConsumeStacks',
+  count: 'DOGMALITER.Condition.ConsumeCount',
+};
+
+/**
+ * An attribute outcome (module/rules/outcomes.mjs): changed for some turns (a
+ * skill effect), or at once - the stored value itself, for good.
+ */
+DOGMALITER.outcomeTiming = {
+  turns: 'DOGMALITER.Outcome.TimingTurns',
+  instant: 'DOGMALITER.Outcome.TimingInstant',
+};
+
+/**
+ * How a skill finds its targets (module/rules/aim.mjs, experimental): the
+ * targeted tokens; a projectile flying to a place; an area around the user;
+ * an area at a place.
+ */
+DOGMALITER.aimModes = {
+  target: { label: 'DOGMALITER.Aim.Mode.target', hint: 'DOGMALITER.Aim.ModeHint.target', icon: 'fa-solid fa-crosshairs' },
+  projectile: { label: 'DOGMALITER.Aim.Mode.projectile', hint: 'DOGMALITER.Aim.ModeHint.projectile', icon: 'fa-solid fa-location-arrow' },
+  self: { label: 'DOGMALITER.Aim.Mode.self', hint: 'DOGMALITER.Aim.ModeHint.self', icon: 'fa-solid fa-circle-dot' },
+  point: { label: 'DOGMALITER.Aim.Mode.point', hint: 'DOGMALITER.Aim.ModeHint.point', icon: 'fa-solid fa-burst' },
+};
+
+/** Whom an aimed skill hits: everyone, or only those on the other side (enemies) / the same side (allies) as the user - by their tokens' disposition. */
+DOGMALITER.aimAffects = {
+  all: 'DOGMALITER.Aim.Affects.all',
+  enemies: 'DOGMALITER.Aim.Affects.enemies',
+  allies: 'DOGMALITER.Aim.Affects.allies',
+};
+
+/** A skill's look (module/rules/fx.mjs): the ready ones, a fantasy set. */
+DOGMALITER.fxPresets = {
+  none: { label: 'DOGMALITER.Fx.Preset.none', icon: 'fa-solid fa-ban' },
+  default: { label: 'DOGMALITER.Fx.Preset.default', icon: 'fa-solid fa-circle' },
+  fireball: { label: 'DOGMALITER.Fx.Preset.fireball', icon: 'fa-solid fa-fire' },
+  frost: { label: 'DOGMALITER.Fx.Preset.frost', icon: 'fa-solid fa-snowflake' },
+  lightning: { label: 'DOGMALITER.Fx.Preset.lightning', icon: 'fa-solid fa-bolt' },
+  arcane: { label: 'DOGMALITER.Fx.Preset.arcane', icon: 'fa-solid fa-hat-wizard' },
+  arrow: { label: 'DOGMALITER.Fx.Preset.arrow', icon: 'fa-solid fa-location-arrow' },
+  poison: { label: 'DOGMALITER.Fx.Preset.poison', icon: 'fa-solid fa-skull-crossbones' },
+  holy: { label: 'DOGMALITER.Fx.Preset.holy', icon: 'fa-solid fa-sun' },
+  shadow: { label: 'DOGMALITER.Fx.Preset.shadow', icon: 'fa-solid fa-moon' },
+  heal: { label: 'DOGMALITER.Fx.Preset.heal', icon: 'fa-solid fa-heart' },
+};
+
+/** What flies, what it leaves, what bursts (module/rules/fx.mjs). */
+DOGMALITER.fxHeads = {
+  orb: 'DOGMALITER.Fx.Head.orb',
+  shard: 'DOGMALITER.Fx.Head.shard',
+  arrow: 'DOGMALITER.Fx.Head.arrow',
+  bolt: 'DOGMALITER.Fx.Head.bolt',
+  star: 'DOGMALITER.Fx.Head.star',
+  none: 'DOGMALITER.Fx.Head.none',
+};
+DOGMALITER.fxTrails = {
+  glow: 'DOGMALITER.Fx.Trail.glow',
+  sparks: 'DOGMALITER.Fx.Trail.sparks',
+  embers: 'DOGMALITER.Fx.Trail.embers',
+  smoke: 'DOGMALITER.Fx.Trail.smoke',
+  frost: 'DOGMALITER.Fx.Trail.frost',
+  none: 'DOGMALITER.Fx.Trail.none',
+};
+DOGMALITER.fxBursts = {
+  flash: 'DOGMALITER.Fx.Burst.flash',
+  ring: 'DOGMALITER.Fx.Burst.ring',
+  explosion: 'DOGMALITER.Fx.Burst.explosion',
+  nova: 'DOGMALITER.Fx.Burst.nova',
+  mist: 'DOGMALITER.Fx.Burst.mist',
+  sparkle: 'DOGMALITER.Fx.Burst.sparkle',
+  radiance: 'DOGMALITER.Fx.Burst.radiance',
+  none: 'DOGMALITER.Fx.Burst.none',
+};
+
 /** Has the effect (at least N stacks of it), or has none of it. */
 DOGMALITER.conditionOps = {
   has: 'DOGMALITER.Condition.OpHas',

@@ -4647,3 +4647,280 @@ input[type='text'].dl-mus-track-name {
     flex-basis: 70px;
   }
 }
+
+/* Skill editor: the skill's levels, above the fields. */
+.dl-se-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-radius: 6px;
+
+  > .dl-label {
+    margin: 0;
+  }
+
+  > .dl-hint {
+    margin: 0;
+  }
+
+  .dl-se-level-hint {
+    flex-basis: 100%;
+  }
+}
+
+.dl-se-level-tabs,
+.dl-se-level-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dl-se-level-edit {
+  margin-left: auto;
+}
+
+.dl-se-level-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $r20-muted;
+  font-size: 12px;
+
+  > input {
+    width: 70px;
+  }
+}
+
+.dl-se-level {
+  min-width: 32px;
+  height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+  color: $r20-text;
+  font-family: $font-primary;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: $r20-cyan;
+    box-shadow: none;
+    outline: none;
+  }
+
+  &.is-current {
+    background: rgba($r20-cyan, 0.15);
+    border-color: $r20-cyan;
+    color: $r20-cyan;
+  }
+}
+
+/* A skill's level, next to its name (editor preview, sheet, talents). */
+.dl-level-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.85;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.dl-tt-skill-level {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 90px;
+  height: 24px;
+}
+
+/* Skill sheet: the skill's levels, the one it is at marked. */
+.dl-sv-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+
+  .dl-level-badge {
+    opacity: 0.5;
+
+    &.is-current {
+      opacity: 1;
+      color: $r20-cyan;
+    }
+  }
+}
+
+/* Skill editor: Aiming (experimental) - module/rules/aim.mjs. */
+.dl-se-experimental {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px dashed $r20-cyan;
+  border-radius: 10px;
+  color: $r20-cyan;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.dl-se-aim-modes {
+  margin-bottom: 12px;
+}
+
+.dl-se-aim-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .dl-skill-line {
+    align-items: center;
+  }
+
+  input[type='color'] {
+    width: 48px;
+    height: 26px;
+    padding: 0 2px;
+    border: 1px solid $r20-line;
+    background: $r20-bg;
+    cursor: pointer;
+  }
+}
+
+.dl-se-aim-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 110px;
+  color: $r20-text;
+  font-weight: 600;
+}
+
+/* Skill editor: what using the skill does to a condition's effect. */
+.dl-se-consume {
+  > .dl-hint {
+    white-space: nowrap;
+  }
+
+  > select {
+    flex: 1 1 auto;
+  }
+}
+
+/* Skill editor: Look - the preview, the ready looks, the fields (module/rules/fx.mjs). */
+.dl-se-fx-stage {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 12px;
+
+  canvas {
+    max-width: 100%;
+    border: 1px solid $r20-line;
+    border-radius: 8px;
+  }
+}
+
+.dl-se-fx-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.dl-se-fx-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-radius: 14px;
+  color: $r20-text;
+  font-family: $font-primary;
+  font-size: 12px;
+  cursor: pointer;
+
+  > i {
+    color: $r20-muted;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: $r20-cyan;
+    box-shadow: none;
+    outline: none;
+  }
+
+  &.is-selected {
+    background: rgba($r20-cyan, 0.15);
+    border-color: $r20-cyan;
+    color: $r20-cyan;
+
+    > i {
+      color: $r20-cyan;
+    }
+  }
+}
+
+.dl-se-fx-custom {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 28px;
+  border: 1px dashed $r20-cyan;
+  border-radius: 14px;
+  color: $r20-cyan;
+  font-size: 12px;
+
+  &.is-on {
+    display: inline-flex;
+  }
+}
+
+.dl-se-fx-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+
+  .dl-skill-block {
+    margin: 0;
+  }
+}
+
+.dl-se-fx-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: $r20-text;
+  font-size: 12px;
+
+  input[type='color'] {
+    width: 40px;
+    height: 24px;
+    padding: 0 2px;
+    border: 1px solid $r20-line;
+    background: $r20-bg;
+    cursor: pointer;
+  }
+}

@@ -6,13 +6,24 @@
  *            description, tags, folder), Use (roll, the stat it checks,
  *            cooldown, sound), Cost & requirements, Conditions
  *            (module/rules/outcomes.mjs), Effects (outcomes, with
- *            stacking). Each with how many rows it has and a mark when
+ *            stacking), Aiming (experimental: a projectile or an area
+ *            instead of the targeted tokens), Look (the flight and the
+ *            burst: ready fantasy looks, or one's own - styles, colours,
+ *            pictures / GIFs / videos - played in a little preview).
+ *            Each with how many rows it has and a mark when
  *            something in it is wrong. A passive skill is never used: the
  *            sections about using it are greyed and say so.
  *   middle   the section's fields.
  *   right    what comes out, as it is typed: the skill's card, its square
  *            on the bar of skills, and what using it does, step by step.
  *   bottom   what is wrong or will be dropped, "Save", "Cancel".
+ *
+ * Levels (module/rules/skill-levels.mjs): above the fields, the skill's
+ * levels - each named freely (1, 2, A, B...) and each with its own kind,
+ * description, use, cost, conditions, effects, passives. The draft's fields
+ * are always the level shown; the others wait in `draft.levels[i].fields`
+ * and change places with them when another level is shown. Name, picture,
+ * tags and folder are the skill's own, the same at every level.
  *
  * "Save" writes it to the skills compendium (making the compendium the first
  * time) and closes; the copies characters have follow by themselves.
@@ -28,6 +39,10 @@ import { SKILL_IMG, allSkills, costDuration, costLabel, ensurePack, pack, requir
 import { playSound } from '../audio/triggers.mjs';
 import { conditionLabel, effectNames, findStatus, outcomeLabel, statusList, usesTargets } from '../rules/outcomes.mjs';
 import { cleanPassives, passiveLabel } from '../rules/passives.mjs';
+import { LEVEL_FIELDS, levelName } from '../rules/skill-levels.mjs';
+import { AIM_COLOR, AIM_DEFAULTS, aimLabel, cleanAim, flies, hasArea } from '../rules/aim.mjs';
+import { FX_BURSTS, FX_HEADS, FX_TRAILS, cleanFx, presetFx } from '../rules/fx.mjs';
+import { FxPreview } from '../canvas/skill-fx.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -48,6 +63,8 @@ const SECTIONS = {
   cost: { label: 'DOGMALITER.SkillEditor.SectionCost', icon: 'fa-solid fa-coins', active: true },
   conditions: { label: 'DOGMALITER.SkillEditor.SectionConditions', icon: 'fa-solid fa-link', active: true },
   outcomes: { label: 'DOGMALITER.SkillEditor.SectionOutcomes', icon: 'fa-solid fa-wand-sparkles', active: true },
+  aim: { label: 'DOGMALITER.SkillEditor.SectionAim', icon: 'fa-solid fa-flask', active: true },
+  fx: { label: 'DOGMALITER.SkillEditor.SectionFx', icon: 'fa-solid fa-wand-magic-sparkles', active: true },
 };
 
 /** A new skill's fields. */
@@ -55,7 +72,44 @@ const blankDraft = (folder = '') => ({
   kind: 'active', name: '', img: SKILL_IMG, description: '', tags: '', folder, cost: [], requirements: [], conditions: [],
   roll: '', askMultiplier: false, stat: '', statAskMultiplier: true, maxTargets: 0, cooldown: 0, sound: '', soundVolume: 0.8, outcomes: [],
   passives: [],
+  aim: { ...AIM_DEFAULTS },
+  fx: presetFx('none'),
+  levels: [],
 });
+
+/** A level's fields in the draft (draft form), from a skill's `system`. */
+function draftFields(system = {}) {
+  return {
+    kind: system.kind === 'passive' ? 'passive' : 'active',
+    description: htmlToText(system.description),
+    roll: system.roll ?? '',
+    askMultiplier: !!system.askMultiplier,
+    stat: system.stat ?? '',
+    statAskMultiplier: system.statAskMultiplier !== false,
+    maxTargets: Math.max(0, Number(system.maxTargets) || 0),
+    cooldown: Number(system.cooldown) || 0,
+    sound: system.sound ?? '',
+    soundVolume: Number(system.soundVolume ?? 0.8),
+    cost: foundry.utils.deepClone(system.cost ?? []).map((cost) => ({ key: cost.key, name: cost.name ?? '', amount: Number(cost.amount) || 1, duration: costDuration(cost) })),
+    requirements: foundry.utils.deepClone(system.requirements ?? []).map((r) => ({ name: r.name ?? '', op: r.op || '>=', min: Number(r.min) || 0 })),
+    conditions: foundry.utils.deepClone(system.conditions ?? []).map(blankCondition),
+    outcomes: foundry.utils.deepClone(system.outcomes ?? []).map(blankOutcome),
+    passives: foundry.utils.deepClone(system.passives ?? []).map(blankPassive),
+    aim: cleanAim(system.aim ?? {}),
+    fx: cleanFx(system.fx ?? {}, String(system.aim?.mode ?? 'target') !== 'target'),
+  };
+}
+
+/** The level fields of a (draft-form) object, copied. */
+const pickFields = (from) => foundry.utils.deepClone(Object.fromEntries(LEVEL_FIELDS.map((key) => [key, from[key]])));
+
+/** A new level's name after `last`: the next letter after a letter, the next number after a number. */
+function nextLevelName(last, count) {
+  const name = String(last ?? '').trim();
+  if (/^[A-Ya-y]$/.test(name)) return String.fromCharCode(name.charCodeAt(0) + 1);
+  if (/^\d+$/.test(name)) return String(Number(name) + 1);
+  return String(count + 1);
+}
 
 /** A passive row: the fields of every type, so changing the type loses nothing. */
 const blankPassive = (entry = {}) => ({
@@ -75,6 +129,7 @@ const blankOutcome = (outcome = {}) => ({
   img: outcome.img ?? '',
   turns: Number(outcome.turns) || 1,
   amount: Number(outcome.amount) || 1,
+  timing: outcome.timing in CONFIG.DOGMALITER.outcomeTiming ? outcome.timing : 'turns',
   mods: (outcome.mods ?? []).map((mod) => ({ name: mod.name ?? '', amount: Number(mod.amount) || 0 })),
   scope: outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all',
   value: outcome.value ?? '',
@@ -91,6 +146,8 @@ const blankCondition = (condition = {}) => ({
   effect: condition.effect ?? '',
   op: condition.op in CONFIG.DOGMALITER.conditionOps ? condition.op : 'has',
   stacks: Math.max(1, Number(condition.stacks) || 1),
+  consume: condition.consume in CONFIG.DOGMALITER.conditionConsume ? condition.consume : 'none',
+  consumeCount: Math.max(1, Math.round(Number(condition.consumeCount)) || Number(condition.stacks) || 1),
 });
 
 /** Plain text (the draft's description) as HTML paragraphs, and back. */
@@ -157,6 +214,8 @@ function systemData(draft) {
         effect: condition.effect.trim(),
         op: condition.op in CONFIG.DOGMALITER.conditionOps ? condition.op : 'has',
         stacks: Math.max(1, Math.round(Number(condition.stacks) || 1)),
+        consume: condition.op !== 'lacks' && condition.consume in CONFIG.DOGMALITER.conditionConsume ? condition.consume : 'none',
+        ...(condition.op !== 'lacks' && condition.consume === 'count' ? { consumeCount: Math.max(1, Math.round(Number(condition.consumeCount) || 1)) } : {}),
       })),
     outcomes: draft.outcomes
       .map((outcome) => {
@@ -178,7 +237,8 @@ function systemData(draft) {
         if (outcome.type === 'attribute') {
           const name = outcome.name.trim();
           const amount = Number(outcome.amount) || 0;
-          return name && amount ? { ...base, name, amount, turns: turns(outcome.turns), ...stackFields(outcome) } : null;
+          if (outcome.timing === 'instant') return name && amount ? { ...base, name, amount, timing: 'instant', turns: 1, stack: false } : null;
+          return name && amount ? { ...base, name, amount, timing: 'turns', turns: turns(outcome.turns), ...stackFields(outcome) } : null;
         }
         if (outcome.type === 'resetCooldown') {
           const scope = outcome.scope in CONFIG.DOGMALITER.outcomeScopes ? outcome.scope : 'all';
@@ -199,6 +259,8 @@ function systemData(draft) {
     cooldown: Math.max(0, Math.round(Number(draft.cooldown) || 0)),
     sound: draft.sound.trim(),
     soundVolume: Math.clamp(Number(draft.soundVolume) || 0, 0, 1),
+    aim: cleanAim(draft.aim),
+    fx: cleanFx(draft.fx, draft.aim.mode !== 'target'),
   };
 }
 
@@ -221,7 +283,15 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     position: { width: 1100, height: 760 },
     actions: {
       section: DogmaLiterSkillEditor.#onSection,
+      levelShow: DogmaLiterSkillEditor.#onLevelShow,
+      levelAdd: DogmaLiterSkillEditor.#onLevelAdd,
+      levelRemove: DogmaLiterSkillEditor.#onLevelRemove,
+      levelMove: DogmaLiterSkillEditor.#onLevelMove,
       kind: DogmaLiterSkillEditor.#onKind,
+      aimMode: DogmaLiterSkillEditor.#onAimMode,
+      fxPreset: DogmaLiterSkillEditor.#onFxPreset,
+      fxImgPick: DogmaLiterSkillEditor.#onFxImgPick,
+      fxImgClear: DogmaLiterSkillEditor.#onFxImgClear,
       costAdd: DogmaLiterSkillEditor.#onCostAdd,
       reqAdd: DogmaLiterSkillEditor.#onReqAdd,
       conditionAdd: DogmaLiterSkillEditor.#onConditionAdd,
@@ -273,26 +343,55 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
   async #loadDraft() {
     const item = await fromUuidImpl(this.uuid);
     if (!item) return blankDraft();
+    // The skill's own fields (the first level), as kept - not as a level would change them.
+    const base = item._source?.system ?? item.system;
+    const levels = (base.levels ?? []).filter((level) => level?.id);
     return {
-      kind: item.system.kind === 'passive' ? 'passive' : 'active',
       name: item.name,
       img: item.img || SKILL_IMG,
-      description: htmlToText(item.system.description),
-      tags: (item.system.tags ?? []).join(', '),
+      tags: (base.tags ?? []).join(', '),
       folder: item.folder?.id ?? item._source.folder ?? '',
-      roll: item.system.roll ?? '',
-      askMultiplier: !!item.system.askMultiplier,
-      stat: item.system.stat ?? '',
-      statAskMultiplier: item.system.statAskMultiplier !== false,
-      maxTargets: Math.max(0, Number(item.system.maxTargets) || 0),
-      cooldown: Number(item.system.cooldown) || 0,
-      sound: item.system.sound ?? '',
-      soundVolume: Number(item.system.soundVolume ?? 0.8),
-      cost: foundry.utils.deepClone(item.system.cost ?? []).map((cost) => ({ key: cost.key, name: cost.name ?? '', amount: Number(cost.amount) || 1, duration: costDuration(cost) })),
-      requirements: foundry.utils.deepClone(item.system.requirements ?? []).map((r) => ({ name: r.name ?? '', op: r.op || '>=', min: Number(r.min) || 0 })),
-      conditions: foundry.utils.deepClone(item.system.conditions ?? []).map(blankCondition),
-      outcomes: foundry.utils.deepClone(item.system.outcomes ?? []).map(blankOutcome),
-      passives: foundry.utils.deepClone(item.system.passives ?? []).map(blankPassive),
+      ...draftFields(base),
+      levels: levels.length > 1
+        ? levels.map((level, index) => ({
+            id: level.id,
+            name: String(level.name ?? ''),
+            fields: draftFields(index === 0 || !level.data ? base : { ...base, ...level.data }),
+          }))
+        : [],
+    };
+  }
+
+  /** The level shown (an index into `draft.levels`; 0 without levels). */
+  #level = 0;
+
+  /** Put the draft's fields away into the level shown (with levels). */
+  #stashLevel() {
+    const level = this.#draft.levels[this.#level];
+    if (level) level.fields = pickFields(this.#draft);
+  }
+
+  /** Show level `index`: its fields become the draft's. */
+  #showLevel(index) {
+    this.#stashLevel();
+    this.#level = Math.clamp(index, 0, Math.max(0, this.#draft.levels.length - 1));
+    const level = this.#draft.levels[this.#level];
+    if (level) Object.assign(this.#draft, pickFields(level.fields));
+  }
+
+  /** The skill's `system` to save: the first level's fields, and the others' as levels. */
+  #systemToSave() {
+    const draft = this.#draft;
+    this.#stashLevel();
+    if (draft.levels.length < 2) return { ...systemData(draft), levels: [] };
+    const each = draft.levels.map((level) => systemData({ ...draft, ...pickFields(level.fields) }));
+    return {
+      ...each[0],
+      levels: draft.levels.map((level, index) => ({
+        id: level.id,
+        name: level.name.trim() || String(index + 1),
+        data: index === 0 ? null : Object.fromEntries(LEVEL_FIELDS.map((key) => [key, each[index][key]])),
+      })),
     };
   }
 
@@ -307,6 +406,13 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     if (!draft.name.trim()) found.main.errors.push(t('DOGMALITER.SkillEditor.NeedName'));
     const roll = draft.roll.trim();
     if (roll && !RollImpl().validate(roll)) found.use.errors.push(t('DOGMALITER.SkillEditor.BadFormula', { formula: roll }));
+    // The levels not shown: their formulas too.
+    draft.levels.forEach((level, index) => {
+      const other = index === this.#level ? '' : String(level.fields?.roll ?? '').trim();
+      if (other && !RollImpl().validate(other)) {
+        found.use.errors.push(t('DOGMALITER.SkillLevels.BadFormulaAt', { formula: other, level: levelName(level, index) }));
+      }
+    });
     if (draft.stat.trim() && !attributeNames().some((name) => lower(name) === lower(draft.stat))) {
       found.use.notes.push(t('DOGMALITER.SkillEditor.UnknownStat', { name: draft.stat.trim() }));
     }
@@ -334,6 +440,12 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     } else if (draft.passives.length) {
       found.passives.notes.push(t('DOGMALITER.SkillEditor.ActiveIgnoresPassives'));
     }
+    // Aimed: whoever it hits only matters through outcomes or conditions on targets.
+    if (draft.aim.mode !== 'target') {
+      const onTargets = draft.outcomes.some((outcome) => outcome.target === 'targets' || outcome.target === 'both') ||
+        draft.conditions.some((condition) => condition.who === 'targets' && condition.effect.trim());
+      if (!onTargets) found.aim.notes.push(t('DOGMALITER.Aim.NothingOnTargets'));
+    }
     const kept = cleanPassives(draft.passives).length;
     if (draft.passives.length > kept) found.passives.notes.push(t('DOGMALITER.SkillEditor.EmptyRows', { count: draft.passives.length - kept }));
     return found;
@@ -343,7 +455,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
   #ownEffectNames() {
     const name = this.#draft.name.trim();
     return this.#draft.outcomes
-      .filter((outcome) => outcome.type === 'effect' || outcome.type === 'attribute')
+      .filter((outcome) => outcome.type === 'effect' || (outcome.type === 'attribute' && outcome.timing !== 'instant'))
       .map((outcome) => {
         if (outcome.type === 'attribute') return outcome.name.trim() ? `${outcome.name.trim()} ${Number(outcome.amount) > 0 ? '+' : ''}${Number(outcome.amount)}` : '';
         return findStatus(outcome.status)?.name ?? (outcome.name.trim() || name);
@@ -360,6 +472,8 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       case 'conditions': return draft.conditions.length;
       case 'outcomes': return draft.outcomes.length;
       case 'passives': return draft.passives.length;
+      case 'aim': return draft.aim.mode !== 'target' ? 1 : 0;
+      case 'fx': return draft.fx.preset !== 'none' ? 1 : 0;
       default: return 0;
     }
   }
@@ -390,6 +504,20 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     return Object.assign(context, {
       section: this.#section,
       passive,
+      levels: draft.levels.map((level, index) => ({
+        index,
+        name: levelName(level, index),
+        current: index === this.#level,
+      })),
+      level: draft.levels.length
+        ? {
+            index: this.#level,
+            name: draft.levels[this.#level]?.name ?? '',
+            first: this.#level === 0,
+            last: this.#level === draft.levels.length - 1,
+            count: draft.levels.length,
+          }
+        : null,
       sections: Object.entries(SECTIONS).map(([key, section]) => ({
         key,
         ...section,
@@ -409,7 +537,18 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         cost: draft.cost.map((cost, index) => ({ ...cost, index, isAttribute: cost.key === 'attribute' })),
         requirements: draft.requirements.map((requirement, index) => ({ ...requirement, index })),
         passives: draft.passives.map((entry, index) => ({ ...entry, index, isAttribute: entry.type === 'attribute', needsValue: entry.type !== 'attribute' && entry.scope !== 'all', valueList: entry.scope === 'tag' ? 'dl-skill-tags' : 'dl-skill-names' })),
-        conditions: draft.conditions.map((condition, index) => ({ ...condition, index, needsStacks: condition.op === 'has' })),
+        conditions: draft.conditions.map((condition, index) => ({ ...condition, index, needsStacks: condition.op === 'has', takesCount: condition.consume === 'count' })),
+        aim: {
+          ...draft.aim,
+          aimed: draft.aim.mode !== 'target',
+          area: hasArea(draft.aim),
+          flies: flies(draft.aim),
+          projectile: draft.aim.mode === 'projectile',
+          point: draft.aim.mode === 'point',
+          shownColor: draft.aim.color || AIM_COLOR,
+          isProjectileOrBeam: draft.aim.mode === 'projectile',
+        },
+        fx: { ...draft.fx, on: draft.fx.preset !== 'none', custom: draft.fx.preset === 'custom' },
         outcomes: draft.outcomes.map((outcome, index) => ({
           ...outcome,
           index,
@@ -418,7 +557,8 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
           last: index === draft.outcomes.length - 1,
           isEffect: outcome.type === 'effect',
           isAttribute: outcome.type === 'attribute',
-          canStack: outcome.type === 'effect' || outcome.type === 'attribute',
+          isInstant: outcome.type === 'attribute' && outcome.timing === 'instant',
+          canStack: outcome.type === 'effect' || (outcome.type === 'attribute' && outcome.timing !== 'instant'),
           isCustom: !findStatus(outcome.status),
           needsValue: outcome.scope !== 'all',
           shownImg: findStatus(outcome.status)?.img || outcome.img || draft.img || SKILL_IMG,
@@ -429,6 +569,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       preview: {
         name: skill.name,
         img: skill.img,
+        level: draft.levels.length ? levelName(draft.levels[this.#level], this.#level) : '',
         kind: system.kind,
         kindLabel: CONFIG.DOGMALITER.skillKinds[system.kind].label,
         kindIcon: CONFIG.DOGMALITER.skillKinds[system.kind].icon,
@@ -436,6 +577,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         roll: rollLabel(skill),
         stat: system.stat,
         targets: system.maxTargets && usesTargets(skill) ? game.i18n.format('DOGMALITER.Skills.MaxTargetsLabel', { max: system.maxTargets }) : '',
+        aim: aimLabel(skill),
         cooldown: system.cooldown,
         sound: system.sound,
         costs: system.cost.map(costLabel),
@@ -457,6 +599,16 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       conditionWhoChoices: CONFIG.DOGMALITER.conditionWho,
       conditionOpChoices: CONFIG.DOGMALITER.conditionOps,
       extendChoices: CONFIG.DOGMALITER.stackExtend,
+      consumeChoices: CONFIG.DOGMALITER.conditionConsume,
+      timingChoices: CONFIG.DOGMALITER.outcomeTiming,
+      aimAffectsChoices: CONFIG.DOGMALITER.aimAffects,
+      fxPresetChoices: Object.entries(CONFIG.DOGMALITER.fxPresets).map(([key, preset]) => ({ key, ...preset, selected: key === draft.fx.preset })),
+      fxHeadChoices: Object.fromEntries(FX_HEADS.map((key) => [key, CONFIG.DOGMALITER.fxHeads[key]])),
+      fxTrailChoices: Object.fromEntries(FX_TRAILS.map((key) => [key, CONFIG.DOGMALITER.fxTrails[key]])),
+      fxBurstChoices: Object.fromEntries(FX_BURSTS.map((key) => [key, CONFIG.DOGMALITER.fxBursts[key]])),
+      aimModeChoices: Object.entries(CONFIG.DOGMALITER.aimModes).map(([key, mode]) => ({ key, ...mode, selected: key === draft.aim.mode })),
+      // Suggestions for an instant change: Health, Mana, AP, then the attributes.
+      valueNames: [...Object.values(CONFIG.DOGMALITER.resources).map((resource) => game.i18n.localize(resource.label)), ...attributeNames()],
       passiveTypeChoices: Object.fromEntries(Object.entries(CONFIG.DOGMALITER.passiveTypes).map(([key, { label }]) => [key, label])),
       passiveScopeChoices: CONFIG.DOGMALITER.passiveScopes,
       passiveTypeIcons: CONFIG.DOGMALITER.passiveTypes,
@@ -481,6 +633,12 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       ];
     }
     const steps = [];
+    const look = system.fx?.preset && system.fx.preset !== 'none'
+      ? game.i18n.localize(system.fx.preset === 'custom' ? 'DOGMALITER.Fx.Custom' : CONFIG.DOGMALITER.fxPresets[system.fx.preset]?.label ?? 'DOGMALITER.Fx.Custom')
+      : '';
+    if (look) steps.push({ icon: 'fa-solid fa-wand-magic-sparkles', text: t('DOGMALITER.Fx.Step', { look }) });
+    const aim = aimLabel(skill);
+    if (aim) steps.push({ icon: CONFIG.DOGMALITER.aimModes[system.aim.mode]?.icon ?? 'fa-solid fa-crosshairs', text: t('DOGMALITER.Aim.Step', { aim }) });
     const checks = [...system.requirements.map(requirementLabel), ...system.conditions.map(conditionLabel)];
     if (checks.length) steps.push({ icon: 'fa-solid fa-lock', text: t('DOGMALITER.SkillEditor.StepChecks', { list: checks.join('; ') }) });
     if (system.maxTargets && usesTargets(skill)) steps.push({ icon: 'fa-solid fa-crosshairs', text: t('DOGMALITER.SkillEditor.StepMaxTargets', { max: system.maxTargets }) });
@@ -492,6 +650,8 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         text: t(system.statAskMultiplier ? 'DOGMALITER.SkillEditor.StepStatAsk' : 'DOGMALITER.SkillEditor.StepStat', { name: system.stat }),
       });
     }
+    const consumed = system.conditions.filter((condition) => condition.consume && condition.consume !== 'none');
+    if (consumed.length) steps.push({ icon: 'fa-solid fa-eraser', text: t('DOGMALITER.Condition.StepConsume', { list: consumed.map(conditionLabel).join('; ') }) });
     for (const outcome of system.outcomes) {
       steps.push({ icon: CONFIG.DOGMALITER.outcomeTypes[outcome.type]?.icon, text: `${t('DOGMALITER.SkillEditor.StepInCombat')}: ${outcomeLabel(outcome, skill)}` });
       if (outcome.stack) {
@@ -509,6 +669,38 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     return steps;
   }
 
+  /** The look's little stage (the Look section); made when first shown. */
+  #fxPreview = null;
+
+  /** Play the draft's look again in the preview (as its fields change). */
+  #replayFx = foundry.utils.debounce(() => {
+    if (this.#fxPreview && this.#section === 'fx') this.#fxPreview.show(cleanFx(this.#draft.fx, this.#draft.aim.mode !== 'target'), cleanAim(this.#draft.aim));
+  }, 150);
+
+  /** @override - the Look section's preview goes into its place after each redraw. */
+  _onRender(context, options) {
+    super._onRender?.(context, options);
+    const stage = this.element.querySelector('[data-fx-stage]');
+    if (!stage) {
+      this.#fxPreview?.stop();
+      return;
+    }
+    try {
+      this.#fxPreview ??= new FxPreview();
+      this.#fxPreview.mount(stage);
+      this.#fxPreview.show(cleanFx(this.#draft.fx, this.#draft.aim.mode !== 'target'), cleanAim(this.#draft.aim));
+    } catch (error) {
+      console.warn('DogmaLiter | fx preview', error);
+    }
+  }
+
+  /** @override */
+  _onClose(options) {
+    super._onClose?.(options);
+    this.#fxPreview?.destroy();
+    this.#fxPreview = null;
+  }
+
   /** @override - the draft follows its fields as they are typed in. */
   _onFirstRender(context, options) {
     super._onFirstRender?.(context, options);
@@ -519,8 +711,23 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       const { type } = event.target;
       const value = type === 'checkbox' ? event.target.checked : type === 'number' ? Number(event.target.value) || 0 : event.target.value;
       foundry.utils.setProperty(this.#draft, path, value);
+      // A look changed by hand is the skill's own now; the preview plays it again.
+      if (path.startsWith('fx.') || path.startsWith('aim.')) {
+        if (path.startsWith('fx.') && this.#draft.fx.preset !== 'none' && this.#draft.fx.preset !== 'custom') {
+          this.#draft.fx.preset = 'custom';
+          for (const card of this.element.querySelectorAll('[data-action="fxPreset"].is-selected')) card.classList.remove('is-selected');
+          this.element.querySelector('.dl-se-fx-custom')?.classList.add('is-on');
+        }
+        this.#replayFx();
+      }
+      // A level's name: its button follows.
+      const named = /^levels\.(\d+)\.name$/.exec(path);
+      if (named) {
+        const button = this.element.querySelector(`[data-action="levelShow"][data-index="${named[1]}"] .dl-se-level-name`);
+        if (button) button.textContent = String(value).trim() || String(Number(named[1]) + 1);
+      }
       // A row's kind decides what fields it needs: redraw the fields then.
-      if (event.type === 'change' && /\.(key|type|scope|status|stack|op)$/.test(path)) this.render({ parts: ['nav', 'form', 'preview', 'footer'] });
+      if (event.type === 'change' && /\.(key|type|scope|status|stack|op|consume|timing|stopOnHit)$/.test(path)) this.render({ parts: ['nav', 'form', 'preview', 'footer'] });
       else this.#refreshPreview();
     };
     this.element.addEventListener('input', follow);
@@ -540,6 +747,98 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     document.activeElement?.blur?.();
     this.#section = target.dataset.section in SECTIONS ? target.dataset.section : 'main';
     this.render({ parts: ['nav', 'form'] });
+  }
+
+  /** Show another level (data-index). */
+  static #onLevelShow(event, target) {
+    document.activeElement?.blur?.();
+    this.#showLevel(Number(target.dataset.index));
+    this.#redraw();
+  }
+
+  /**
+   * A new level, a copy of the one shown, after the last. The first time the
+   * skill gets levels at all: "1" (what it is now) and "2".
+   */
+  static #onLevelAdd() {
+    document.activeElement?.blur?.();
+    const levels = this.#draft.levels;
+    const randomID = foundry.utils.randomID;
+    if (!levels.length) levels.push({ id: randomID(8), name: '1', fields: pickFields(this.#draft) });
+    this.#stashLevel();
+    const last = levels.at(-1);
+    levels.push({ id: randomID(8), name: nextLevelName(last.name, levels.length), fields: pickFields(levels[this.#level].fields) });
+    this.#showLevel(levels.length - 1);
+    this.#redraw();
+  }
+
+  /** Remove the level shown; down to one level, the skill has no levels any more. */
+  static async #onLevelRemove() {
+    const levels = this.#draft.levels;
+    const level = levels[this.#level];
+    if (!level) return;
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.SkillLevels.RemoveTitle') },
+      content: `<p>${game.i18n.format('DOGMALITER.SkillLevels.RemoveText', { level: foundry.utils.escapeHTML(levelName(level, this.#level)) })}</p>`,
+    });
+    if (!confirmed) return;
+    levels.splice(this.#level, 1);
+    this.#level = Math.min(this.#level, levels.length - 1);
+    const shown = levels[this.#level];
+    if (shown) Object.assign(this.#draft, pickFields(shown.fields));
+    if (levels.length < 2) {
+      levels.length = 0;
+      this.#level = 0;
+    }
+    this.#redraw();
+  }
+
+  /** Move the level shown left or right (data-step: -1 / 1). */
+  static #onLevelMove(event, target) {
+    const levels = this.#draft.levels;
+    const from = this.#level;
+    const to = from + Number(target.dataset.step);
+    if (to < 0 || to >= levels.length) return;
+    this.#stashLevel();
+    [levels[from], levels[to]] = [levels[to], levels[from]];
+    this.#level = to;
+    this.#redraw();
+  }
+
+  /** How the skill finds its targets (data-mode): the targeted tokens, a projectile, an area. */
+  static #onAimMode(event, target) {
+    this.#draft.aim.mode = target.dataset.mode in CONFIG.DOGMALITER.aimModes ? target.dataset.mode : 'target';
+    // Aimed with no look yet: the default one, so the flight is seen.
+    if (this.#draft.aim.mode !== 'target' && this.#draft.fx.preset === 'none') this.#draft.fx = presetFx('default');
+    this.#redraw();
+  }
+
+  /** A ready look (data-preset): all its fields; pictures cleared. */
+  static #onFxPreset(event, target) {
+    this.#draft.fx = presetFx(target.dataset.preset);
+    this.#redraw();
+  }
+
+  /** A picture / GIF / video for the look (data-field: headImg, trailImg, burstImg). */
+  static #onFxImgPick(event, target) {
+    const field = target.dataset.field;
+    if (!['headImg', 'trailImg', 'burstImg'].includes(field)) return;
+    new (Picker())({
+      type: 'imagevideo',
+      current: this.#draft.fx[field] || '',
+      callback: (path) => {
+        this.#draft.fx[field] = path;
+        if (this.#draft.fx.preset !== 'none') this.#draft.fx.preset = 'custom';
+        this.#redraw();
+      },
+    }).render(true);
+  }
+
+  static #onFxImgClear(event, target) {
+    const field = target.dataset.field;
+    if (!['headImg', 'trailImg', 'burstImg'].includes(field)) return;
+    this.#draft.fx[field] = '';
+    this.#redraw();
   }
 
   /** Active or passive (data-kind). */
@@ -658,7 +957,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       return ui.notifications.warn(errors.flatMap(([, p]) => p.errors).join(' '));
     }
     const name = draft.name.trim();
-    const data = { name, img: draft.img || SKILL_IMG, folder: draft.folder || null, system: systemData(draft) };
+    const data = { name, img: draft.img || SKILL_IMG, folder: draft.folder || null, system: this.#systemToSave() };
     if (this.uuid) {
       const item = await fromUuidImpl(this.uuid);
       await item?.update(data);

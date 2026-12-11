@@ -9,11 +9,15 @@
  *       it off. `status` empty = an effect of the skill's own: `name` (empty:
  *       the skill's) and `img` (empty: its picture). `mods`, optional, add to
  *       attributes (by name) while it lasts.
- *   {type: 'attribute', target, name, amount, turns, ...stacking}
- *       an attribute (by name) changed by `amount` for `turns` turns - a
- *       skill effect called "<name> +2" with that one modifier. A bearer
- *       that has no such attribute has it while the effect lasts (with the
- *       value `amount`): module/documents/actor.mjs, `prepareDerivedData`.
+ *   {type: 'attribute', target, name, amount, timing, turns, ...stacking}
+ *       `timing` 'turns' (the default): an attribute (by name) changed by
+ *       `amount` for `turns` turns - a skill effect called "<name> +2" with
+ *       that one modifier. A bearer that has no such attribute has it while
+ *       the effect lasts (with the value `amount`): module/documents/actor.mjs,
+ *       `prepareDerivedData`. `timing` 'instant': the stored value itself
+ *       changes, for good - an attribute by name, or Health / Mana / AP by
+ *       their name or key (kept within 0 and their max); a bearer without
+ *       it is left alone.
  *   {type: 'resetCooldown', target, scope, value, reduce}
  *       the target's skills on cooldown: every one (`all`), the ones with the
  *       tag `value` (`tag`), or the one named `value` (`name`) - their
@@ -53,6 +57,16 @@
  * effect named `effect` (op `has`, at least `stacks` stacks) or must not
  * have it (op `lacks`). An effect is found by its name or its status's name;
  * one that does not stack counts as 1. Checked in and out of combat.
+ * `consume` (with `has`): using the skill takes the effect off - whole
+ * (`all`), as many stacks as the condition asks for (`stacks`), or
+ * `consumeCount` stacks (`count`: any number, more or fewer than asked for;
+ * one with fewer loses what it has); on the user, or on every target that
+ * met it. In and out of combat.
+ *
+ * `targets` everywhere here are the user's targeted tokens - or, for a skill
+ * aimed on the canvas (module/rules/aim.mjs), whoever it hit: their target
+ * conditions are not checked beforehand; one hit who does not meet them is
+ * left out.
  *
  * An effect is kept in `flags.dogmaliter.skillEffect` of the Active Effect:
  *   {key, name, skill, caster (actor UUID or null), turns, duration, mods,
@@ -69,6 +83,7 @@ import { inCombat } from './charges.mjs';
 import { note as logNote } from './action-log.mjs';
 import { SYSTEM_ID } from '../helpers/settings.mjs';
 import { passiveBonus } from './passives.mjs';
+import { isAimed } from './aim.mjs';
 
 const SOCKET = `system.${SYSTEM_ID}`;
 const FLAG = 'skillEffect';
@@ -139,10 +154,38 @@ export function outcomes(skill) {
   return (skill.system?.outcomes ?? []).filter((outcome) => {
     if (!outcome || !(outcome.type in CONFIG.DOGMALITER.outcomeTypes)) return false;
     if (outcome.type === 'effect') return Number(outcome.turns) > 0;
-    if (outcome.type === 'attribute') return Number(outcome.turns) > 0 && String(outcome.name ?? '').trim() && Number(outcome.amount);
+    if (outcome.type === 'attribute') return (isInstant(outcome) || Number(outcome.turns) > 0) && String(outcome.name ?? '').trim() && Number(outcome.amount);
     if (outcome.type === 'resetCooldown') return outcome.scope === 'all' || String(outcome.value ?? '').trim();
     return false;
   });
+}
+
+/** Does the outcome change a value at once, for good (not for some turns)? */
+export function isInstant(outcome) {
+  return outcome?.type === 'attribute' && outcome.timing === 'instant';
+}
+
+/** Does the outcome put on an effect that lasts some turns? */
+export function isLasting(outcome) {
+  return outcome?.type === 'effect' || (outcome?.type === 'attribute' && !isInstant(outcome));
+}
+
+/** Other names Health, Mana and AP go by, in Russian and English, whatever the client's language. */
+const RESOURCE_NAMES = {
+  health: ['health', 'hp', 'здоровье', 'хп'],
+  mana: ['mana', 'mp', 'мана'],
+  ap: ['ap', 'action points', 'од', 'очки действия'],
+};
+
+/** The resource (health, mana, ap) a name means - its key, its label or another of its names, any case - or null. */
+export function resourceKey(name) {
+  const wanted = lower(name);
+  if (!wanted) return null;
+  for (const [key, resource] of Object.entries(CONFIG.DOGMALITER.resources)) {
+    const names = [key, lower(game.i18n.localize(resource.label)), ...(RESOURCE_NAMES[key] ?? [])];
+    if (names.includes(wanted)) return key;
+  }
+  return null;
 }
 
 /** Is the outcome for the user's targets (alone or with the user)? */
@@ -203,6 +246,9 @@ export function outcomeLabel(outcome, skill) {
     const name = outcomeEffectName(outcome, skill);
     const modText = modsLabel(outcome.mods);
     return `${game.i18n.format('DOGMALITER.Outcome.EffectLabel', { name, turns: Number(outcome.turns) })}${stackLabel(outcome)}${modText ? `: ${modText}` : ''}${target}`;
+  }
+  if (isInstant(outcome)) {
+    return `${game.i18n.format('DOGMALITER.Outcome.InstantLabel', { name: outcomeEffectName(outcome, skill) })}${target}`;
   }
   if (outcome.type === 'attribute') {
     const name = outcomeEffectName(outcome, skill);
@@ -455,7 +501,71 @@ async function setEffectState(actor, { id, turns = null, stacks = null }) {
   logNote(actor, game.i18n.format('DOGMALITER.Effects.LogChanged', { name: effect.name }));
 }
 
-const HANDLERS = { effect: createEffect, reset: resetCooldowns, remove: deleteEffect, state: setEffectState };
+/**
+ * Change a value at once, for good (an "instant" attribute outcome): Health /
+ * Mana / AP by their name or key (kept within 0 and their max), else an
+ * attribute by name (its stored value). A bearer without it: nothing.
+ */
+async function changeValue(actor, { name, amount, skill = '' }) {
+  const by = Number(amount) || 0;
+  if (!by) return;
+  const options = { dogmaliterReason: game.i18n.format('DOGMALITER.Skills.LogReason', { name: skill }) };
+  const key = resourceKey(name);
+  if (key) {
+    const resource = actor.system[key] ?? {};
+    const max = Number(resource.max);
+    let value = (Number(resource.value) || 0) + by;
+    if (Number.isFinite(max) && max > 0) value = Math.min(max, value);
+    await actor.update({ [`system.${key}.value`]: Math.max(0, value) }, options);
+    return;
+  }
+  const attribute = actor.findAttribute?.(name);
+  // A temporary one (a skill effect's) has nothing stored to change.
+  if (!attribute || attribute.temporary) return;
+  await actor.update({ [`system.attributes.${attribute.id}.value`]: String((Number(attribute.base) || 0) + by) }, options);
+}
+
+/** The actor's effects (skill effects and token statuses) named `name` - by the effect's name or its status's. Disabled ones are left out. */
+function effectsNamed(actor, name) {
+  const wanted = lower(name);
+  if (!wanted || !actor) return [];
+  const statusNames = new Map(statusList().map((status) => [status.id, lower(status.name)]));
+  return (actor.effects?.contents ?? []).filter((effect) => {
+    if (effect.disabled) return false;
+    const data = effect.getFlag('dogmaliter', FLAG);
+    return [lower(effect.name), lower(data?.name), ...[...(effect.statuses ?? [])].map((id) => statusNames.get(id))].includes(wanted);
+  });
+}
+
+/**
+ * Take an effect off (a condition's `consume`): all of it (`stacks` 0), or
+ * that many stacks - from stacking effects first stacks, then whole ones
+ * (one that does not stack counts 1).
+ */
+async function consumeEffect(actor, { name, stacks = 0 }) {
+  const found = effectsNamed(actor, name);
+  if (!found.length) return;
+  let left = Number(stacks) > 0 ? Math.round(Number(stacks)) : Infinity;
+  const removed = [];
+  const updates = [];
+  for (const effect of found) {
+    if (left <= 0) break;
+    const data = effect.getFlag('dogmaliter', FLAG);
+    const have = stacksOf(data);
+    if (have > left) {
+      updates.push({ _id: effect.id, [`flags.dogmaliter.${FLAG}.stacks`]: have - left });
+      left = 0;
+    } else {
+      removed.push(effect.id);
+      left -= have;
+    }
+  }
+  if (updates.length) await actor.updateEmbeddedDocuments('ActiveEffect', updates);
+  if (removed.length) await actor.deleteEmbeddedDocuments('ActiveEffect', removed);
+  logNote(actor, game.i18n.format('DOGMALITER.Condition.LogConsumed', { name: stacks > 0 ? `${name} ×${stacks}` : name }));
+}
+
+const HANDLERS = { effect: createEffect, reset: resetCooldowns, remove: deleteEffect, state: setEffectState, change: changeValue, consume: consumeEffect };
 
 /** Remove an actor's skill effect (the sheet's button). */
 export function removeEffect(actor, effectId) {
@@ -479,7 +589,7 @@ export function targetActors() {
  * acts on targets needs some.) Warns when it cannot.
  */
 export function canApply(actor, item) {
-  if (!inCombat(actor) || !needsTargets(item) || targetActors().length) return true;
+  if (!inCombat(actor) || !needsTargets(item) || isAimed(item) || targetActors().length) return true;
   ui.notifications.warn(game.i18n.format('DOGMALITER.Outcome.NeedTargets', { name: item.name }));
   return false;
 }
@@ -542,17 +652,16 @@ export function outcomeEffectData(outcome, item, { caster = null, target = null,
  * @param {Item} item     the skill
  * @returns {Promise<string[]>} a line per outcome, for the chat card (none out of combat)
  */
-export async function applyOutcomes(actor, item, { text = (fn) => fn() } = {}) {
+export async function applyOutcomes(actor, item, { text = (fn) => fn(), targets = targetActors() } = {}) {
   const list = outcomes(item);
   if (!list.length || !inCombat(actor)) return [];
   const lines = [];
-  const targets = targetActors();
   // The user's passive skills: effects last longer, stack higher.
   const moreTurns = passiveBonus(actor, item, 'effectTurns');
   const moreStacks = passiveBonus(actor, item, 'maxStacks');
   for (const outcome of list) {
     const affected = outcomeBearers(outcome, actor, targets).filter((target) => inCombat(target));
-    const lasting = outcome.type === 'effect' || outcome.type === 'attribute';
+    const lasting = isLasting(outcome);
     const turns = lasting ? Math.max(1, Math.round(Number(outcome.turns) + moreTurns.amount)) : null;
     // The card's words: in the card's language (`text` runs the labels in it).
     // Shown as it is put on: the passives' turns and stack limit already in.
@@ -577,7 +686,9 @@ export async function applyOutcomes(actor, item, { text = (fn) => fn() } = {}) {
       continue;
     }
     for (const target of affected) {
-      if (outcome.type === 'effect' || outcome.type === 'attribute') {
+      if (isInstant(outcome)) {
+        await onActor(target, 'change', { name: String(outcome.name).trim(), amount: Number(outcome.amount), skill: item.name });
+      } else if (lasting) {
         await onActor(target, 'effect', outcomeEffectData(outcome, item, { caster: actor, target, turns, moreStacks: moreStacks.amount }));
       } else if (outcome.type === 'resetCooldown') {
         await onActor(target, 'reset', {
@@ -606,7 +717,22 @@ export function conditions(skill) {
       effect: String(condition.effect).trim(),
       op: condition.op in CONFIG.DOGMALITER.conditionOps ? condition.op : 'has',
       stacks: Math.max(1, Math.round(Number(condition.stacks) || 1)),
+      consume: condition.op !== 'lacks' && condition.consume in CONFIG.DOGMALITER.conditionConsume ? condition.consume : 'none',
+      consumeCount: consumeCountOf(condition),
     }));
+}
+
+/** How many stacks a `count` condition takes off: its own number, else the stacks it asks for. */
+function consumeCountOf(condition) {
+  const count = Math.round(Number(condition.consumeCount));
+  return count >= 1 ? count : Math.max(1, Math.round(Number(condition.stacks) || 1));
+}
+
+/** How many stacks using the skill takes off for a condition: 0 = the whole effect. */
+export function consumedStacks(condition) {
+  if (condition.consume === 'stacks') return condition.stacks;
+  if (condition.consume === 'count') return consumeCountOf(condition);
+  return 0;
 }
 
 /** Does the skill have conditions on its targets (and so need some)? */
@@ -620,17 +746,7 @@ export function needsTargetsFor(skill) {
  * One that does not stack counts 1. Disabled ones do not count.
  */
 export function effectStacks(actor, name) {
-  const wanted = lower(name);
-  if (!wanted || !actor) return 0;
-  const statusNames = new Map(statusList().map((status) => [status.id, lower(status.name)]));
-  let total = 0;
-  for (const effect of actor.effects ?? []) {
-    if (effect.disabled) continue;
-    const data = effect.getFlag('dogmaliter', FLAG);
-    const names = [lower(effect.name), lower(data?.name), ...[...(effect.statuses ?? [])].map((id) => statusNames.get(id))];
-    if (names.includes(wanted)) total += stacksOf(data);
-  }
-  return total;
+  return effectsNamed(actor, name).reduce((total, effect) => total + stacksOf(effect.getFlag('dogmaliter', FLAG)), 0);
 }
 
 /** "Цель: Кровотечение ×2", "Вы: без «Оглушён»". */
@@ -638,25 +754,61 @@ export function conditionLabel(condition) {
   const who = game.i18n.localize(condition.who === 'targets' ? 'DOGMALITER.Condition.WhoTargetsShort' : 'DOGMALITER.Condition.WhoSelfShort');
   if (condition.op === 'lacks') return `${who}: ${game.i18n.format('DOGMALITER.Condition.LacksLabel', { name: condition.effect })}`;
   const times = condition.stacks > 1 ? ` ×${condition.stacks}` : '';
-  return `${who}: ${condition.effect}${times}`;
+  const consume = condition.consume === 'all'
+    ? ` (${game.i18n.localize('DOGMALITER.Condition.ConsumeAllShort')})`
+    : condition.consume === 'stacks' || condition.consume === 'count'
+      ? ` (${game.i18n.format('DOGMALITER.Condition.ConsumeStacksShort', { stacks: consumedStacks(condition) })})`
+      : '';
+  return `${who}: ${condition.effect}${times}${consume}`;
+}
+
+/** Does one condition hold for one bearer? */
+function holds(condition, bearer) {
+  const count = effectStacks(bearer, condition.effect);
+  return condition.op === 'lacks' ? count === 0 : count >= condition.stacks;
 }
 
 /**
- * The skill's conditions measured: `[{label, met, detail}]`. Conditions on
- * targets look at the user's targets (`targets`): with none, not met.
+ * The skill's conditions measured: `[{label, met, detail, later}]`.
+ * Conditions on targets look at the user's targets (`targets`): with none,
+ * not met. A skill aimed on the canvas finds its targets only when used:
+ * its conditions on targets are `later` (met here; checked on whoever it hits).
  */
 export function checkConditions(actor, skill, targets = targetActors()) {
+  const aimed = isAimed(skill);
   return conditions(skill).map((condition) => {
     const label = conditionLabel(condition);
+    if (condition.who === 'targets' && aimed) return { ...condition, label, met: true, later: true, detail: game.i18n.localize('DOGMALITER.Aim.ConditionLater') };
     const bearers = condition.who === 'targets' ? targets : [actor];
     if (!bearers.length) return { ...condition, label, met: false, detail: game.i18n.localize('DOGMALITER.Condition.NoTargets') };
-    const failing = bearers.filter((bearer) => {
-      const count = effectStacks(bearer, condition.effect);
-      return condition.op === 'lacks' ? count > 0 : count < condition.stacks;
-    });
+    const failing = bearers.filter((bearer) => !holds(condition, bearer));
     const detail = condition.who === 'targets' && failing.length ? failing.map((bearer) => bearer.name).join(', ') : '';
     return { ...condition, label, met: !failing.length, detail };
   });
+}
+
+/** Does a target meet all the skill's conditions on targets? */
+export function meetsTargetConditions(skill, target) {
+  return conditions(skill).filter((condition) => condition.who === 'targets').every((condition) => holds(condition, target));
+}
+
+/**
+ * Take off the effects the skill's conditions use up (`consume`): from the
+ * user, or from every target. In and out of combat.
+ * @returns {Promise<string[]>} a line per condition, for the chat card
+ */
+export async function consumeConditions(actor, item, { text = (fn) => fn(), targets = targetActors() } = {}) {
+  const lines = [];
+  for (const condition of conditions(item)) {
+    if (condition.consume === 'none') continue;
+    const bearers = condition.who === 'targets' ? targets : [actor];
+    if (!bearers.length) continue;
+    const stacks = consumedStacks(condition);
+    for (const bearer of bearers) await onActor(bearer, 'consume', { name: condition.effect, stacks });
+    const name = stacks > 1 ? `${condition.effect} ×${stacks}` : condition.effect;
+    lines.push(text(() => game.i18n.format('DOGMALITER.Condition.Consumed', { name, list: bearers.map((bearer) => bearer.name).join(', ') })));
+  }
+  return lines;
 }
 
 /* -------------------------------------------- */
@@ -676,7 +828,7 @@ export function effectCatalog(skills) {
   for (const skill of skills) {
     (skill.system?.outcomes ?? []).forEach((outcome, index) => {
       if (!outcomes({ system: { outcomes: [outcome] } }).length) return;
-      if (outcome.type !== 'effect' && outcome.type !== 'attribute') return;
+      if (!isLasting(outcome)) return;
       const name = outcomeEffectName(outcome, skill);
       entries.push({
         id: `${skill.uuid}#${index}`,

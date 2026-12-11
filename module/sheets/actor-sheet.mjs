@@ -56,6 +56,8 @@ import { openTalentViewer } from '../apps/talent-viewer.mjs';
 import { attributeTooltip, resourceTooltip, valueShares } from '../rules/stat-breakdown.mjs';
 import { effectInfo, outcomeChips, removeEffect, skillEffects } from '../rules/outcomes.mjs';
 import { passiveLabels } from '../rules/passives.mjs';
+import { copyLevel, levelChoices, setLevel } from '../rules/skill-levels.mjs';
+import { aimLabel } from '../rules/aim.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
 
 /** The description's field, which is also the name of its editor on the sheet. */
@@ -134,6 +136,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
           quantity,
         };
       });
+    context.isGM = game.user.isGM;
     context.skills = await Promise.all(
       actor.items.contents
         .filter((item) => item.type === 'skill')
@@ -143,11 +146,15 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
           name: item.name,
           img: item.img,
           kind: isActive(item) ? 'active' : 'passive',
+          // A skill with levels: the one it has, and (for the GM) the others to pick.
+          level: copyLevel(item)?.name ?? '',
+          levels: copyLevel(item) ? levelChoices(item).map((level) => ({ ...level, selected: level.index === copyLevel(item).index })) : [],
           kindLabel: CONFIG.DOGMALITER.skillKinds[isActive(item) ? 'active' : 'passive'].label,
           kindIcon: CONFIG.DOGMALITER.skillKinds[isActive(item) ? 'active' : 'passive'].icon,
           inBar: isActive(item) && !hiddenInBar(item),
           statLabel: statLabel(item),
           targetsLabel: targetsLabel(item),
+          aimLabel: aimLabel(item),
           tags: item.system.tags ?? [],
           tagKey: (item.system.tags ?? []).map((tag) => tag.trim().toLowerCase()).join('|'),
           search: [item.name, (item.system.tags ?? []).join(' '), item.system.description ?? ''].join(' ').replace(/<[^>]+>/g, ' '),
@@ -302,6 +309,7 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
     html.on('click', '[data-action="item-delete"]', this._onItemDelete.bind(this));
     html.on('click', '[data-action="skill-use"]', this._onSkillUse.bind(this));
     html.on('click', '[data-action="skill-bar"]', this._onSkillBar.bind(this));
+    html.on('change', 'select[data-action="skill-level"]', this._onSkillLevel.bind(this));
     html.on('click', '[data-action="effect-remove"]', this._onEffectRemove.bind(this));
     html.on('click', '[data-action="stat-roll"]', this._onStatRoll.bind(this));
     html.on('click', '[data-action="reaction-roll"]', this._onReactionRoll.bind(this));
@@ -494,6 +502,15 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
    * Show an active skill on the bar of skills bottom left, or take it off.
    * @param {Event} event
    */
+  /** The GM sets the level a skill is at (its select). */
+  async _onSkillLevel(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!game.user.isGM) return;
+    const item = this.actor.items.get(event.currentTarget.closest('[data-item-id]')?.dataset.itemId);
+    if (item) await setLevel(item, event.currentTarget.value);
+  }
+
   async _onSkillBar(event) {
     event.preventDefault();
     const item = this._inventoryItem(event);

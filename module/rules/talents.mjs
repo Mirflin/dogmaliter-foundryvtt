@@ -35,12 +35,15 @@
  *     requirements [{name, op, min}] - attributes, as a skill's,
  *     sound, soundVolume,
  *     ranks [{ bonuses: [{key, name, field, amount}], skills: [uuid],
- *              options: [{label, bonuses, skills}] }] }
+ *              skillLevels: {<uuid>: levelId},
+ *              options: [{label, bonuses, skills, skillLevels}] }] }
  *       - one entry per rank: what learning that rank gives. `key` is a
  *         resource (health, mana, ap) or 'attribute' (with `name`); `field`
  *         is 'value', 'max' or 'both'. `options`: the player picks one of
  *         them when learning the rank (on top of the rank's own bonuses
- *         and skills, which always come).
+ *         and skills, which always come). `skillLevels`: the level a
+ *         skill with levels is given at (none: its first level); a
+ *         character who has the skill at a lower level goes up to it.
  *
  *   link = { id, from, to, style ('straight' | 'curve' | 'elbow'), minRank,
  *     requirements [{name, op, min}], color ('' = the tree's), dash ('solid'
@@ -58,7 +61,9 @@
  *     revealed: { <treeId>: [nodeId] } }        hidden talents the GM has shown this character
  *
  *   rank record = { cost, paid: {<pool>: n}, bonuses: [...], skills: [uuid],
- *     created: [name], choice (the picked option's label) } - what that
+ *     raised: [{item, source, from, to}] (skills it took up a level: the
+ *     copy, from which level to which), created: [name], choice (the
+ *     picked option's label) } - what that
  *     rank cost and gave, so that refunding it takes back exactly that,
  *     whatever the GM changed in the tree since.
  *
@@ -67,13 +72,15 @@
  * "talent: <name>". A missing attribute is created (and removed again when
  * the rank that created it is taken back). Skills given by a talent
  * are copies marked `flags.dogmaliter.talent` - refunding removes them; a
- * skill the actor already had is left alone and not taken back.
+ * skill the actor already had is left alone and not taken back - only a
+ * level the talent raised it to goes back down.
  *
  * `game.dogmaliter.talents` - see the bottom of this file.
  */
 
 import { SYSTEM_ID } from '../helpers/settings.mjs';
-import { compare, hasSkill, pack as skillPack, requirementLabel } from './skills.mjs';
+import { compare, findCopy, hasSkill, pack as skillPack, requirementLabel } from './skills.mjs';
+import { copyLevel, isHigher, levelIndex, levelsOf, levelName, setLevel } from './skill-levels.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
@@ -141,12 +148,12 @@ export const DEFAULT_ICON = 'icons/svg/aura.svg';
 /* -------------------------------------------- */
 
 export function blankRank() {
-  return { bonuses: [], skills: [], options: [] };
+  return { bonuses: [], skills: [], skillLevels: {}, options: [] };
 }
 
 /** One option of a rank's choice. */
 export function blankOption() {
-  return { label: '', bonuses: [], skills: [] };
+  return { label: '', bonuses: [], skills: [], skillLevels: {} };
 }
 
 export function blankBonus() {
@@ -256,6 +263,11 @@ function cleanReward(reward) {
         };
       }),
     skills: (Array.isArray(reward.skills) ? reward.skills : []).filter((uuid) => typeof uuid === 'string' && uuid),
+    // The level each skill is given at; only for skills it gives.
+    skillLevels: Object.fromEntries(
+      Object.entries(reward.skillLevels && typeof reward.skillLevels === 'object' ? reward.skillLevels : {})
+        .filter(([uuid, id]) => typeof id === 'string' && id && (reward.skills ?? []).includes(uuid))
+    ),
   };
 }
 
@@ -841,6 +853,41 @@ async function askChoice(node, rankIndex, options) {
   return typeof answer === 'number' && Number.isInteger(answer) ? answer : null;
 }
 
+/** A skill's level name, by id ('' for a skill without levels). */
+function levelLabelOf(skill, levelId) {
+  const levels = levelsOf(skill);
+  if (levels.length < 2) return '';
+  const index = levelIndex(skill, levelId);
+  return levelName(levels[index], index);
+}
+
+/** "Огненный шар (ур. 2)" for a skill with levels, at the level given; its name otherwise. */
+function freshLabel(skill, levelId = null) {
+  const label = levelLabelOf(skill, levelId);
+  return label ? game.i18n.format('DOGMALITER.SkillLevels.NameWithLevel', { name: skill.name, level: label }) : skill.name;
+}
+
+/** "Огненный шар: ур. 1 → 2". */
+function raisedLabel(raise) {
+  return game.i18n.format('DOGMALITER.SkillLevels.Raised', { name: raise.name, level: raise.label });
+}
+
+/**
+ * Put back down the levels a refunded rank raised: each copy still at the
+ * level that rank took it to goes back to where it was (a copy another
+ * talent has taken higher since stays).
+ */
+async function lowerRaised(actor, raised = []) {
+  const lowered = [];
+  for (const raise of raised ?? []) {
+    const item = actor.items.get(raise.item) ?? actor.items.find((i) => i.type === 'skill' && i.getFlag(SYSTEM_ID, 'sourceUuid') === raise.source);
+    if (!item || (copyLevel(item)?.id ?? '') !== raise.to) continue;
+    await setLevel(item, raise.from);
+    lowered.push(game.i18n.format('DOGMALITER.SkillLevels.Lowered', { name: item.name, level: copyLevel(item)?.name ?? '' }));
+  }
+  return lowered;
+}
+
 /**
  * Learn the next rank of a talent: pay, add its bonuses, give its skills,
  * play its sound, post it to chat, fire the "talent" trigger. A rank with
@@ -874,6 +921,8 @@ export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
   const reward = {
     bonuses: [...rank.bonuses, ...(picked?.bonuses ?? [])],
     skills: [...new Set([...rank.skills, ...(picked?.skills ?? [])])],
+    // The level of each: the option's over the rank's.
+    skillLevels: { ...(rank.skillLevels ?? {}), ...(picked?.skillLevels ?? {}) },
   };
   const choiceLabel = picked ? optionLabel(picked, options.indexOf(picked)) : '';
 
@@ -896,11 +945,19 @@ export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
   const work = new Map();
   applyBonuses(actor, reward.bonuses, 1, work);
   const fresh = skills.filter((skill) => !hasSkill(actor, skill));
+  const levelFor = (skill) => reward.skillLevels[skill.uuid] ?? null;
+  // A skill the character has at a lower level than this rank gives: it goes up.
+  const raised = skills
+    .filter((skill) => !fresh.includes(skill))
+    .map((skill) => ({ skill, copy: findCopy(actor, skill), to: levelFor(skill) }))
+    .filter(({ copy, to }) => copy && isHigher(copy, to))
+    .map(({ skill, copy, to }) => ({ item: copy.id, source: skill.uuid, from: copyLevel(copy)?.id ?? '', to, name: copy.name, label: levelLabelOf(copy, to) }));
   const record = {
     cost: node.cost,
     paid,
     bonuses: foundry.utils.deepClone(usefulBonuses(reward.bonuses)),
     skills: fresh.map((skill) => skill.uuid),
+    raised: raised.map(({ item, source, from, to }) => ({ item, source, from, to })),
     // Attributes this rank created: refunding it removes them again.
     created: [...work.values()].filter((entry) => entry.created).map((entry) => lower(entry.name)),
     choice: choiceLabel,
@@ -922,10 +979,15 @@ export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
       foundry.utils.setProperty(copy, '_stats.compendiumSource', source);
       foundry.utils.setProperty(copy, `flags.${SYSTEM_ID}.sourceUuid`, source);
       foundry.utils.setProperty(copy, `flags.${SYSTEM_ID}.talent`, { tree: tree.id, node: node.id, rank: status.rank });
+      // Given at the rank's level (the first: no mark).
+      if (copy.flags?.[SYSTEM_ID]) delete copy.flags[SYSTEM_ID].level;
+      const level = levelFor(skill);
+      if (level && levelIndex(skill, level) > 0) foundry.utils.setProperty(copy, `flags.${SYSTEM_ID}.level`, level);
       return copy;
     });
     await actor.createEmbeddedDocuments('Item', data);
   }
+  for (const raise of raised) await setLevel(actor.items.get(raise.item), raise.to);
 
   logTalent(actor, 'Learn', {
     name: node.name,
@@ -934,13 +996,14 @@ export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
     max: node.maxRank,
     choice: choiceLabel ? game.i18n.format('DOGMALITER.Talents.Log.Choice', { choice: choiceLabel }) : '',
     paid: paidText(paid),
-    gained: gainedText([...record.bonuses.map((b) => bonusLabel(b)), ...fresh.map((skill) => skill.name)]),
+    gained: gainedText([...record.bonuses.map((b) => bonusLabel(b)), ...fresh.map((skill) => freshLabel(skill, levelFor(skill))), ...raised.map(raisedLabel)]),
   });
   if (node.sound) playSound({ sound: node.sound, volume: node.soundVolume, audience: 'all' });
   // Skills as links: a click in the chat opens the skill and its description.
   const gained = [
     ...record.bonuses.map((b) => escape(bonusLabel(b))),
-    ...fresh.map((skill) => `@UUID[${skill.uuid}]{${skill.name.replace(/[{}\]]/g, '')}}`),
+    ...fresh.map((skill) => `@UUID[${skill.uuid}]{${freshLabel(skill, levelFor(skill)).replace(/[{}\]]/g, '')}}`),
+    ...raised.map((raise) => `@UUID[${raise.source}]{${raisedLabel(raise).replace(/[{}\]]/g, '')}}`),
   ];
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -990,6 +1053,7 @@ export async function refund(actor, treeId, nodeId, { force = false } = {}) {
   await actor.update(update, { dogmaliterReason: game.i18n.format('DOGMALITER.Talents.LogRefund', { name: node.name }) });
   const rankIndex = records.length - 1;
   const removed = await removeGrantedSkills(actor, (mark) => mark.tree === tree.id && mark.node === node.id && Number(mark.rank) === rankIndex, record.skills);
+  removed.push(...(await lowerRaised(actor, record.raised)));
   logTalent(actor, 'Refund', {
     name: node.name,
     tree: tree.name,
@@ -1092,6 +1156,7 @@ async function refundNodes(actor, treeId, nodeIds, reason) {
   const created = new Set();
   const sources = [];
   const touched = [];
+  const raisedAll = [];
   const lostBonuses = [];
   const names = [];
   for (const [nodeId, records] of Object.entries(data.nodes)) {
@@ -1104,6 +1169,7 @@ async function refundNodes(actor, treeId, nodeIds, reason) {
     for (const record of [...records].reverse()) {
       lostBonuses.push(...(record.bonuses ?? []).map((b) => bonusLabel(b)));
       sources.push(...(record.skills ?? []));
+      raisedAll.push(...(record.raised ?? []));
       applyBonuses(actor, record.bonuses, -1, work);
       for (const name of record.created ?? []) created.add(name);
       for (const [pool, amount] of Object.entries(paidOf(record, tree))) back[pool] = (back[pool] ?? 0) + num(amount);
@@ -1115,6 +1181,8 @@ async function refundNodes(actor, treeId, nodeIds, reason) {
   for (const [pool, amount] of Object.entries(back)) update[`flags.${SYSTEM_ID}.${FLAG}.points.${pool}`] = pointsIn(actor, pool) + amount;
   if (!foundry.utils.isEmpty(update)) await actor.update(update, { dogmaliterReason: reason });
   const removed = await removeGrantedSkills(actor, (mark) => mark.tree === treeId && (all || nodeIds.has(mark.node)), sources);
+  // Latest first, so each copy ends at the level it had before the first of them.
+  removed.push(...(await lowerRaised(actor, raisedAll)));
   if (names.length || removed.length) {
     logTalent(actor, 'Reset', {
       what: reason,
@@ -1160,7 +1228,10 @@ export function rewardLabels(rank) {
   const index = skillPack()?.index;
   const skills = (rank?.skills ?? []).map((uuid) => {
     const id = uuid.split('.').pop();
-    return index?.get(id)?.name ?? fromUuidSyncSafe(uuid)?.name ?? game.i18n.localize('DOGMALITER.Talents.UnknownSkill');
+    const doc = fromUuidSyncSafe(uuid);
+    // With its level, for a skill that has levels.
+    if (doc?.name) return freshLabel(doc, rank?.skillLevels?.[uuid] ?? null);
+    return index?.get(id)?.name ?? game.i18n.localize('DOGMALITER.Talents.UnknownSkill');
   });
   return { bonuses: usefulBonuses(rank?.bonuses).map(bonusLabel), skills };
 }

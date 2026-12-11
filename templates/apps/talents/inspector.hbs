@@ -28,6 +28,13 @@
       <div class="dl-tt-line dl-tt-skill">
         <img src="{{skill.img}}" alt=""/>
         <a class="dl-grow" data-action="skillOpen" data-uuid="{{skill.uuid}}">{{skill.name}}</a>
+        {{!-- A skill with levels: the level this rank gives; a character lower than it goes up. --}}
+        {{#if skill.levels.length}}
+          <select class="dl-tt-skill-level" data-skill-level="{{../reward.path}}" data-uuid="{{skill.uuid}}"
+                  aria-label="{{localize 'DOGMALITER.SkillLevels.GivenAt'}}" data-tooltip="{{localize 'DOGMALITER.SkillLevels.GivenAtHint'}}">
+            {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}</option>{{/each}}
+          </select>
+        {{/if}}
         <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="skillRemove" data-path="{{../reward.path}}" data-index="{{skill.index}}"
                 aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
       </div>

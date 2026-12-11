@@ -348,6 +348,15 @@
             <div class="r20-skill-head">
               <img class="r20-inv-img" src="{{skill.img}}" alt="" data-action="item-open"/>
               <a class="r20-skill-name" data-action="item-open">{{skill.name}}</a>
+              {{#if skill.levels.length}}
+                {{#if @root.isGM}}
+                  <select class="r20-skill-level" data-action="skill-level" aria-label="{{localize 'DOGMALITER.SkillLevels.Level'}}" data-tooltip="{{localize 'DOGMALITER.SkillLevels.SetHint'}}">
+                    {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}</option>{{/each}}
+                  </select>
+                {{else}}
+                  <span class="dl-level-badge r20-skill-level-badge" data-tooltip="{{localize 'DOGMALITER.SkillLevels.Level'}}">{{localize 'DOGMALITER.SkillLevels.Short' level=skill.level}}</span>
+                {{/if}}
+              {{/if}}
               <span class="r20-skill-kind r20-skill-kind--{{skill.kind}}"><i class="{{skill.kindIcon}}"></i> {{localize skill.kindLabel}}</span>
               <span class="r20-skill-tags">{{#each skill.tags as |tag|}}<span>{{tag}}</span>{{/each}}</span>
               {{#if @root.editable}}
@@ -366,12 +375,13 @@
                         aria-label="{{localize 'DOGMALITER.Skills.Remove'}}"><i class="fas fa-trash"></i></button>
               {{/if}}
             </div>
-            {{#if (or skill.costs.length skill.requirements.length skill.conditions.length skill.roll skill.statLabel skill.targetsLabel skill.cooldownLabel skill.outcomes.length skill.passives.length)}}
+            {{#if (or skill.costs.length skill.requirements.length skill.conditions.length skill.roll skill.statLabel skill.targetsLabel skill.aimLabel skill.cooldownLabel skill.outcomes.length skill.passives.length)}}
               <div class="r20-skill-meta">
                 {{#if skill.cooldown}}<span class="r20-chip is-bad"><i class="fas fa-hourglass-half"></i> {{localize 'DOGMALITER.Skills.CooldownLeft'}}: {{skill.cooldown}}</span>
                 {{else if skill.cooldownLabel}}<span class="r20-chip"><i class="fas fa-hourglass-half"></i> {{skill.cooldownLabel}}</span>{{/if}}
                 {{#if skill.roll}}<span class="r20-chip r20-chip--roll"><i class="fas fa-dice-d20"></i> {{skill.roll}}</span>{{/if}}
                 {{#if skill.statLabel}}<span class="r20-chip r20-chip--roll {{#if skill.stat}}{{#unless skill.stat.ok}}is-bad{{/unless}}{{/if}}"><i class="fas fa-chart-simple"></i> {{skill.statLabel}}</span>{{/if}}
+                {{#if skill.aimLabel}}<span class="r20-chip" title="{{localize 'DOGMALITER.Aim.Experimental'}}"><i class="fas fa-flask"></i> {{skill.aimLabel}}</span>{{/if}}
                 {{#if skill.targetsLabel}}<span class="r20-chip {{#if skill.targets}}{{#unless skill.targets.ok}}is-bad{{/unless}}{{/if}}"><i class="fas fa-crosshairs"></i> {{skill.targetsLabel}}</span>{{/if}}
                 {{#if skill.costs.length}}
                   <span class="r20-label">{{localize 'DOGMALITER.Skills.Cost'}}</span>

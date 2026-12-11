@@ -4,13 +4,14 @@
   <article class="dl-sl-card dl-se-card dl-sl-card--{{preview.kind}}">
     <div class="dl-sl-card-head">
       <img class="dl-sl-card-img" src="{{preview.img}}" alt=""/>
-      <span class="dl-sl-card-name">{{preview.name}}</span>
+      <span class="dl-sl-card-name">{{preview.name}}{{#if preview.level}} <span class="dl-level-badge">{{localize 'DOGMALITER.SkillLevels.Short' level=preview.level}}</span>{{/if}}</span>
       <span class="dl-kind-badge dl-kind-badge--{{preview.kind}}"><i class="{{preview.kindIcon}}" inert></i> {{localize preview.kindLabel}}</span>
     </div>
     {{#if preview.tags.length}}<div class="dl-sl-card-tags">{{#each preview.tags as |tag|}}<span class="dl-tag">{{tag}}</span>{{/each}}</div>{{/if}}
     <div class="dl-skill-meta">
       {{#if preview.roll}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-dice-d20" inert></i> {{preview.roll}}</span>{{/if}}
       {{#if preview.stat}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-chart-simple" inert></i> {{preview.stat}}</span>{{/if}}
+      {{#if preview.aim}}<span class="dl-skill-chip dl-skill-chip--roll"><i class="fa-solid fa-flask" inert></i> {{preview.aim}}</span>{{/if}}
       {{#if preview.targets}}<span class="dl-skill-chip"><i class="fa-solid fa-crosshairs" inert></i> {{preview.targets}}</span>{{/if}}
       {{#if preview.cooldown}}<span class="dl-skill-chip"><i class="fa-solid fa-hourglass-half" inert></i> {{preview.cooldown}}</span>{{/if}}
       {{#if preview.sound}}<span class="dl-skill-chip"><i class="fa-solid fa-volume-high" inert></i></span>{{/if}}

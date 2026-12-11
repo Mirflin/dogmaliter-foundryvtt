@@ -62,16 +62,26 @@
  * (`flags.dogmaliter.hudOrder`, then by name). Both are the copy's own and
  * stay when the compendium skill changes.
  *
+ * A skill aimed on the canvas (`system.aim`, module/rules/aim.mjs - a
+ * projectile, an area): using it, the user first points where it goes
+ * (module/canvas/skill-aim.mjs; Esc cancels, nothing paid); whoever it hits
+ * are its targets for that use.
+ *
  * `game.dogmaliter.skills` - `pack()`, `useSkill(actor, item)`, `giveSkill(actor, skill)`.
  */
 
 import * as charges from './charges.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
-import { applyOutcomes, canApply, checkConditions, conditionLabel, conditions, maxTargets, targetActors, usesTargets } from './outcomes.mjs';
+import { applyOutcomes, canApply, checkConditions, conditionLabel, conditions, consumeConditions, maxTargets, meetsTargetConditions, targetActors, usesTargets } from './outcomes.mjs';
+import { isAimed } from './aim.mjs';
+import { aimSkill, casterToken } from '../canvas/skill-aim.mjs';
+import { playSkillFx, skillFxData } from '../canvas/skill-fx.mjs';
+import { fxOf } from './fx.mjs';
 import { inRussian } from '../helpers/chat-language.mjs';
 import { passiveBonus } from './passives.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
+import { levelIndex, nameWithLevel } from './skill-levels.mjs';
 
 export const PACK_NAME = 'dogmaliter-skills';
 const PACK_ID = `world.${PACK_NAME}`;
@@ -238,7 +248,8 @@ export function check(actor, skill) {
   if (stat) stat.ok = stat.value !== null;
   // Too many targets for a skill that has a limit.
   const max = maxTargets(skill);
-  const targets = max && usesTargets(skill) ? { count: targetActors().length, max } : null;
+  // An aimed skill's targets are whoever it hits - "max targets" takes the nearest of them then.
+  const targets = max && usesTargets(skill) && !isAimed(skill) ? { count: targetActors().length, max } : null;
   if (targets) {
     targets.ok = targets.count <= max;
     targets.label = game.i18n.format('DOGMALITER.Skills.TooManyTargets', targets);
@@ -324,6 +335,7 @@ export async function useSkill(actor, item) {
     return false;
   }
   if (!canApply(actor, item)) return false;
+  const aimed = isAimed(item);
 
   // The roll: the skill's formula, with the actor's roll data (@Attribute), and
   // the multiplier asked for when the skill says so; the stat checked along
@@ -334,6 +346,16 @@ export async function useSkill(actor, item) {
   if (formula && !RollImpl.validate(formula)) {
     ui.notifications.error(game.i18n.format('DOGMALITER.Skills.BadFormula', { name: item.name, formula }));
     return false;
+  }
+  // Aimed: point where it goes first (Esc: nothing happens). Whoever it hits
+  // are the targets; one who does not meet the conditions on targets is left out.
+  let targets = targetActors();
+  let shot = null;
+  if (aimed) {
+    shot = await aimSkill(actor, item);
+    if (!shot) return false;
+    const hit = shot.tokens.map((token) => token.actor).filter(Boolean);
+    targets = hit.filter((target) => meetsTargetConditions(item, target));
   }
   const askRoll = !!formula && !!item.system.askMultiplier;
   const askStat = !!result.stat && item.system.statAskMultiplier !== false;
@@ -453,29 +475,57 @@ export async function useSkill(actor, item) {
     logNote(actor, game.i18n.format('DOGMALITER.Skills.LogCooldown', { name: item.name, turns: cooldown }));
   }
 
-  // Effects, cooldowns reset - in combat only. Their lines are in the card's language.
-  const outcomeLines = await applyOutcomes(actor, item, { text: inRussian });
+  // Its look, for everyone to see (module/rules/fx.mjs): an aimed skill flies
+  // where it was aimed (and its hits are shown targeted); an ordinary one, to
+  // its targets' tokens.
+  if (shot) setTargets(shot.tokens);
+  // The tokens behind the targets, for the card: the targeted ones, or the ones it hit.
+  const wanted = new Set(targets.map((target) => target.uuid));
+  const targetTokens = shot
+    ? shot.tokens.filter((token) => wanted.has(token.actor?.uuid))
+    : [...game.user.targets].filter((token) => wanted.has(token.actor?.uuid));
+  const unfitTokens = shot ? shot.tokens.filter((token) => !wanted.has(token.actor?.uuid)) : [];
+  try {
+    const caster = shot?.caster ?? casterToken(actor);
+    playSkillFx(skillFxData(fxOf(item), { caster, shot, targets: shot ? [] : targetTokens }));
+  } catch (error) {
+    console.warn('DogmaLiter | skill fx', error);
+  }
+  // The effects the conditions use up, then the outcomes (in combat only). Their lines are in the card's language.
+  const consumedLines = await consumeConditions(actor, item, { text: inRussian, targets });
+  const outcomeLines = await applyOutcomes(actor, item, { text: inRussian, targets });
 
   // The card - in Russian, laid out as the stat check macro's: "<skill> — <actor>",
   // a bold label per line, each roll in Foundry's formula and total boxes.
   const t = (key, data) => inRussian(() => (data ? game.i18n.format(key, data) : game.i18n.localize(key)));
   const tags = item.system.tags ?? [];
-  const targetNames = usesTargets(item) ? targetActors().map((target) => target.name) : [];
   const line = (label, text) => `<p><strong>${escape(label)}:</strong> ${text}</p>`;
+  // Who it was used on - each token by name, with a button that shows it on the map:
+  // the targeted ones (when the skill acts on targets or flies to them), or whom
+  // an aimed skill hit (or a miss) and who was hit but did not meet the conditions.
+  const chips = (tokens) => tokens.map((token) => tokenChip(token, escape, t)).join(' ');
+  const showTargets = !aimed && targetTokens.length && (usesTargets(item) || fxOf(item).preset !== 'none');
+  const targetLine = showTargets ? line(t('DOGMALITER.SkillCard.Targets'), chips(targetTokens)) : '';
+  const hitLine = aimed
+    ? line(t('DOGMALITER.SkillCard.Hit'), targetTokens.length ? chips(targetTokens) : escape(t('DOGMALITER.SkillCard.Miss')))
+    : '';
+  const unfitLine = unfitTokens.length ? line(t('DOGMALITER.SkillCard.Unfit'), chips(unfitTokens)) : '';
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     // The rolls go along too: dice sound, and 3D dice where a module shows them.
     rolls: [roll, statCheck?.roll].filter(Boolean),
     content: `
       <div class="dice-roll dogmaliter dl-skill-card">
-        <h3>${escape(item.name)} — ${escape(actor.name)}</h3>
+        <h3><img src="${escape(item.img)}" alt=""/> ${escape(inRussian(() => nameWithLevel(item)))} — ${escape(actor.name)}</h3>
         ${tags.length ? line(t('DOGMALITER.SkillCard.Tags'), tags.map(escape).join(', ')) : ''}
         ${paidLabels.length ? line(t('DOGMALITER.SkillCard.Paid'), paidLabels.map(escape).join(', ')) : ''}
-        ${targetNames.length ? line(t('DOGMALITER.SkillCard.Targets'), targetNames.map(escape).join(', ')) : ''}
+        ${targetLine}${hitLine}${unfitLine}
         ${roll ? skillRollCard(roll, formula, multiplier, escape, t, line) : ''}
         ${roll && rollBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(rollBonus, escape)) : ''}
+        ${roll && statCheck ? ROLL_SEPARATOR : ''}
         ${statCheck ? statCard(statCheck, escape, t, line) : ''}
         ${statCheck && statBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(statBonus, escape)) : ''}
+        ${consumedLines.length ? line(t('DOGMALITER.SkillCard.Consumed'), consumedLines.map(escape).join('; ')) : ''}
         ${outcomeLines.length ? `
           ${line(t('DOGMALITER.SkillCard.Effects'), '')}
           <ul class="dl-skill-card-outcomes">${outcomeLines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : ''}
@@ -493,6 +543,80 @@ export async function useSkill(actor, item) {
     if (statCheck.die <= 1) await fireTrigger('nat1', { values: [statCheck.name], actor, data });
   }
   return true;
+}
+
+/**
+ * A token in the chat card: its name and a button that shows it on the map
+ * (module's chat hook: `registerSkills`). Kept by scene and id.
+ */
+function tokenChip(token, escape, t) {
+  const doc = token.document ?? token;
+  const go = t('DOGMALITER.SkillCard.ShowToken');
+  return `<span class="dl-token-chip" data-dl-scene="${escape(doc.parent?.id ?? '')}" data-dl-token="${escape(doc.id)}">`
+    + `<button type="button" class="dl-token-chip-go" data-tooltip="${escape(go)}" aria-label="${escape(go)}"><i class="fa-solid fa-location-crosshairs" inert></i></button>`
+    + `<span class="dl-token-chip-name">${escape(doc.name)}</span></span>`;
+}
+
+/** A card's token on the canvas, if it is on the scene shown. */
+function chipToken(chip) {
+  if (!canvas?.ready || canvas.scene?.id !== chip.dataset.dlScene) return null;
+  return canvas.tokens.get(chip.dataset.dlToken) ?? null;
+}
+
+/**
+ * Show a card's token: pan to it and ping it (for this user only). The GM is
+ * taken to its scene first; a player told it is elsewhere, or not seen.
+ */
+async function showChipToken(chip) {
+  const scene = game.scenes.get(chip.dataset.dlScene);
+  if (canvas.scene?.id !== chip.dataset.dlScene) {
+    if (!scene?.tokens.get(chip.dataset.dlToken)) return ui.notifications.info(game.i18n.localize('DOGMALITER.SkillCard.TokenGone'));
+    if (!game.user.isGM) return ui.notifications.info(game.i18n.format('DOGMALITER.SkillCard.TokenElsewhere', { scene: scene.navName || scene.name }));
+    await scene.view();
+    await new Promise((resolve) => Hooks.once('canvasReady', resolve));
+  }
+  const token = chipToken(chip);
+  if (!token) return ui.notifications.info(game.i18n.localize('DOGMALITER.SkillCard.TokenGone'));
+  if (!game.user.isGM && (token.document.hidden || !token.visible)) return ui.notifications.info(game.i18n.localize('DOGMALITER.SkillCard.TokenUnseen'));
+  const { x, y } = token.center;
+  await canvas.animatePan({ x, y, duration: 350 });
+  try {
+    canvas.controls?.handlePing?.(game.user, { x, y }, { scene: canvas.scene.id, style: CONFIG.Canvas.pings.types.PULSE, zoom: canvas.stage.scale.x });
+  } catch (error) {
+    console.debug('DogmaLiter | ping', error);
+  }
+}
+
+/** The tokens in skill cards: a click shows one; hovering one lights it up on the map. */
+function registerTokenChips() {
+  Hooks.on('renderChatMessageHTML', (message, html) => {
+    for (const chip of html.querySelectorAll?.('[data-dl-token]') ?? []) {
+      chip.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        showChipToken(chip);
+      });
+      chip.addEventListener('pointerenter', (event) => {
+        const token = chipToken(chip);
+        if (token?.visible && !token._destroyed) token._onHoverIn?.(event, { hoverOutOthers: true });
+      });
+      chip.addEventListener('pointerleave', (event) => {
+        const token = chipToken(chip);
+        if (token && !token._destroyed) token._onHoverOut?.(event);
+      });
+    }
+  });
+}
+
+/** Make the tokens the user's targets (an aimed skill's hits): everyone sees who was hit. */
+function setTargets(tokens) {
+  const ids = tokens.map((token) => token.id);
+  try {
+    if (canvas.tokens?.setTargets) canvas.tokens.setTargets(ids, { mode: 'replace' });
+    else game.user.updateTokenTargets?.(ids);
+  } catch (error) {
+    console.warn('DogmaLiter | could not set the targets', error);
+  }
 }
 
 /** "+1 (Сосредоточенность)" - a passive bonus and where it comes from, for the card. */
@@ -527,6 +651,9 @@ function skillRollCard(roll, formula, multiplier, escape, t, line) {
     ${dice.length ? line(t('DOGMALITER.SkillCard.SkillDice'), dice.join(', ')) : ''}
     ${line(t('DOGMALITER.SkillCard.SkillMultiplierLine'), multiplier)}`;
 }
+
+/** The line between the skill's own roll and its stat check on the chat card. */
+const ROLL_SEPARATOR = '<div class="dl-roll-sep" aria-hidden="true"><span class="dl-roll-sep-mark"></span></div>';
 
 /** The stat check's part of the chat card, as the stat check macro shows it. */
 function statCard(check, escape, t, line) {
@@ -588,7 +715,7 @@ export async function setBarOrder(actor, ids) {
  * @param {Item} skill
  * @returns {Promise<Item|null>} the copy, or null if the actor has it already
  */
-export async function giveSkill(actor, skill) {
+export async function giveSkill(actor, skill, { level = null } = {}) {
   if (hasSkill(actor, skill)) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.AlreadyHas', { actor: actor.name, name: skill.name }));
     return null;
@@ -598,7 +725,10 @@ export async function giveSkill(actor, skill) {
   // The compendium skill it all comes from - also when copied from another character.
   const source = skill.getFlag?.('dogmaliter', 'sourceUuid') ?? skill.uuid;
   // The giver's own state of it: cooldown, place on the bar.
-  if (data.flags?.dogmaliter) for (const key of ['cooldown', 'hudHidden', 'hudOrder']) delete data.flags.dogmaliter[key];
+  if (data.flags?.dogmaliter) for (const key of ['cooldown', 'hudHidden', 'hudOrder', 'level']) delete data.flags.dogmaliter[key];
+  // Its level (module/rules/skill-levels.mjs): the one asked for, or the giver's copy's - else the first.
+  const levelId = level ?? skill.getFlag?.('dogmaliter', 'level') ?? null;
+  if (levelId && levelIndex(skill, levelId) > 0) foundry.utils.setProperty(data, 'flags.dogmaliter.level', levelId);
   foundry.utils.setProperty(data, '_stats.compendiumSource', source);
   foundry.utils.setProperty(data, 'flags.dogmaliter.sourceUuid', source);
   const [created] = await actor.createEmbeddedDocuments('Item', [data]);
@@ -608,10 +738,15 @@ export async function giveSkill(actor, skill) {
 
 /** Does the actor have this skill already (the same source, or the same name)? */
 export function hasSkill(actor, skill) {
+  return !!findCopy(actor, skill);
+}
+
+/** The actor's copy of this skill (the same source, or the same name), or null. */
+export function findCopy(actor, skill) {
   const source = skill.getFlag?.('dogmaliter', 'sourceUuid') ?? skill.uuid;
-  return actor.items.some(
+  return actor.items.find(
     (item) => item.type === 'skill' && (item.getFlag('dogmaliter', 'sourceUuid') === source || item.name.trim().toLowerCase() === skill.name.trim().toLowerCase())
-  );
+  ) ?? null;
 }
 
 /* -------------------------------------------- */
@@ -691,6 +826,7 @@ export async function restoreSpends(actor, combatId = null) {
 
 /** Call at `ready`. */
 export function registerSkills() {
+  registerTokenChips();
   // Foundry v14 sends every client the changes to a compendium document, and a
   // client that has not loaded that document fails on them (an error in the
   // console). The skills are few: have them loaded from the start.

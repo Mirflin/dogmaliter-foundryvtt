@@ -2,6 +2,42 @@
       (module/apps/skill-editor.mjs). The fields carry data-draft (the path of
       their value in the draft). --}}
 <section class="dl-se-form" data-section="{{section}}">
+  {{!-- The skill's levels: each its own kind, use, cost, effects...; the fields below are the level shown. --}}
+  <div class="dl-se-levels" role="group" aria-label="{{localize 'DOGMALITER.SkillLevels.Levels'}}">
+    <span class="dl-label"><i class="fa-solid fa-signal" inert></i> {{localize 'DOGMALITER.SkillLevels.Levels'}}</span>
+    {{#if level}}
+      <div class="dl-se-level-tabs">
+        {{#each levels as |l|}}
+          <button type="button" class="dl-se-level {{#if l.current}}is-current{{/if}}" data-action="levelShow" data-index="{{l.index}}"
+                  aria-pressed="{{#if l.current}}true{{else}}false{{/if}}">
+            <span class="dl-se-level-name">{{l.name}}</span>
+          </button>
+        {{/each}}
+        <button type="button" class="dl-icon-button" data-action="levelAdd" data-tooltip="{{localize 'DOGMALITER.SkillLevels.Add'}}" aria-label="{{localize 'DOGMALITER.SkillLevels.Add'}}">
+          <i class="fa-solid fa-plus" inert></i>
+        </button>
+      </div>
+      <div class="dl-se-level-edit">
+        <label class="dl-se-level-label">
+          <span>{{localize 'DOGMALITER.SkillLevels.Name'}}</span>
+          <input type="text" value="{{level.name}}" data-draft="levels.{{level.index}}.name" maxlength="12" placeholder="{{localize 'DOGMALITER.SkillLevels.NamePlaceholder'}}"/>
+        </label>
+        <button type="button" class="dl-icon-button" data-action="levelMove" data-step="-1" {{#if level.first}}disabled{{/if}}
+                data-tooltip="{{localize 'DOGMALITER.SkillLevels.MoveDown'}}" aria-label="{{localize 'DOGMALITER.SkillLevels.MoveDown'}}"><i class="fa-solid fa-arrow-left" inert></i></button>
+        <button type="button" class="dl-icon-button" data-action="levelMove" data-step="1" {{#if level.last}}disabled{{/if}}
+                data-tooltip="{{localize 'DOGMALITER.SkillLevels.MoveUp'}}" aria-label="{{localize 'DOGMALITER.SkillLevels.MoveUp'}}"><i class="fa-solid fa-arrow-right" inert></i></button>
+        <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="levelRemove"
+                data-tooltip="{{localize 'DOGMALITER.SkillLevels.Remove'}}" aria-label="{{localize 'DOGMALITER.SkillLevels.Remove'}}"><i class="fa-solid fa-trash" inert></i></button>
+      </div>
+      <p class="dl-hint dl-se-level-hint">{{#if level.first}}{{localize 'DOGMALITER.SkillLevels.FirstHint'}}{{else}}{{localize 'DOGMALITER.SkillLevels.Hint'}}{{/if}}</p>
+    {{else}}
+      <button type="button" class="dl-button dl-button--small" data-action="levelAdd">
+        <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.SkillLevels.Start'}}
+      </button>
+      <span class="dl-hint">{{localize 'DOGMALITER.SkillLevels.StartHint'}}</span>
+    {{/if}}
+  </div>
+
   {{#if sectionUnused}}
     <div class="dl-se-banner">
       <i class="fa-solid fa-feather" inert></i>
@@ -262,6 +298,20 @@
             <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="rowRemove" data-list="conditions" data-index="{{condition.index}}"
                     aria-label="{{localize 'DOGMALITER.Skills.RemoveRow'}}"><i class="fa-solid fa-xmark" inert></i></button>
           </div>
+          {{#if condition.needsStacks}}
+            {{!-- Using the skill takes the effect off: whole, the stacks asked for, or N stacks. --}}
+            <div class="dl-skill-line dl-skill-line--nested dl-se-consume">
+              <span class="dl-hint"><i class="fa-solid fa-eraser" inert></i> {{localize 'DOGMALITER.Condition.Consume'}}</span>
+              <select data-draft="conditions.{{condition.index}}.consume" aria-label="{{localize 'DOGMALITER.Condition.Consume'}}"
+                      data-tooltip="{{localize 'DOGMALITER.Condition.ConsumeHint'}}">
+                {{selectOptions @root.consumeChoices selected=condition.consume localize=true}}
+              </select>
+              {{#if condition.takesCount}}
+                <input type="number" class="dl-skill-number" min="1" step="1" data-draft="conditions.{{condition.index}}.consumeCount" value="{{condition.consumeCount}}"
+                       aria-label="{{localize 'DOGMALITER.Condition.ConsumeCountLabel'}}" data-tooltip="{{localize 'DOGMALITER.Condition.ConsumeCountHint'}}"/>
+              {{/if}}
+            </div>
+          {{/if}}
         {{else}}
           <p class="dl-hint">{{localize 'DOGMALITER.Condition.None'}}</p>
         {{/each}}
@@ -329,17 +379,22 @@
               <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Outcome.AddMod'}}
             </button>
           {{else if outcome.isAttribute}}
-            {{!-- An attribute changed for some turns; one the bearer lacks, they have meanwhile. --}}
+            {{!-- An attribute changed for some turns (one the bearer lacks, they have meanwhile) - or at once, for good. --}}
             <div class="dl-skill-line">
-              <input type="text" class="dl-grow" list="dl-skill-attributes" data-draft="outcomes.{{outcome.index}}.name" value="{{outcome.name}}" spellcheck="false"
-                     placeholder="{{localize 'DOGMALITER.Skills.AttributeName'}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
+              <input type="text" class="dl-grow" list="{{#if outcome.isInstant}}dl-skill-values{{else}}dl-skill-attributes{{/if}}" data-draft="outcomes.{{outcome.index}}.name" value="{{outcome.name}}" spellcheck="false"
+                     placeholder="{{#if outcome.isInstant}}{{localize 'DOGMALITER.Outcome.ValueName'}}{{else}}{{localize 'DOGMALITER.Skills.AttributeName'}}{{/if}}" aria-label="{{localize 'DOGMALITER.Skills.AttributeName'}}"/>
               <input type="number" class="dl-skill-number" step="1" data-draft="outcomes.{{outcome.index}}.amount" value="{{outcome.amount}}"
                      aria-label="{{localize 'DOGMALITER.Outcome.ModAmount'}}" data-tooltip="{{localize 'DOGMALITER.Outcome.ModAmount'}}"/>
-              <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Turns'}}</span>
-              <input type="number" class="dl-skill-number" min="1" step="1" data-draft="outcomes.{{outcome.index}}.turns" value="{{outcome.turns}}"
-                     aria-label="{{localize 'DOGMALITER.Outcome.Turns'}}"/>
+              <select data-draft="outcomes.{{outcome.index}}.timing" aria-label="{{localize 'DOGMALITER.Outcome.Timing'}}">
+                {{selectOptions @root.timingChoices selected=outcome.timing localize=true}}
+              </select>
+              {{#unless outcome.isInstant}}
+                <span class="dl-hint">{{localize 'DOGMALITER.Outcome.Turns'}}</span>
+                <input type="number" class="dl-skill-number" min="1" step="1" data-draft="outcomes.{{outcome.index}}.turns" value="{{outcome.turns}}"
+                       aria-label="{{localize 'DOGMALITER.Outcome.Turns'}}"/>
+              {{/unless}}
             </div>
-            <p class="dl-hint dl-skill-line--nested">{{localize 'DOGMALITER.Outcome.AttributeHint'}}</p>
+            <p class="dl-hint dl-skill-line--nested">{{#if outcome.isInstant}}{{localize 'DOGMALITER.Outcome.InstantHint'}}{{else}}{{localize 'DOGMALITER.Outcome.AttributeHint'}}{{/if}}</p>
           {{else}}
             <div class="dl-skill-line">
               <select data-draft="outcomes.{{outcome.index}}.scope" aria-label="{{localize 'DOGMALITER.Outcome.Scope'}}">
@@ -387,11 +442,167 @@
         <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.Outcome.Add'}}
       </button>
     </fieldset>
+
+  {{else if (eq section 'aim')}}
+    {{!-- Experimental: a projectile or an area instead of the targeted tokens (module/rules/aim.mjs). --}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionAim'}} <span class="dl-se-experimental"><i class="fa-solid fa-flask" inert></i> {{localize 'DOGMALITER.Aim.Experimental'}}</span></h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Aim.Intro'}}</p>
+      <div class="dl-se-kinds dl-se-aim-modes" role="radiogroup" aria-label="{{localize 'DOGMALITER.Aim.Mode.label'}}">
+        {{#each aimModeChoices as |m|}}
+          <button type="button" class="dl-se-kind {{#if m.selected}}is-selected{{/if}}" role="radio" aria-checked="{{#if m.selected}}true{{else}}false{{/if}}"
+                  data-action="aimMode" data-mode="{{m.key}}">
+            <i class="{{m.icon}}" inert></i>
+            <strong>{{localize m.label}}</strong>
+            <span class="dl-hint">{{localize m.hint}}</span>
+          </button>
+        {{/each}}
+      </div>
+      {{#if draft.aim.aimed}}
+        <div class="dl-skill-block dl-se-aim-fields">
+          {{#if draft.aim.flies}}
+            <label class="dl-skill-line">
+              <span class="dl-se-aim-label"><i class="fa-solid fa-ruler" inert></i> {{localize 'DOGMALITER.Aim.Range'}}</span>
+              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.range" value="{{draft.aim.range}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Aim.RangeHint'}}</span>
+            </label>
+          {{/if}}
+          {{#if draft.aim.area}}
+            <label class="dl-skill-line">
+              <span class="dl-se-aim-label"><i class="fa-solid fa-circle-dot" inert></i> {{localize 'DOGMALITER.Aim.Radius'}}</span>
+              <input type="number" class="dl-skill-number" min="0.5" step="0.5" data-draft="aim.radius" value="{{draft.aim.radius}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Aim.RadiusHint'}}</span>
+            </label>
+          {{/if}}
+          {{#if draft.aim.projectile}}
+            <label class="dl-skill-line">
+              <span class="dl-se-aim-label"><i class="fa-solid fa-arrows-left-right" inert></i> {{localize 'DOGMALITER.Aim.Width'}}</span>
+              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.width" value="{{draft.aim.width}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Aim.WidthHint'}}</span>
+            </label>
+            <label class="dl-check">
+              <input type="checkbox" data-draft="aim.pierce" {{checked draft.aim.pierce}}/>
+              <i class="fa-solid fa-grip-lines" inert></i> {{localize 'DOGMALITER.Aim.Pierce'}}
+            </label>
+          {{/if}}
+          <label class="dl-skill-line">
+            <span class="dl-se-aim-label"><i class="fa-solid fa-people-arrows" inert></i> {{localize 'DOGMALITER.Aim.Affects.label'}}</span>
+            <select data-draft="aim.affects">{{selectOptions aimAffectsChoices selected=draft.aim.affects localize=true}}</select>
+            <span class="dl-hint">{{localize 'DOGMALITER.Aim.AffectsHint'}}</span>
+          </label>
+          {{#if draft.aim.point}}
+            <label class="dl-check">
+              <input type="checkbox" data-draft="aim.stopOnHit" {{checked draft.aim.stopOnHit}}/>
+              {{localize 'DOGMALITER.Aim.StopOnHit'}}
+            </label>
+          {{/if}}
+          {{#if draft.aim.area}}
+            <label class="dl-check">
+              <input type="checkbox" data-draft="aim.includeSelf" {{checked draft.aim.includeSelf}}/>
+              {{localize 'DOGMALITER.Aim.IncludeSelf'}}
+            </label>
+          {{/if}}
+          {{#if draft.aim.flies}}
+            <label class="dl-check">
+              <input type="checkbox" data-draft="aim.walls" {{checked draft.aim.walls}}/>
+              {{localize 'DOGMALITER.Aim.Walls'}}
+            </label>
+          {{/if}}
+          <label class="dl-skill-line">
+            <span class="dl-se-aim-label"><i class="fa-solid fa-palette" inert></i> {{localize 'DOGMALITER.Aim.Color'}}</span>
+            <input type="color" data-draft="aim.color" value="{{draft.aim.shownColor}}"/>
+          </label>
+        </div>
+        <p class="dl-hint">{{localize 'DOGMALITER.Aim.HowItWorks'}}</p>
+      {{/if}}
+    </fieldset>
+
+  {{else if (eq section 'fx')}}
+    {{!-- The look when used (module/rules/fx.mjs): a ready one, or one's own; played in the preview. --}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionFx'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Fx.Intro'}}</p>
+      <div class="dl-se-fx-stage" data-fx-stage></div>
+      <div class="dl-se-fx-presets" role="radiogroup" aria-label="{{localize 'DOGMALITER.Fx.Presets'}}">
+        {{#each fxPresetChoices as |p|}}
+          <button type="button" class="dl-se-fx-preset {{#if p.selected}}is-selected{{/if}}" role="radio" aria-checked="{{#if p.selected}}true{{else}}false{{/if}}"
+                  data-action="fxPreset" data-preset="{{p.key}}">
+            <i class="{{p.icon}}" inert></i><span>{{localize p.label}}</span>
+          </button>
+        {{/each}}
+        <span class="dl-se-fx-custom {{#if draft.fx.custom}}is-on{{/if}}"><i class="fa-solid fa-pen-nib" inert></i> {{localize 'DOGMALITER.Fx.Custom'}}</span>
+      </div>
+      {{#if draft.fx.on}}
+        <div class="dl-se-fx-grid">
+          <div class="dl-skill-block">
+            <span class="dl-label"><i class="fa-solid fa-palette" inert></i> {{localize 'DOGMALITER.Fx.Colors'}}</span>
+            <div class="dl-skill-line">
+              <label class="dl-se-fx-color"><input type="color" data-draft="fx.color" value="{{draft.fx.color}}"/> {{localize 'DOGMALITER.Fx.Color'}}</label>
+              <label class="dl-se-fx-color"><input type="color" data-draft="fx.glow" value="{{draft.fx.glow}}"/> {{localize 'DOGMALITER.Fx.Glow'}}</label>
+              <label class="dl-check"><input type="checkbox" data-draft="fx.additive" {{checked draft.fx.additive}}/> {{localize 'DOGMALITER.Fx.Additive'}}</label>
+            </div>
+          </div>
+          <div class="dl-skill-block">
+            <span class="dl-label"><i class="fa-solid fa-location-arrow" inert></i> {{localize 'DOGMALITER.Fx.HeadTitle'}}</span>
+            <div class="dl-skill-line">
+              <select data-draft="fx.head" aria-label="{{localize 'DOGMALITER.Fx.HeadTitle'}}">{{selectOptions fxHeadChoices selected=draft.fx.head localize=true}}</select>
+              <span class="dl-hint">{{localize 'DOGMALITER.Fx.Size'}}</span>
+              <input type="number" class="dl-skill-number" min="0.25" max="4" step="0.05" data-draft="fx.headSize" value="{{draft.fx.headSize}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Fx.Speed'}}</span>
+              <input type="number" class="dl-skill-number" min="0.25" max="4" step="0.05" data-draft="fx.speed" value="{{draft.fx.speed}}"/>
+            </div>
+            <div class="dl-skill-line dl-se-fx-img">
+              <input type="text" class="dl-grow" data-draft="fx.headImg" value="{{draft.fx.headImg}}" spellcheck="false"
+                     placeholder="{{localize 'DOGMALITER.Fx.HeadImg'}}" aria-label="{{localize 'DOGMALITER.Fx.HeadImg'}}"/>
+              <button type="button" class="dl-icon-button" data-action="fxImgPick" data-field="headImg" data-tooltip="{{localize 'DOGMALITER.Fx.PickImage'}}"
+                      aria-label="{{localize 'DOGMALITER.Fx.PickImage'}}"><i class="fa-solid fa-file-image" inert></i></button>
+              {{#if draft.fx.headImg}}<button type="button" class="dl-icon-button dl-icon-button--danger" data-action="fxImgClear" data-field="headImg"
+                      aria-label="{{localize 'DOGMALITER.Fx.ClearImage'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+            </div>
+          </div>
+          <div class="dl-skill-block">
+            <span class="dl-label"><i class="fa-solid fa-wind" inert></i> {{localize 'DOGMALITER.Fx.TrailTitle'}}</span>
+            <div class="dl-skill-line">
+              <select data-draft="fx.trail" aria-label="{{localize 'DOGMALITER.Fx.TrailTitle'}}">{{selectOptions fxTrailChoices selected=draft.fx.trail localize=true}}</select>
+            </div>
+            <div class="dl-skill-line dl-se-fx-img">
+              <input type="text" class="dl-grow" data-draft="fx.trailImg" value="{{draft.fx.trailImg}}" spellcheck="false"
+                     placeholder="{{localize 'DOGMALITER.Fx.TrailImg'}}" aria-label="{{localize 'DOGMALITER.Fx.TrailImg'}}"/>
+              <button type="button" class="dl-icon-button" data-action="fxImgPick" data-field="trailImg" data-tooltip="{{localize 'DOGMALITER.Fx.PickImage'}}"
+                      aria-label="{{localize 'DOGMALITER.Fx.PickImage'}}"><i class="fa-solid fa-file-image" inert></i></button>
+              {{#if draft.fx.trailImg}}<button type="button" class="dl-icon-button dl-icon-button--danger" data-action="fxImgClear" data-field="trailImg"
+                      aria-label="{{localize 'DOGMALITER.Fx.ClearImage'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+            </div>
+          </div>
+          <div class="dl-skill-block">
+            <span class="dl-label"><i class="fa-solid fa-burst" inert></i> {{localize 'DOGMALITER.Fx.BurstTitle'}}</span>
+            <div class="dl-skill-line">
+              <select data-draft="fx.burst" aria-label="{{localize 'DOGMALITER.Fx.BurstTitle'}}">{{selectOptions fxBurstChoices selected=draft.fx.burst localize=true}}</select>
+              <span class="dl-hint">{{localize 'DOGMALITER.Fx.Size'}}</span>
+              <input type="number" class="dl-skill-number" min="0.25" max="4" step="0.05" data-draft="fx.burstSize" value="{{draft.fx.burstSize}}"
+                     data-tooltip="{{localize 'DOGMALITER.Fx.BurstSizeHint'}}"/>
+              <span class="dl-hint">{{localize 'DOGMALITER.Fx.Duration'}}</span>
+              <input type="number" class="dl-skill-number" min="0.25" max="4" step="0.05" data-draft="fx.duration" value="{{draft.fx.duration}}"/>
+            </div>
+            <div class="dl-skill-line dl-se-fx-img">
+              <input type="text" class="dl-grow" data-draft="fx.burstImg" value="{{draft.fx.burstImg}}" spellcheck="false"
+                     placeholder="{{localize 'DOGMALITER.Fx.BurstImg'}}" aria-label="{{localize 'DOGMALITER.Fx.BurstImg'}}"/>
+              <button type="button" class="dl-icon-button" data-action="fxImgPick" data-field="burstImg" data-tooltip="{{localize 'DOGMALITER.Fx.PickImage'}}"
+                      aria-label="{{localize 'DOGMALITER.Fx.PickImage'}}"><i class="fa-solid fa-file-image" inert></i></button>
+              {{#if draft.fx.burstImg}}<button type="button" class="dl-icon-button dl-icon-button--danger" data-action="fxImgClear" data-field="burstImg"
+                      aria-label="{{localize 'DOGMALITER.Fx.ClearImage'}}"><i class="fa-solid fa-xmark" inert></i></button>{{/if}}
+            </div>
+          </div>
+        </div>
+        <p class="dl-hint">{{localize 'DOGMALITER.Fx.ImagesHint'}}</p>
+      {{/if}}
+    </fieldset>
   {{/if}}
 
   <datalist id="dl-skill-attributes">
     {{#each attributeNames as |name|}}<option value="{{name}}"></option>{{/each}}
   </datalist>
+  <datalist id="dl-skill-values">{{#each valueNames as |name|}}<option value="{{name}}"></option>{{/each}}</datalist>
   <datalist id="dl-skill-effects">
     {{#each effectNameChoices as |name|}}<option value="{{name}}"></option>{{/each}}
   </datalist>

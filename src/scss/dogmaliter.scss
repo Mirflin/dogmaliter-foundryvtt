@@ -101,6 +101,90 @@ body.dl-placing-group #board {
   padding-left: 18px;
 }
 
+// A divider between the parts of a roll card: the skill's roll and its stat
+// check, the throws of an attack with advantage. With text, the text sits in
+// the middle («Бросок 1»); without, a small diamond.
+.dl-roll-sep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 6px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: 0.03em;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, currentColor);
+    opacity: 0.5;
+  }
+
+  &::after {
+    background: linear-gradient(90deg, currentColor, transparent);
+  }
+
+  > span {
+    white-space: nowrap;
+    opacity: 0.8;
+  }
+}
+
+.dl-roll-sep-mark {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+// A token in the card (module/rules/skills.mjs): its name and a button that shows it on the map.
+.dl-token-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 4px 3px 0;
+  padding: 0 7px 0 2px;
+  border: 1px solid rgba(127, 127, 127, 0.55);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  vertical-align: middle;
+  cursor: pointer;
+
+  &:hover {
+    border-color: currentColor;
+    background: rgba(127, 127, 127, 0.15);
+  }
+}
+
+.dl-token-chip-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(127, 127, 127, 0.3);
+    box-shadow: none;
+  }
+}
+
 /* Talent trees (module/rules/talents.mjs) - plain CSS, selectors carry .dogmaliter themselves */
 @import 'components/talents';
 

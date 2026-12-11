@@ -74,7 +74,10 @@
       "cooldown": 0,
       "outcomes": [],
       "sound": "",
-      "soundVolume": 0.8
+      "soundVolume": 0.8,
+      "aim": { "mode": "target" },
+      "fx": {},
+      "levels": []
     }
   }
 }

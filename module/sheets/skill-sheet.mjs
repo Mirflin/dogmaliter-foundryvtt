@@ -11,6 +11,9 @@
  * It follows the character: it redraws when they or their targets change.
  */
 
+import { copyLevel, levelChoices } from '../rules/skill-levels.mjs';
+import { aimLabel, aimOf } from '../rules/aim.mjs';
+import { fxLabel } from '../rules/fx.mjs';
 import {
   check,
   costDuration,
@@ -24,7 +27,9 @@ import {
 } from '../rules/skills.mjs';
 import {
   conditions,
+  consumedStacks,
   findStatus,
+  isInstant,
   maxTargets,
   modsLabel,
   outcomeEffectName,
@@ -109,6 +114,8 @@ export class DogmaLiterSkillSheet extends HandlebarsApplicationMixin(ItemSheetV2
         tags: system.tags ?? [],
         where,
         folder,
+        // A skill with levels: all of them, the one this is at marked.
+        levels: copyLevel(item) ? levelChoices(item).map((level) => ({ ...level, current: level.index === copyLevel(item).index })) : [],
       },
       status: actor ? this.#status(state, active) : null,
       description: system.description
@@ -176,7 +183,18 @@ export class DogmaLiterSkillSheet extends HandlebarsApplicationMixin(ItemSheetV2
       const cooldownLines = cooldown ? [t('DOGMALITER.SkillView.CooldownText', { turns: cooldown })] : [t('DOGMALITER.SkillView.CooldownNone')];
       if (state?.cooldown) cooldownLines.push(t('DOGMALITER.SkillView.CooldownLeft', { turns: state.cooldown }));
       rows.push({ icon: 'fa-solid fa-hourglass-half', label: t('DOGMALITER.SkillView.Cooldown'), lines: cooldownLines, muted: !cooldown, state: state?.cooldown ? 'bad' : null });
-      if (usesTargets(item)) {
+      // Aimed on the canvas (experimental): how, and that whoever it hits are the targets.
+      const aim = aimLabel(item);
+      if (aim) {
+        rows.push({
+          icon: CONFIG.DOGMALITER.aimModes[aimOf(item).mode]?.icon ?? 'fa-solid fa-crosshairs',
+          label: t('DOGMALITER.SkillView.Aim'),
+          lines: [aim, t('DOGMALITER.SkillView.AimText')],
+        });
+      }
+      const look = fxLabel(item);
+      if (look) rows.push({ icon: 'fa-solid fa-wand-magic-sparkles', label: t('DOGMALITER.SkillView.Fx'), lines: [look] });
+      if (usesTargets(item) && !aim) {
         const max = maxTargets(item);
         const lines = [max ? t('DOGMALITER.SkillView.TargetsMax', { max }) : t('DOGMALITER.SkillView.TargetsNoLimit')];
         let targetState = null;
@@ -259,10 +277,13 @@ export class DogmaLiterSkillSheet extends HandlebarsApplicationMixin(ItemSheetV2
         : (onTargets ? 'DOGMALITER.SkillView.ConditionTargetsHave' : 'DOGMALITER.SkillView.ConditionSelfHave');
       const stacks = condition.op !== 'lacks' && condition.stacks > 1 ? t('DOGMALITER.SkillView.ConditionStacks', { stacks: condition.stacks }) : '';
       const result = measured[index];
+      const lines = result && (!result.met || result.later) && result.detail ? [result.detail] : [];
+      if (condition.consume === 'all') lines.push(t('DOGMALITER.SkillView.ConsumeAll'));
+      if (condition.consume === 'stacks' || condition.consume === 'count') lines.push(t('DOGMALITER.SkillView.ConsumeStacks', { stacks: consumedStacks(condition) }));
       return {
         icon: onTargets ? 'fa-solid fa-crosshairs' : 'fa-solid fa-user',
         label: t(key, { name: condition.effect, stacks }),
-        lines: result && !result.met && result.detail ? [result.detail] : [],
+        lines,
         state: result ? (result.met ? 'ok' : 'bad') : null,
       };
     });
@@ -284,7 +305,12 @@ export class DogmaLiterSkillSheet extends HandlebarsApplicationMixin(ItemSheetV2
       const facts = [{ label: t('DOGMALITER.SkillView.Who'), value: who }];
       let title;
       let img = null;
-      if (outcome.type === 'resetCooldown') {
+      if (isInstant(outcome)) {
+        // A value changed at once, for good.
+        title = modsLabel([{ name: outcome.name, amount: Number(outcome.amount) }]);
+        facts.push({ label: t('DOGMALITER.SkillView.What'), value: t('DOGMALITER.SkillView.InstantText') });
+        facts.push({ label: t('DOGMALITER.SkillView.Duration'), value: t('DOGMALITER.Outcome.TimingInstant') });
+      } else if (outcome.type === 'resetCooldown') {
         title = t('DOGMALITER.Outcome.TypeResetCooldown');
         const which = outcome.scope === 'tag'
           ? t('DOGMALITER.SkillView.ResetTag', { value: outcome.value })

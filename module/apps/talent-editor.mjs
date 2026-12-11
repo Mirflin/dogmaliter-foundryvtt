@@ -24,6 +24,7 @@ import {
 } from '../rules/talents.mjs';
 import { TalentCanvas } from './talent-canvas.mjs';
 import { allSkills } from '../rules/skills.mjs';
+import { levelChoices } from '../rules/skill-levels.mjs';
 import { attributeNames } from './skill-editor.mjs';
 import { playSound } from '../audio/triggers.mjs';
 import { pickSkill } from './talent-pickers.mjs';
@@ -303,7 +304,7 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
       };
     }
     if (type === 'node') {
-      this.#skills ??= (await allSkills()).map((item) => ({ uuid: item.uuid, name: item.name, img: item.img }));
+      this.#skills ??= (await allSkills()).map((item) => ({ uuid: item.uuid, name: item.name, img: item.img, levels: levelChoices(item) }));
       const skillName = (uuid) => this.#skills.find((s) => s.uuid === uuid)?.name ?? rewardLabels({ skills: [uuid] }).skills[0];
       const skillImg = (uuid) => this.#skills.find((s) => s.uuid === uuid)?.img ?? 'icons/svg/book.svg';
       const node = target;
@@ -327,7 +328,18 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
           const reward = (data, path) => ({
             path,
             bonuses: data.bonuses.map((bonus, b) => ({ ...bonus, index: b, path: `${path}.bonuses.${b}`, isAttribute: bonus.key === 'attribute' })),
-            skills: data.skills.map((uuid, i) => ({ uuid, index: i, name: skillName(uuid), img: skillImg(uuid) })),
+            skills: data.skills.map((uuid, i) => {
+              // A skill with levels: which one this rank gives (none chosen: the first).
+              const levels = this.#skills.find((s) => s.uuid === uuid)?.levels ?? [];
+              const chosen = data.skillLevels?.[uuid] ?? levels[0]?.id;
+              return {
+                uuid,
+                index: i,
+                name: skillName(uuid),
+                img: skillImg(uuid),
+                levels: levels.length > 1 ? levels.map((level) => ({ ...level, selected: level.id === chosen })) : [],
+              };
+            }),
           });
           return {
             index,
@@ -503,6 +515,17 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
       this.#markDirty();
       this.#draw();
       return;
+    }
+    // The level a rank gives a skill at (data-skill-level: the reward's path, data-uuid: the skill).
+    if (input.dataset.skillLevel !== undefined) {
+      if (event.type !== 'change') return;
+      const reward = this.#reward(input.dataset.skillLevel);
+      if (!reward) return;
+      reward.skillLevels ??= {};
+      const first = this.#skills?.find((s) => s.uuid === input.dataset.uuid)?.levels?.[0]?.id;
+      if (!input.value || input.value === first) delete reward.skillLevels[input.dataset.uuid];
+      else reward.skillLevels[input.dataset.uuid] = input.value;
+      return this.#markDirty();
     }
     if (input.dataset.actorToggle) {
       if (event.type !== 'change') return;
@@ -776,7 +799,9 @@ export class DogmaLiterTalentEditor extends HandlebarsApplicationMixin(Applicati
   }
 
   static #onSkillRemove(event, target) {
-    this.#reward(target.dataset.path)?.skills.splice(Number(target.dataset.index), 1);
+    const reward = this.#reward(target.dataset.path);
+    const [uuid] = reward?.skills.splice(Number(target.dataset.index), 1) ?? [];
+    if (uuid && reward.skillLevels) delete reward.skillLevels[uuid];
     this.#markDirty();
     this.#renderInspector();
   }

@@ -3,6 +3,7 @@ import { DogmaLiterActor } from './documents/actor.mjs';
 import { DogmaLiterItem } from './documents/item.mjs';
 import { DogmaLiterTokenDocument } from './documents/token.mjs';
 import { registerTokenBars } from './canvas/token.mjs';
+import { registerSkillFx } from './canvas/skill-fx.mjs';
 import { registerTokenResources, resetLayout as resetHudLayout } from './apps/token-resources.mjs';
 // Import sheet classes.
 import { DogmaLiterActorSheet } from './sheets/actor-sheet.mjs';
@@ -172,6 +173,7 @@ Hooks.once('ready', function () {
   skills.registerSkills();
   talentRules.registerTalents();
   outcomes.registerOutcomes();
+  registerSkillFx();
   registerGmPanelHooks();
   registerSkillLibraryHooks();
   registerEffectManagerHooks();

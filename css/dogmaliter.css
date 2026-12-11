@@ -1547,6 +1547,21 @@
   background: #23292d;
   color: #dce4e8;
 }
+.dogmaliter {
+  /* A skill's level (module/rules/skill-levels.mjs): the GM's select, the players' badge. */
+}
+.dogmaliter .r20-skill-level {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 90px;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.dogmaliter .r20-skill-level-badge {
+  flex: 0 0 auto;
+  color: #16a3a8;
+}
 .dogmaliter.dl-panel .window-content {
   display: flex;
   flex-direction: column;
@@ -5481,6 +5496,253 @@
     flex-basis: 70px;
   }
 }
+.dogmaliter {
+  /* Skill editor: the skill's levels, above the fields. */
+}
+.dogmaliter .dl-se-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 6px;
+}
+.dogmaliter .dl-se-levels > .dl-label {
+  margin: 0;
+}
+.dogmaliter .dl-se-levels > .dl-hint {
+  margin: 0;
+}
+.dogmaliter .dl-se-levels .dl-se-level-hint {
+  flex-basis: 100%;
+}
+.dogmaliter .dl-se-level-tabs,
+.dogmaliter .dl-se-level-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dogmaliter .dl-se-level-edit {
+  margin-left: auto;
+}
+.dogmaliter .dl-se-level-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8c9ba4;
+  font-size: 12px;
+}
+.dogmaliter .dl-se-level-label > input {
+  width: 70px;
+}
+.dogmaliter .dl-se-level {
+  min-width: 32px;
+  height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  background: #1b1f22;
+  border: 1px solid #37424a;
+  border-radius: 4px;
+  color: #dce4e8;
+  font-family: "Roboto", sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dogmaliter .dl-se-level:hover, .dogmaliter .dl-se-level:focus-visible {
+  border-color: #16a3a8;
+  box-shadow: none;
+  outline: none;
+}
+.dogmaliter .dl-se-level.is-current {
+  background: rgba(22, 163, 168, 0.15);
+  border-color: #16a3a8;
+  color: #16a3a8;
+}
+.dogmaliter {
+  /* A skill's level, next to its name (editor preview, sheet, talents). */
+}
+.dogmaliter .dl-level-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.85;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.dogmaliter .dl-tt-skill-level {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 90px;
+  height: 24px;
+}
+.dogmaliter {
+  /* Skill sheet: the skill's levels, the one it is at marked. */
+}
+.dogmaliter .dl-sv-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.dogmaliter .dl-sv-levels .dl-level-badge {
+  opacity: 0.5;
+}
+.dogmaliter .dl-sv-levels .dl-level-badge.is-current {
+  opacity: 1;
+  color: #16a3a8;
+}
+.dogmaliter {
+  /* Skill editor: Aiming (experimental) - module/rules/aim.mjs. */
+}
+.dogmaliter .dl-se-experimental {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px dashed #16a3a8;
+  border-radius: 10px;
+  color: #16a3a8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.dogmaliter .dl-se-aim-modes {
+  margin-bottom: 12px;
+}
+.dogmaliter .dl-se-aim-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dogmaliter .dl-se-aim-fields .dl-skill-line {
+  align-items: center;
+}
+.dogmaliter .dl-se-aim-fields input[type=color] {
+  width: 48px;
+  height: 26px;
+  padding: 0 2px;
+  border: 1px solid #37424a;
+  background: #1b1f22;
+  cursor: pointer;
+}
+.dogmaliter .dl-se-aim-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 110px;
+  color: #dce4e8;
+  font-weight: 600;
+}
+.dogmaliter {
+  /* Skill editor: what using the skill does to a condition's effect. */
+}
+.dogmaliter .dl-se-consume > .dl-hint {
+  white-space: nowrap;
+}
+.dogmaliter .dl-se-consume > select {
+  flex: 1 1 auto;
+}
+.dogmaliter {
+  /* Skill editor: Look - the preview, the ready looks, the fields (module/rules/fx.mjs). */
+}
+.dogmaliter .dl-se-fx-stage {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 12px;
+}
+.dogmaliter .dl-se-fx-stage canvas {
+  max-width: 100%;
+  border: 1px solid #37424a;
+  border-radius: 8px;
+}
+.dogmaliter .dl-se-fx-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.dogmaliter .dl-se-fx-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  background: #23292d;
+  border: 1px solid #37424a;
+  border-radius: 14px;
+  color: #dce4e8;
+  font-family: "Roboto", sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+.dogmaliter .dl-se-fx-preset > i {
+  color: #8c9ba4;
+}
+.dogmaliter .dl-se-fx-preset:hover, .dogmaliter .dl-se-fx-preset:focus-visible {
+  border-color: #16a3a8;
+  box-shadow: none;
+  outline: none;
+}
+.dogmaliter .dl-se-fx-preset.is-selected {
+  background: rgba(22, 163, 168, 0.15);
+  border-color: #16a3a8;
+  color: #16a3a8;
+}
+.dogmaliter .dl-se-fx-preset.is-selected > i {
+  color: #16a3a8;
+}
+.dogmaliter .dl-se-fx-custom {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  height: 28px;
+  border: 1px dashed #16a3a8;
+  border-radius: 14px;
+  color: #16a3a8;
+  font-size: 12px;
+}
+.dogmaliter .dl-se-fx-custom.is-on {
+  display: inline-flex;
+}
+.dogmaliter .dl-se-fx-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.dogmaliter .dl-se-fx-grid .dl-skill-block {
+  margin: 0;
+}
+.dogmaliter .dl-se-fx-color {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #dce4e8;
+  font-size: 12px;
+}
+.dogmaliter .dl-se-fx-color input[type=color] {
+  width: 40px;
+  height: 24px;
+  padding: 0 2px;
+  border: 1px solid #37424a;
+  background: #1b1f22;
+  cursor: pointer;
+}
 .dogmaliter.dl-token-resources {
   display: flex;
   align-items: stretch;
@@ -6136,6 +6398,79 @@ body.dl-placing-group #board {
 .dl-skill-card-outcomes {
   margin: 4px 0;
   padding-left: 18px;
+}
+
+.dl-roll-sep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 6px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+.dl-roll-sep::before, .dl-roll-sep::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  opacity: 0.5;
+}
+.dl-roll-sep::after {
+  background: linear-gradient(90deg, currentColor, transparent);
+}
+.dl-roll-sep > span {
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.dl-roll-sep-mark {
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.dl-token-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 4px 3px 0;
+  padding: 0 7px 0 2px;
+  border: 1px solid rgba(127, 127, 127, 0.55);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 18px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.dl-token-chip:hover {
+  border-color: currentColor;
+  background: rgba(127, 127, 127, 0.15);
+}
+
+.dl-token-chip-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dl-token-chip-go:hover, .dl-token-chip-go:focus-visible {
+  background: rgba(127, 127, 127, 0.3);
+  box-shadow: none;
 }
 
 /* Talent trees (module/rules/talents.mjs) - plain CSS, selectors carry .dogmaliter themselves */
