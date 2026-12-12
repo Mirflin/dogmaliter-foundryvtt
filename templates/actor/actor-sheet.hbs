@@ -351,7 +351,7 @@
               {{#if skill.levels.length}}
                 {{#if @root.isGM}}
                   <select class="r20-skill-level" data-action="skill-level" aria-label="{{localize 'DOGMALITER.SkillLevels.Level'}}" data-tooltip="{{localize 'DOGMALITER.SkillLevels.SetHint'}}">
-                    {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}</option>{{/each}}
+                    {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}{{#if level.passive}} ({{localize 'DOGMALITER.SkillLevels.PassiveMark'}}){{/if}}</option>{{/each}}
                   </select>
                 {{else}}
                   <span class="dl-level-badge r20-skill-level-badge" data-tooltip="{{localize 'DOGMALITER.SkillLevels.Level'}}">{{localize 'DOGMALITER.SkillLevels.Short' level=skill.level}}</span>
@@ -375,8 +375,9 @@
                         aria-label="{{localize 'DOGMALITER.Skills.Remove'}}"><i class="fas fa-trash"></i></button>
               {{/if}}
             </div>
-            {{#if (or skill.costs.length skill.requirements.length skill.conditions.length skill.roll skill.statLabel skill.targetsLabel skill.aimLabel skill.cooldownLabel skill.outcomes.length skill.passives.length)}}
+            {{#if (or skill.variantList skill.costs.length skill.requirements.length skill.conditions.length skill.roll skill.statLabel skill.targetsLabel skill.aimLabel skill.cooldownLabel skill.outcomes.length skill.passives.length)}}
               <div class="r20-skill-meta">
+                {{#if skill.variantList}}<span class="r20-chip r20-chip--variants" title="{{localize 'DOGMALITER.SkillVariants.SheetHint'}}"><i class="fas fa-code-branch"></i> {{skill.variantList}}</span>{{/if}}
                 {{#if skill.cooldown}}<span class="r20-chip is-bad"><i class="fas fa-hourglass-half"></i> {{localize 'DOGMALITER.Skills.CooldownLeft'}}: {{skill.cooldown}}</span>
                 {{else if skill.cooldownLabel}}<span class="r20-chip"><i class="fas fa-hourglass-half"></i> {{skill.cooldownLabel}}</span>{{/if}}
                 {{#if skill.roll}}<span class="r20-chip r20-chip--roll"><i class="fas fa-dice-d20"></i> {{skill.roll}}</span>{{/if}}

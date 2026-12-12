@@ -80,7 +80,7 @@
 
 import { SYSTEM_ID } from '../helpers/settings.mjs';
 import { compare, findCopy, hasSkill, pack as skillPack, requirementLabel } from './skills.mjs';
-import { copyLevel, isHigher, levelIndex, levelsOf, levelName, setLevel } from './skill-levels.mjs';
+import { copyLevel, isHigher, levelIndex, levelKind, levelsOf, levelName, setLevel } from './skill-levels.mjs';
 import { fireTrigger, playSound } from '../audio/triggers.mjs';
 import { note as logNote } from './action-log.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
@@ -867,9 +867,10 @@ function freshLabel(skill, levelId = null) {
   return label ? game.i18n.format('DOGMALITER.SkillLevels.NameWithLevel', { name: skill.name, level: label }) : skill.name;
 }
 
-/** "Огненный шар: ур. 1 → 2". */
+/** "Огненный шар: уровень ↑ 2" - and "(пассивный)" when that level is passive and the one before was not. */
 function raisedLabel(raise) {
-  return game.i18n.format('DOGMALITER.SkillLevels.Raised', { name: raise.name, level: raise.label });
+  const label = game.i18n.format('DOGMALITER.SkillLevels.Raised', { name: raise.name, level: raise.label });
+  return raise.passive ? `${label} (${game.i18n.localize('DOGMALITER.SkillLevels.PassiveMark')})` : label;
 }
 
 /**
@@ -951,7 +952,16 @@ export async function learn(actor, treeId, nodeId, { choice = null } = {}) {
     .filter((skill) => !fresh.includes(skill))
     .map((skill) => ({ skill, copy: findCopy(actor, skill), to: levelFor(skill) }))
     .filter(({ copy, to }) => copy && isHigher(copy, to))
-    .map(({ skill, copy, to }) => ({ item: copy.id, source: skill.uuid, from: copyLevel(copy)?.id ?? '', to, name: copy.name, label: levelLabelOf(copy, to) }));
+    .map(({ skill, copy, to }) => ({
+      item: copy.id,
+      source: skill.uuid,
+      from: copyLevel(copy)?.id ?? '',
+      to,
+      name: copy.name,
+      label: levelLabelOf(copy, to),
+      // An active skill going up to a passive level leaves the bar of skills: say so.
+      passive: levelKind(copy, to) === 'passive' && levelKind(copy, copyLevel(copy)?.id ?? null) !== 'passive',
+    }));
   const record = {
     cost: node.cost,
     paid,

@@ -2,7 +2,7 @@
  * Skill levels. A skill (module/rules/skills.mjs) may have levels - each
  * named as the GM likes: a number ("1", "2", "3") or a letter ("E", "A",
  * "S") - in order, lowest first. Each level can work differently: its own
- * cost, roll, stat, cooldown, effects, passives... (LEVEL_FIELDS).
+ * cost, roll, stat, cooldown, effects, passives, variants... (LEVEL_FIELDS).
  *
  *   system.levels   [{ id, name, data }] - none: the skill has no levels.
  *                   The first level is the skill's own fields (its `data`
@@ -41,6 +41,7 @@ export const LEVEL_FIELDS = [
   'soundVolume',
   'aim',
   'fx',
+  'variants',
 ];
 
 /** The skill's levels as stored ({id, name, data}), lowest first; [] with none. Reads the stored data, not the prepared. */
@@ -74,9 +75,21 @@ export function levelName(level, index) {
   return String(level?.name ?? '').trim() || String(index + 1);
 }
 
-/** The level choices of a skill: [{id, name, index}], lowest first. */
+/** The level choices of a skill: [{id, name, index, passive}], lowest first. */
 export function levelChoices(skill) {
-  return levelsOf(skill).map((level, index) => ({ id: level.id, name: levelName(level, index), index }));
+  return levelsOf(skill).map((level, index) => ({ id: level.id, name: levelName(level, index), index, passive: levelKind(skill, level.id) === 'passive' }));
+}
+
+/**
+ * A level's kind (by id): 'active' or 'passive'. The kind is one of the
+ * level's fields - a skill whose level is passive leaves the bar of skills
+ * and can't be used at that level.
+ */
+export function levelKind(skill, levelId) {
+  const index = levelIndex(skill, levelId);
+  const data = index > 0 ? levelsOf(skill)[index]?.data : null;
+  const kind = data && 'kind' in data ? data.kind : (skill?._source?.system ?? skill?.system ?? {}).kind;
+  return kind === 'passive' ? 'passive' : 'active';
 }
 
 /**

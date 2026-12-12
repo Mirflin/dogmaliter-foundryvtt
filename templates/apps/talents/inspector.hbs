@@ -32,7 +32,7 @@
         {{#if skill.levels.length}}
           <select class="dl-tt-skill-level" data-skill-level="{{../reward.path}}" data-uuid="{{skill.uuid}}"
                   aria-label="{{localize 'DOGMALITER.SkillLevels.GivenAt'}}" data-tooltip="{{localize 'DOGMALITER.SkillLevels.GivenAtHint'}}">
-            {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}</option>{{/each}}
+            {{#each skill.levels as |level|}}<option value="{{level.id}}" {{#if level.selected}}selected{{/if}}>{{localize 'DOGMALITER.SkillLevels.Short' level=level.name}}{{#if level.passive}} ({{localize 'DOGMALITER.SkillLevels.PassiveMark'}}){{/if}}</option>{{/each}}
           </select>
         {{/if}}
         <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="skillRemove" data-path="{{../reward.path}}" data-index="{{skill.index}}"

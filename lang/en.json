@@ -189,6 +189,55 @@
       },
       "AddBonus": "Result +"
     },
+    "ChatLines": {
+      "Title": "Chat lines",
+      "Hint": "Which lines the roll and skill cards show in chat - separately for players' characters (an actor a player owns) and NPCs (any other). A line switched off leaves the card before it is posted: nobody sees it, the GM neither. A macro edited by hand follows this only after \"Restore the original\".",
+      "Players": "Players",
+      "Npcs": "NPCs",
+      "ShowAll": "Show every line",
+      "HideAll": "Hide every line",
+      "statRoll": {
+        "title": "Stat check",
+        "attack": "Attack (type)",
+        "attackMult": "Attack multiplier",
+        "advantage": "Advantage",
+        "attackCharges": "Attack charges",
+        "distance": "Distance",
+        "crit": "Crit",
+        "formula": "Roll formula with numbers",
+        "die": "Stat die rolled",
+        "stat": "Stat (value)",
+        "mult": "Stat multiplier",
+        "formulaName": "Formula name"
+      },
+      "reaction": {
+        "title": "Reaction (block / dodge)",
+        "formula": "Roll formula with numbers",
+        "die": "Die rolled",
+        "mult": "Multiplier",
+        "charges": "Charges"
+      },
+      "skill": {
+        "title": "Skill",
+        "variant": "Variant",
+        "tags": "Tags",
+        "paid": "Paid",
+        "targets": "Targets / hit",
+        "check": "Skill check (formula)",
+        "formula": "Skill roll with numbers",
+        "dice": "Skill dice rolled",
+        "mult": "Skill multiplier",
+        "passive": "Passive bonus to the roll",
+        "statCheck": "Stat check",
+        "statFormula": "Check formula with numbers",
+        "statDie": "Stat die rolled",
+        "statMult": "Stat multiplier",
+        "statPassive": "Passive bonus to the check",
+        "consumed": "Removed (conditions)",
+        "effects": "Effects",
+        "description": "Skill description"
+      }
+    },
     "Trigger": {
       "manual": "Panel button",
       "statRoll": "Stat check",
@@ -586,7 +635,11 @@
       "MaxTargetsHint": "How many targets the skill may have at once (\"targets\" / \"self and targets\" effects, conditions on targets); with more targeted it is not used. 0: no limit.",
       "MaxTargetsLabel": "at most {max} targets",
       "TooManyTargets": "{count} of {max} targets",
-      "TooManyTargetsWarn": "\"{name}\": too many targets — {count} targeted, at most {max}."
+      "TooManyTargetsWarn": "\"{name}\": too many targets — {count} targeted, at most {max}.",
+      "HasIt": "has it",
+      "HasAt": "has it, {level}",
+      "GiveLevelHint": "The level it is given at. One who has the skill already is set to this level.",
+      "LevelSet": "{actor}: \"{name}\" is now {level}."
     },
     "Talents": {
       "Shape": {
@@ -1056,7 +1109,62 @@
       "GivenAt": "Level the rank gives",
       "GivenAtHint": "The level the rank gives the skill at. A character with it lower goes up to it.",
       "SetHint": "This character's level of the skill (GM only)",
-      "ViewHint": "The skill's levels; the current one is marked"
+      "ViewHint": "The skill's levels; the current one is marked",
+      "PassiveMark": "passive",
+      "PassiveLevel": "A passive level: at it the skill is not on the bar and is not used",
+      "MixedKinds": "Passive levels: {list}. A character at such a level loses the skill from the bar of skills and can't use it (a talent raising them there too). Kind is set per level, in Main."
+    },
+    "SkillVariants": {
+      "Variants": "Variants",
+      "Variant": "Variant",
+      "NoSuch": "\"{name}\" has no variant \"{variant}\".",
+      "PickTitle": "{name}: how to use it",
+      "PickHint": "{actor} - pick a variant: each costs and does its own.",
+      "NothingSpecial": "Nothing to pay, roll or apply",
+      "BlockedNow": "Can't be used now",
+      "UseThis": "Use \"{name}\"",
+      "CannotUse": "\"{name}\" can't be used now.",
+      "Look": "Look",
+      "Keys": "1-9 or arrows: pick · double click or Enter: use · D: details / back · Esc: cancel",
+      "BadFormulaAt": "Invalid formula \"{formula}\" (variant {variant}).",
+      "PassiveIgnores": "A passive skill is never used: its variants do nothing.",
+      "Step": "The user picks how to use it: {list}. Below: \"{name}\".",
+      "NewName": "Variant {number}",
+      "RemoveTitle": "Remove variant",
+      "RemoveText": "Remove the variant \"{name}\" and everything set in it?",
+      "Add": "Add a variant (a copy of the one shown)",
+      "Start": "Add variants",
+      "StartHint": "With variants, using the skill opens a window where the player picks how: each variant has its own cost, roll, stat check, targets, cooldown, effects, aiming and look.",
+      "FieldsHint": "The fields below are the variant \"{name}\"'s only. Name, picture, tags, kind and description are the skill's.",
+      "SectionHint": "Ways of using the skill, picked each time it is used. Each has its own Use, Cost, Conditions, Effects, Aiming and Look sections - \"Configure\" opens them for that variant. The name, picture and description are shown when picking.",
+      "PickImage": "The variant's picture (empty: the skill's)",
+      "ClearImage": "Use the skill's picture",
+      "NamePlaceholder": "For example: Volley",
+      "Name": "Variant name",
+      "First": "First",
+      "FirstHint": "Picked by default until the player uses another one. To make another variant first, move it up.",
+      "DescriptionPlaceholder": "What sets it apart - shown when picking",
+      "Description": "Variant description",
+      "Configure": "Configure",
+      "MoveUp": "Move up",
+      "MoveDown": "Move down",
+      "Remove": "Remove this variant",
+      "PerLevel": "Variants belong to the level shown: each level has its own set.",
+      "SheetHint": "The skill's variants: using it asks which one",
+      "Fact": {
+        "cost": "Cost",
+        "roll": "Roll",
+        "stat": "Check",
+        "aim": "Aiming",
+        "targets": "Targets",
+        "cooldown": "Cooldown",
+        "effects": "Effects",
+        "none": "none"
+      },
+      "Details": "Details",
+      "DetailsHint": "Everything about the variant picked, measured against the character, and its look (D)",
+      "Back": "Back to variants",
+      "BackHint": "The variants side by side (D)"
     },
     "SkillEditor": {
       "Sections": "Skill sections",
@@ -1140,7 +1248,8 @@
       "ShowToken": "Show on the map",
       "TokenGone": "That token is gone.",
       "TokenElsewhere": "The token is on another scene: {scene}.",
-      "TokenUnseen": "You cannot see that token."
+      "TokenUnseen": "You cannot see that token.",
+      "Variant": "Variant"
     },
     "SkillView": {
       "Copy": "Owned by {name}",

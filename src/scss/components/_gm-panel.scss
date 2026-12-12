@@ -4924,3 +4924,755 @@ input[type='text'].dl-mus-track-name {
     cursor: pointer;
   }
 }
+
+/* Skill variants (module/rules/skill-variants.mjs) */
+
+// A variant's name next to the skill's (editor preview).
+.dl-variant-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid #e3c56b;
+  border-radius: 3px;
+  color: #e3c56b;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+// Skill editor: the variant buttons above a variant's fields.
+.dl-se-variant-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  background: rgba(#e3c56b, 0.06);
+  border: 1px solid rgba(#e3c56b, 0.45);
+  border-radius: 6px;
+
+  > .dl-label {
+    margin: 0;
+    color: #e3c56b;
+  }
+
+  .dl-se-level-hint {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.dl-se-variant-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    border: none;
+  }
+
+  &.is-current {
+    background: rgba(#e3c56b, 0.15);
+    border-color: #e3c56b;
+    color: #e3c56b;
+  }
+}
+
+// Skill editor: the Variants section's cards.
+.dl-se-variants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-se-variant-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-left: 4px solid $r20-line;
+  border-radius: 6px;
+
+  &.is-current {
+    border-left-color: #e3c56b;
+  }
+
+  .dl-textarea {
+    width: 100%;
+    min-height: 0;
+    resize: vertical;
+  }
+
+  .dl-skill-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+.dl-se-variant-img {
+  position: relative;
+
+  .dl-skill-img-pick {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+.dl-se-variant-img-clear {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 50%;
+  color: $r20-muted;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    color: $r20-danger;
+    border-color: $r20-danger;
+  }
+}
+
+.dl-se-variant-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dl-se-variant-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.dl-se-variant-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+// A skill's sheet: a tab per variant.
+.dl-sv-variants {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: $r20-bg;
+  border-bottom: 1px solid $r20-line;
+
+  > .dl-label {
+    margin: 0 4px 0 0;
+    color: #e3c56b;
+  }
+}
+
+.dl-sv-variant {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px 0 4px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-radius: 14px;
+  color: $r20-text;
+  font-family: $font-primary;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    border: none;
+    border-radius: 50%;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: #e3c56b;
+    box-shadow: none;
+    outline: none;
+  }
+
+  &.is-current {
+    background: rgba(#e3c56b, 0.15);
+    border-color: #e3c56b;
+    color: #e3c56b;
+  }
+
+  &.is-blocked span {
+    text-decoration: line-through;
+    text-decoration-color: rgba($r20-danger, 0.8);
+  }
+}
+
+.dl-sv-variant-text {
+  margin: 10px 0 0;
+  color: $r20-text;
+  font-size: 13px;
+  white-space: pre-line;
+
+  > i {
+    margin-right: 4px;
+    color: #e3c56b;
+  }
+}
+
+/* The variant picker (module/apps/skill-variant-picker.mjs) */
+
+&.dl-variant-picker .window-content {
+  overflow: hidden;
+}
+
+&.dl-variant-picker:focus {
+  outline: none;
+}
+
+.dl-vp {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.dl-vp-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: $r20-panel;
+  border-bottom: 1px solid $r20-line;
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    border: none;
+    color: $r20-text;
+    font-family: $font-primary;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .dl-hint {
+    margin: 0;
+  }
+}
+
+.dl-vp-head-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+}
+
+.dl-vp-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dl-vp-body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(280px, 40%) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.dl-vp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  list-style: none;
+  border-right: 1px solid $r20-line;
+  scrollbar-color: $r20-line $r20-bg;
+}
+
+.dl-vp-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 10px 12px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-left: 4px solid $r20-line;
+  border-radius: 6px;
+  color: $r20-text;
+  font-family: $font-primary;
+  text-align: left;
+  line-height: 1.35;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(#e3c56b, 0.6);
+    box-shadow: none;
+    outline: none;
+  }
+
+  &.is-current {
+    background: rgba(#e3c56b, 0.08);
+    border-color: #e3c56b;
+    border-left-color: #e3c56b;
+  }
+
+  &.is-blocked {
+    border-left-color: $r20-danger;
+
+    .dl-vp-card-head img {
+      filter: grayscale(0.8);
+      opacity: 0.6;
+    }
+  }
+}
+
+.dl-vp-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  img {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    background: $r20-bg;
+    border: 1px solid $r20-line;
+    border-radius: 4px;
+  }
+}
+
+.dl-vp-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.dl-vp-key {
+  flex: 0 0 auto;
+  min-width: 18px;
+  padding: 0 4px;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 3px;
+  color: $r20-muted;
+  font-size: 11px;
+  text-align: center;
+  box-shadow: none;
+}
+
+.dl-vp-card-state {
+  flex: 0 0 auto;
+  color: #5cc98a;
+}
+
+.dl-vp-card.is-blocked .dl-vp-card-state {
+  color: $r20-danger;
+}
+
+.dl-vp-card-text {
+  color: $r20-muted;
+  font-size: 12px;
+  white-space: pre-line;
+}
+
+.dl-vp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dl-vp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid $r20-line;
+  border-radius: 9px;
+  color: $r20-muted;
+  font-size: 11px;
+  line-height: 1.5;
+
+  // What sets this variant apart from the others: brighter.
+  &.is-diff {
+    border-color: currentColor;
+    color: $r20-text;
+  }
+
+  &.dl-vp-chip--cost.is-diff {
+    color: #7cc7ff;
+  }
+
+  &.dl-vp-chip--roll.is-diff {
+    color: #e3c56b;
+  }
+
+  &.dl-vp-chip--outcome.is-diff {
+    color: #b48ce0;
+  }
+
+  &.dl-vp-chip--aim.is-diff {
+    color: #5cc98a;
+  }
+
+  &.is-bad {
+    border-color: $r20-danger;
+    color: $r20-danger;
+  }
+}
+
+.dl-vp-card-why {
+  color: $r20-danger;
+  font-size: 12px;
+}
+
+.dl-vp-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dl-vp-detail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  scrollbar-color: $r20-line $r20-bg;
+}
+
+.dl-vp-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  img {
+    flex: 0 0 auto;
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    background: $r20-bg;
+    border: 1px solid #e3c56b;
+    border-radius: 4px;
+  }
+
+  h3 {
+    margin: 0 0 4px;
+    padding: 0;
+    border: none;
+    color: #e3c56b;
+    font-family: $font-primary;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    white-space: pre-line;
+  }
+}
+
+.dl-vp-fx {
+  margin-top: 4px;
+}
+
+.dl-vp-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: $r20-panel;
+  border-top: 1px solid $r20-line;
+
+  .dl-hint {
+    margin: 0;
+  }
+}
+
+@container (max-width: 720px) {
+  .dl-vp-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, 40%) minmax(0, 1fr);
+  }
+
+  .dl-vp-list {
+    border-right: none;
+    border-bottom: 1px solid $r20-line;
+  }
+}
+
+&.dl-variant-picker {
+  container-type: inline-size;
+}
+
+/* The variant picker, compact: the variants side by side in what matters. */
+.dl-vc {
+  height: auto;
+}
+
+.dl-vp-back {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.dl-vc-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  max-height: min(64vh, 620px);
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: $r20-line $r20-bg;
+
+  > li {
+    display: flex;
+  }
+}
+
+.dl-vc-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-top: 3px solid $r20-line;
+  border-radius: 6px;
+  color: $r20-text;
+  line-height: 1.35;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(#e3c56b, 0.6);
+    outline: none;
+  }
+
+  &.is-current {
+    background: rgba(#e3c56b, 0.08);
+    border-color: #e3c56b;
+  }
+
+  &.is-blocked {
+    border-top-color: $r20-danger;
+
+    .dl-vp-card-head img {
+      filter: grayscale(0.8);
+      opacity: 0.6;
+    }
+  }
+}
+
+.dl-vc-card.is-blocked .dl-vp-card-state {
+  color: $r20-danger;
+}
+
+.dl-vc-text {
+  margin: 0;
+  color: $r20-text;
+  font-size: 12px;
+  font-style: italic;
+  white-space: pre-line;
+}
+
+.dl-vc-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-size: 12px;
+
+  dt {
+    color: $r20-muted;
+    font-weight: 600;
+    white-space: nowrap;
+
+    > i {
+      width: 14px;
+      text-align: center;
+    }
+  }
+
+  dd {
+    margin: 0;
+    color: $r20-muted;
+    overflow-wrap: anywhere;
+  }
+
+  // What differs between the variants: brighter.
+  dt.is-diff {
+    color: $r20-text;
+  }
+
+  dd.is-diff {
+    color: $r20-text;
+    font-weight: 600;
+  }
+
+  dd.is-diff.dl-vc-fact--cost {
+    color: #7cc7ff;
+  }
+
+  dd.is-diff.dl-vc-fact--roll,
+  dd.is-diff.dl-vc-fact--stat {
+    color: #e3c56b;
+  }
+
+  dd.is-diff.dl-vc-fact--effects {
+    color: #b48ce0;
+  }
+
+  dd.is-diff.dl-vc-fact--aim {
+    color: #5cc98a;
+  }
+
+  dd.is-none {
+    font-style: italic;
+    font-weight: 400;
+    opacity: 0.7;
+  }
+}
+
+.dl-vc-value {
+  & + .dl-vc-value::before {
+    content: ', ';
+    color: $r20-muted;
+  }
+
+  &.is-bad {
+    color: $r20-danger;
+  }
+}
+
+.dl-vc-fact--effects .dl-vc-value + .dl-vc-value::before {
+  content: '; ';
+}
+
+/* GM panel, Macros: which lines the chat cards show (module/rolls/chat-lines.mjs). */
+.dl-cl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.dl-cl-card {
+  padding: 6px 10px 8px;
+}
+
+.dl-cl-table {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-collapse: collapse;
+  background: none;
+  font-size: 12px;
+
+  thead,
+  tbody,
+  tr {
+    background: none;
+    border: none;
+  }
+
+  th,
+  td {
+    padding: 3px 4px;
+    border: none;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  thead th {
+    color: $r20-muted;
+    font-weight: 700;
+    border-bottom: 1px solid $r20-line;
+  }
+
+  .dl-cl-name {
+    width: 100%;
+    color: $r20-text;
+    font-weight: 600;
+    text-align: left;
+    white-space: normal;
+  }
+
+  thead .dl-cl-name {
+    color: $r20-cyan;
+    font-size: 13px;
+  }
+
+  tbody tr + tr {
+    border-top: 1px solid rgba($r20-line, 0.5);
+  }
+
+  tbody tr.is-off .dl-cl-name {
+    color: $r20-muted;
+    text-decoration: line-through;
+  }
+
+  input[type='checkbox'] {
+    margin: 0;
+  }
+}
+
+.dl-cl-all {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0 0 0 4px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $r20-muted;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    color: $r20-cyan;
+  }
+}

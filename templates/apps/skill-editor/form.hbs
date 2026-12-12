@@ -10,7 +10,7 @@
         {{#each levels as |l|}}
           <button type="button" class="dl-se-level {{#if l.current}}is-current{{/if}}" data-action="levelShow" data-index="{{l.index}}"
                   aria-pressed="{{#if l.current}}true{{else}}false{{/if}}">
-            <span class="dl-se-level-name">{{l.name}}</span>
+            <span class="dl-se-level-name">{{l.name}}</span>{{#if l.passive}} <i class="fa-solid fa-feather dl-se-level-passive" data-tooltip="{{localize 'DOGMALITER.SkillLevels.PassiveLevel'}}" inert></i>{{/if}}
           </button>
         {{/each}}
         <button type="button" class="dl-icon-button" data-action="levelAdd" data-tooltip="{{localize 'DOGMALITER.SkillLevels.Add'}}" aria-label="{{localize 'DOGMALITER.SkillLevels.Add'}}">
@@ -54,6 +54,25 @@
       <button type="button" class="dl-button dl-button--small" data-action="kind" data-kind="passive">
         <i class="fa-solid fa-feather" inert></i> {{localize 'DOGMALITER.SkillEditor.MakePassive'}}
       </button>
+    </div>
+  {{/if}}
+
+  {{#if sectionVariant}}
+    {{!-- The skill's variants: the fields below are the variant shown's. --}}
+    <div class="dl-se-variant-bar" role="group" aria-label="{{localize 'DOGMALITER.SkillVariants.Variants'}}">
+      <span class="dl-label"><i class="fa-solid fa-code-branch" inert></i> {{localize 'DOGMALITER.SkillVariants.Variant'}}</span>
+      <div class="dl-se-level-tabs">
+        {{#each variants as |v|}}
+          <button type="button" class="dl-se-level dl-se-variant-tab {{#if v.current}}is-current{{/if}}" data-action="variantShow" data-index="{{v.index}}"
+                  aria-pressed="{{#if v.current}}true{{else}}false{{/if}}">
+            <img src="{{v.img}}" alt=""/> <span class="dl-se-variant-name">{{v.name}}</span>
+          </button>
+        {{/each}}
+        <button type="button" class="dl-icon-button" data-action="variantAdd" data-tooltip="{{localize 'DOGMALITER.SkillVariants.Add'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.Add'}}">
+          <i class="fa-solid fa-plus" inert></i>
+        </button>
+      </div>
+      <p class="dl-hint dl-se-level-hint">{{localize 'DOGMALITER.SkillVariants.FieldsHint' name=variant.name}}</p>
     </div>
   {{/if}}
 
@@ -106,6 +125,65 @@
       <textarea class="dl-textarea dl-se-description" data-draft="description" rows="8">{{draft.description}}</textarea>
       <span class="dl-hint">{{localize 'DOGMALITER.SkillEditor.DescriptionHint'}}</span>
     </label>
+
+  {{else if (eq section 'variants')}}
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillVariants.Variants'}}</h2>
+    <fieldset class="dl-se-fieldset" {{#if sectionUnused}}disabled{{/if}}>
+      <p class="dl-hint">{{localize 'DOGMALITER.SkillVariants.SectionHint'}}</p>
+      {{#if variants.length}}
+        <ol class="dl-se-variants">
+          {{#each variants as |v|}}
+            <li class="dl-se-variant-card {{#if v.current}}is-current{{/if}}">
+              <div class="dl-se-variant-img">
+                <button type="button" class="dl-skill-img-pick" data-action="variantImgPick" data-index="{{v.index}}"
+                        data-tooltip="{{localize 'DOGMALITER.SkillVariants.PickImage'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.PickImage'}}">
+                  <img src="{{v.img}}" alt=""/>
+                </button>
+                {{#if v.hasImg}}
+                  <button type="button" class="dl-se-variant-img-clear" data-action="variantImgClear" data-index="{{v.index}}"
+                          data-tooltip="{{localize 'DOGMALITER.SkillVariants.ClearImage'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.ClearImage'}}"><i class="fa-solid fa-xmark" inert></i></button>
+                {{/if}}
+              </div>
+              <div class="dl-se-variant-fields">
+                <div class="dl-skill-line">
+                  <input type="text" class="dl-grow" data-draft="variants.{{v.index}}.name" value="{{v.rawName}}" maxlength="40" spellcheck="false"
+                         placeholder="{{localize 'DOGMALITER.SkillVariants.NamePlaceholder'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.Name'}}"/>
+                  {{#if v.first}}<span class="dl-skill-chip" data-tooltip="{{localize 'DOGMALITER.SkillVariants.FirstHint'}}"><i class="fa-solid fa-star" inert></i> {{localize 'DOGMALITER.SkillVariants.First'}}</span>{{/if}}
+                </div>
+                <textarea class="dl-textarea" rows="2" data-draft="variants.{{v.index}}.description"
+                          placeholder="{{localize 'DOGMALITER.SkillVariants.DescriptionPlaceholder'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.Description'}}">{{v.description}}</textarea>
+                <div class="dl-skill-meta">
+                  {{#each v.summary as |chip|}}<span class="dl-skill-chip"><i class="{{chip.icon}}" inert></i> {{chip.label}}</span>
+                  {{else}}<span class="dl-hint">{{localize 'DOGMALITER.SkillVariants.NothingSpecial'}}</span>{{/each}}
+                </div>
+              </div>
+              <div class="dl-se-variant-actions">
+                <button type="button" class="dl-button dl-button--small" data-action="variantShow" data-index="{{v.index}}" data-section="use">
+                  <i class="fa-solid fa-sliders" inert></i> {{localize 'DOGMALITER.SkillVariants.Configure'}}
+                </button>
+                <div class="dl-se-variant-buttons">
+                  <button type="button" class="dl-icon-button" data-action="variantMove" data-index="{{v.index}}" data-step="-1" {{#if v.first}}disabled{{/if}}
+                          data-tooltip="{{localize 'DOGMALITER.SkillVariants.MoveUp'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.MoveUp'}}"><i class="fa-solid fa-arrow-up" inert></i></button>
+                  <button type="button" class="dl-icon-button" data-action="variantMove" data-index="{{v.index}}" data-step="1" {{#if v.last}}disabled{{/if}}
+                          data-tooltip="{{localize 'DOGMALITER.SkillVariants.MoveDown'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.MoveDown'}}"><i class="fa-solid fa-arrow-down" inert></i></button>
+                  <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="variantRemove" data-index="{{v.index}}"
+                          data-tooltip="{{localize 'DOGMALITER.SkillVariants.Remove'}}" aria-label="{{localize 'DOGMALITER.SkillVariants.Remove'}}"><i class="fa-solid fa-trash" inert></i></button>
+                </div>
+              </div>
+            </li>
+          {{/each}}
+        </ol>
+        <button type="button" class="dl-button dl-button--small" data-action="variantAdd">
+          <i class="fa-solid fa-plus" inert></i> {{localize 'DOGMALITER.SkillVariants.Add'}}
+        </button>
+      {{else}}
+        <button type="button" class="dl-button" data-action="variantAdd">
+          <i class="fa-solid fa-code-branch" inert></i> {{localize 'DOGMALITER.SkillVariants.Start'}}
+        </button>
+        <p class="dl-hint">{{localize 'DOGMALITER.SkillVariants.StartHint'}}</p>
+      {{/if}}
+      {{#if level}}<p class="dl-hint"><i class="fa-solid fa-signal" inert></i> {{localize 'DOGMALITER.SkillVariants.PerLevel'}}</p>{{/if}}
+    </fieldset>
 
   {{else if (eq section 'use')}}
     <h2 class="dl-se-heading">{{localize 'DOGMALITER.SkillEditor.SectionUse'}}</h2>

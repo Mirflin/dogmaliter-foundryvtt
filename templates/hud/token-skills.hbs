@@ -23,6 +23,7 @@
               data-skill-id="{{skill.id}}" data-tooltip="{{skill.tooltip}}" aria-label="{{skill.name}}">
         <img src="{{skill.img}}" alt=""/>
         {{#if skill.cooldown}}<span class="dl-ts-cooldown">{{skill.cooldown}}</span>{{/if}}
+        {{#if skill.variants}}<span class="dl-ts-variants"><i class="fa-solid fa-code-branch" inert></i></span>{{/if}}
       </button>
     {{/if}}
   {{else}}

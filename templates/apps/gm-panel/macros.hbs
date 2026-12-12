@@ -335,6 +335,51 @@
   </div>
   {{/with}}
 
+  {{!-- Which lines the chat cards show, for players' characters and for NPCs
+        (module/rolls/chat-lines.mjs). --}}
+  <h3 class="dl-section-title"><i class="fa-solid fa-comment-dots" inert></i> {{localize 'DOGMALITER.ChatLines.Title'}}</h3>
+  <p class="dl-hint">{{localize 'DOGMALITER.ChatLines.Hint'}}</p>
+  <div class="dl-cl">
+    {{#each chatLines as |card|}}
+      <div class="dl-card dl-cl-card">
+        <table class="dl-cl-table">
+          <thead>
+            <tr>
+              <th scope="col" class="dl-cl-name"><i class="{{card.icon}}" inert></i> {{localize card.label}}</th>
+              <th scope="col">
+                <span>{{localize 'DOGMALITER.ChatLines.Players'}}</span>
+                <button type="button" class="dl-cl-all" data-action="chatLinesCard" data-card="{{card.card}}" data-group="players"
+                        data-shown="{{#if card.allPlayers}}false{{else}}true{{/if}}"
+                        data-tooltip="{{#if card.allPlayers}}{{localize 'DOGMALITER.ChatLines.HideAll'}}{{else}}{{localize 'DOGMALITER.ChatLines.ShowAll'}}{{/if}}">
+                  <i class="fa-solid {{#if card.allPlayers}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i>
+                </button>
+              </th>
+              <th scope="col">
+                <span>{{localize 'DOGMALITER.ChatLines.Npcs'}}</span>
+                <button type="button" class="dl-cl-all" data-action="chatLinesCard" data-card="{{card.card}}" data-group="npcs"
+                        data-shown="{{#if card.allNpcs}}false{{else}}true{{/if}}"
+                        data-tooltip="{{#if card.allNpcs}}{{localize 'DOGMALITER.ChatLines.HideAll'}}{{else}}{{localize 'DOGMALITER.ChatLines.ShowAll'}}{{/if}}">
+                  <i class="fa-solid {{#if card.allNpcs}}fa-eye-slash{{else}}fa-eye{{/if}}" inert></i>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each card.lines as |line|}}
+              <tr class="{{#unless line.players}}{{#unless line.npcs}}is-off{{/unless}}{{/unless}}">
+                <th scope="row" class="dl-cl-name">{{localize line.label}}</th>
+                <td><input type="checkbox" data-change="chatLine" data-group="players" data-line="{{line.key}}" {{checked line.players}}
+                           aria-label="{{localize line.label}} — {{localize 'DOGMALITER.ChatLines.Players'}}"/></td>
+                <td><input type="checkbox" data-change="chatLine" data-group="npcs" data-line="{{line.key}}" {{checked line.npcs}}
+                           aria-label="{{localize line.label}} — {{localize 'DOGMALITER.ChatLines.Npcs'}}"/></td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{/each}}
+  </div>
+
   {{!-- The attributes every new actor starts with. --}}
   <h3 class="dl-section-title">
     <i class="fa-solid fa-list-check" inert></i> {{localize 'DOGMALITER.Panel.Template'}}

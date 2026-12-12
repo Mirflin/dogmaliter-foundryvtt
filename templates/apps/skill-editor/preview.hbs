@@ -4,7 +4,7 @@
   <article class="dl-sl-card dl-se-card dl-sl-card--{{preview.kind}}">
     <div class="dl-sl-card-head">
       <img class="dl-sl-card-img" src="{{preview.img}}" alt=""/>
-      <span class="dl-sl-card-name">{{preview.name}}{{#if preview.level}} <span class="dl-level-badge">{{localize 'DOGMALITER.SkillLevels.Short' level=preview.level}}</span>{{/if}}</span>
+      <span class="dl-sl-card-name">{{preview.name}}{{#if preview.level}} <span class="dl-level-badge">{{localize 'DOGMALITER.SkillLevels.Short' level=preview.level}}</span>{{/if}}{{#if preview.variant}} <span class="dl-variant-badge"><i class="fa-solid fa-code-branch" inert></i> {{preview.variant}}</span>{{/if}}</span>
       <span class="dl-kind-badge dl-kind-badge--{{preview.kind}}"><i class="{{preview.kindIcon}}" inert></i> {{localize preview.kindLabel}}</span>
     </div>
     {{#if preview.tags.length}}<div class="dl-sl-card-tags">{{#each preview.tags as |tag|}}<span class="dl-tag">{{tag}}</span>{{/each}}</div>{{/if}}

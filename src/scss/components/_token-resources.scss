@@ -467,3 +467,17 @@
     opacity: 1;
   }
 }
+
+// A skill with variants: the click asks which (module/apps/skill-variant-picker.mjs).
+.dl-ts-variants {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  padding: 1px 3px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 3px;
+  color: #e3c56b;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}

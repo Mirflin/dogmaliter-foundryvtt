@@ -19,6 +19,7 @@ import { migrateWorld } from './helpers/migration.mjs';
 // The stat check, sound bindings, footsteps, the GM panel.
 import { rollReaction, rollStat, syncSystemMacros } from './rolls/system-macros.mjs';
 import { registerStatRollConfig, statRollConfig } from './rolls/stat-roll-config.mjs';
+import * as chatLines from './rolls/chat-lines.mjs';
 import * as charges from './rules/charges.mjs';
 import * as actionLog from './rules/action-log.mjs';
 import * as skills from './rules/skills.mjs';
@@ -53,6 +54,8 @@ Hooks.once('init', function () {
     rollReaction,
     /** The stat check's settings from the GM panel (Macros), or null: the macro's own. */
     statRollConfig,
+    /** Which chat card lines players' characters and NPCs show (the GM panel's Macros page). */
+    chatLines,
     charges,
     actionLog,
     skills,
@@ -85,6 +88,7 @@ Hooks.once('init', function () {
 
   registerSettings();
   registerStatRollConfig(() => gmPanel.refresh());
+  chatLines.registerChatLines(() => gmPanel.refresh());
   groups.registerGroups(() => gmPanel.refresh());
   registerCursors();
   registerMusic();
@@ -167,6 +171,7 @@ Hooks.once('ready', function () {
   Hooks.on('hotbarDrop', (bar, data, slot) => createItemMacro(data, slot));
 
   registerTriggerHooks();
+  chatLines.registerChatLineFilter();
   loadChatLanguage();
   charges.registerCharges();
   actionLog.registerActionLog();

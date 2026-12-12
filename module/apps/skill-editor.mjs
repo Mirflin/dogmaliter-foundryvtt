@@ -25,6 +25,14 @@
  * and change places with them when another level is shown. Name, picture,
  * tags and folder are the skill's own, the same at every level.
  *
+ * Variants (module/rules/skill-variants.mjs): ways of using the skill, picked
+ * each time it is used - each with its own use, cost, conditions, effects,
+ * aiming and look. They belong to the level shown (each level has its own
+ * set). The Variants section lists them (name, picture, description); the
+ * sections a variant changes show which variant their fields are, with a
+ * button for each above them. As with levels, the draft's fields are the
+ * variant shown; the others wait in `draft.variants[i].fields`.
+ *
  * "Save" writes it to the skills compendium (making the compendium the first
  * time) and closes; the copies characters have follow by themselves.
  *
@@ -40,6 +48,7 @@ import { playSound } from '../audio/triggers.mjs';
 import { conditionLabel, effectNames, findStatus, outcomeLabel, statusList, usesTargets } from '../rules/outcomes.mjs';
 import { cleanPassives, passiveLabel } from '../rules/passives.mjs';
 import { LEVEL_FIELDS, levelName } from '../rules/skill-levels.mjs';
+import { VARIANT_FIELDS, variantName } from '../rules/skill-variants.mjs';
 import { AIM_COLOR, AIM_DEFAULTS, aimLabel, cleanAim, flies, hasArea } from '../rules/aim.mjs';
 import { FX_BURSTS, FX_HEADS, FX_TRAILS, cleanFx, presetFx } from '../rules/fx.mjs';
 import { FxPreview } from '../canvas/skill-fx.mjs';
@@ -54,17 +63,19 @@ const lower = (text) => String(text ?? '').trim().toLowerCase();
 
 /**
  * The sections, top to bottom; `active`: only means something for an active
- * skill, `passive`: only for a passive one.
+ * skill, `passive`: only for a passive one; `variant`: its fields are the
+ * variant shown's.
  */
 const SECTIONS = {
   main: { label: 'DOGMALITER.SkillEditor.SectionMain', icon: 'fa-solid fa-id-card' },
   passives: { label: 'DOGMALITER.SkillEditor.SectionPassives', icon: 'fa-solid fa-feather', passive: true },
-  use: { label: 'DOGMALITER.SkillEditor.SectionUse', icon: 'fa-solid fa-dice-d20', active: true },
-  cost: { label: 'DOGMALITER.SkillEditor.SectionCost', icon: 'fa-solid fa-coins', active: true },
-  conditions: { label: 'DOGMALITER.SkillEditor.SectionConditions', icon: 'fa-solid fa-link', active: true },
-  outcomes: { label: 'DOGMALITER.SkillEditor.SectionOutcomes', icon: 'fa-solid fa-wand-sparkles', active: true },
-  aim: { label: 'DOGMALITER.SkillEditor.SectionAim', icon: 'fa-solid fa-flask', active: true },
-  fx: { label: 'DOGMALITER.SkillEditor.SectionFx', icon: 'fa-solid fa-wand-magic-sparkles', active: true },
+  variants: { label: 'DOGMALITER.SkillVariants.Variants', icon: 'fa-solid fa-code-branch', active: true },
+  use: { label: 'DOGMALITER.SkillEditor.SectionUse', icon: 'fa-solid fa-dice-d20', active: true, variant: true },
+  cost: { label: 'DOGMALITER.SkillEditor.SectionCost', icon: 'fa-solid fa-coins', active: true, variant: true },
+  conditions: { label: 'DOGMALITER.SkillEditor.SectionConditions', icon: 'fa-solid fa-link', active: true, variant: true },
+  outcomes: { label: 'DOGMALITER.SkillEditor.SectionOutcomes', icon: 'fa-solid fa-wand-sparkles', active: true, variant: true },
+  aim: { label: 'DOGMALITER.SkillEditor.SectionAim', icon: 'fa-solid fa-flask', active: true, variant: true },
+  fx: { label: 'DOGMALITER.SkillEditor.SectionFx', icon: 'fa-solid fa-wand-magic-sparkles', active: true, variant: true },
 };
 
 /** A new skill's fields. */
@@ -74,11 +85,15 @@ const blankDraft = (folder = '') => ({
   passives: [],
   aim: { ...AIM_DEFAULTS },
   fx: presetFx('none'),
+  variants: [],
   levels: [],
 });
 
-/** A level's fields in the draft (draft form), from a skill's `system`. */
-function draftFields(system = {}) {
+/**
+ * A level's fields in the draft (draft form), from a skill's `system` - its
+ * variants too, each with its own fields (`nested`: one variant's, no variants).
+ */
+function draftFields(system = {}, nested = false) {
   return {
     kind: system.kind === 'passive' ? 'passive' : 'active',
     description: htmlToText(system.description),
@@ -97,11 +112,28 @@ function draftFields(system = {}) {
     passives: foundry.utils.deepClone(system.passives ?? []).map(blankPassive),
     aim: cleanAim(system.aim ?? {}),
     fx: cleanFx(system.fx ?? {}, String(system.aim?.mode ?? 'target') !== 'target'),
+    variants: nested ? [] : draftVariants(system),
   };
+}
+
+/** A level's variants in the draft: [{id, name, img, description, fields}]; the first one's fields are the level's own. */
+function draftVariants(system) {
+  const list = (Array.isArray(system.variants) ? system.variants : []).filter((variant) => variant?.id);
+  if (list.length < 2) return [];
+  return list.map((variant, index) => ({
+    id: variant.id,
+    name: String(variant.name ?? ''),
+    img: String(variant.img ?? ''),
+    description: String(variant.description ?? ''),
+    fields: pickVariantFields(draftFields(index === 0 || !variant.data ? system : { ...system, ...variant.data }, true)),
+  }));
 }
 
 /** The level fields of a (draft-form) object, copied. */
 const pickFields = (from) => foundry.utils.deepClone(Object.fromEntries(LEVEL_FIELDS.map((key) => [key, from[key]])));
+
+/** The variant fields of a (draft-form) object, copied. */
+const pickVariantFields = (from) => foundry.utils.deepClone(Object.fromEntries(VARIANT_FIELDS.map((key) => [key, from[key]])));
 
 /** A new level's name after `last`: the next letter after a letter, the next number after a number. */
 function nextLevelName(last, count) {
@@ -178,6 +210,18 @@ export function attributeNames() {
 
 /** The draft's fields as the skill keeps them (`system`), the empty rows left out. */
 function systemData(draft) {
+  // Its variants: the first is the draft's own fields; each other one, its own set.
+  const variants = (draft.variants ?? []).length < 2
+    ? []
+    : draft.variants.map((variant, index) => ({
+        id: variant.id,
+        name: variant.name.trim() || String(index + 1),
+        img: variant.img.trim(),
+        description: variant.description.trim(),
+        data: index === 0
+          ? null
+          : Object.fromEntries(Object.entries(systemData({ ...draft, ...pickVariantFields(variant.fields), variants: [] })).filter(([key]) => VARIANT_FIELDS.includes(key))),
+      }));
   const roll = draft.roll.trim();
   const turns = (value) => Math.max(1, Math.round(Number(value) || 1));
   const stackFields = (outcome) =>
@@ -261,6 +305,7 @@ function systemData(draft) {
     soundVolume: Math.clamp(Number(draft.soundVolume) || 0, 0, 1),
     aim: cleanAim(draft.aim),
     fx: cleanFx(draft.fx, draft.aim.mode !== 'target'),
+    variants,
   };
 }
 
@@ -287,6 +332,12 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       levelAdd: DogmaLiterSkillEditor.#onLevelAdd,
       levelRemove: DogmaLiterSkillEditor.#onLevelRemove,
       levelMove: DogmaLiterSkillEditor.#onLevelMove,
+      variantShow: DogmaLiterSkillEditor.#onVariantShow,
+      variantAdd: DogmaLiterSkillEditor.#onVariantAdd,
+      variantRemove: DogmaLiterSkillEditor.#onVariantRemove,
+      variantMove: DogmaLiterSkillEditor.#onVariantMove,
+      variantImgPick: DogmaLiterSkillEditor.#onVariantImgPick,
+      variantImgClear: DogmaLiterSkillEditor.#onVariantImgClear,
       kind: DogmaLiterSkillEditor.#onKind,
       aimMode: DogmaLiterSkillEditor.#onAimMode,
       fxPreset: DogmaLiterSkillEditor.#onFxPreset,
@@ -365,25 +416,52 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
   /** The level shown (an index into `draft.levels`; 0 without levels). */
   #level = 0;
 
+  /** The variant shown, of the level shown (an index into `draft.variants`; 0 without variants). */
+  #variant = 0;
+
+  /** Put the draft's variant fields away into the variant shown (with variants). */
+  #stashVariant() {
+    const variant = this.#draft.variants[this.#variant];
+    if (variant) variant.fields = pickVariantFields(this.#draft);
+  }
+
+  /** Show variant `index` of the level shown: its fields become the draft's. */
+  #showVariant(index) {
+    this.#stashVariant();
+    this.#variant = Math.clamp(index, 0, Math.max(0, this.#draft.variants.length - 1));
+    const variant = this.#draft.variants[this.#variant];
+    if (variant) Object.assign(this.#draft, pickVariantFields(variant.fields));
+  }
+
+  /** The level shown's fields as the level keeps them: its own (the first variant's) and every variant. */
+  #levelFields() {
+    this.#stashVariant();
+    const fields = pickFields(this.#draft);
+    const first = this.#draft.variants[0];
+    if (first) Object.assign(fields, pickVariantFields(first.fields));
+    return fields;
+  }
+
   /** Put the draft's fields away into the level shown (with levels). */
   #stashLevel() {
     const level = this.#draft.levels[this.#level];
-    if (level) level.fields = pickFields(this.#draft);
+    if (level) level.fields = this.#levelFields();
   }
 
-  /** Show level `index`: its fields become the draft's. */
+  /** Show level `index`: its fields become the draft's - its first variant shown. */
   #showLevel(index) {
     this.#stashLevel();
     this.#level = Math.clamp(index, 0, Math.max(0, this.#draft.levels.length - 1));
     const level = this.#draft.levels[this.#level];
     if (level) Object.assign(this.#draft, pickFields(level.fields));
+    this.#variant = 0;
   }
 
   /** The skill's `system` to save: the first level's fields, and the others' as levels. */
   #systemToSave() {
     const draft = this.#draft;
     this.#stashLevel();
-    if (draft.levels.length < 2) return { ...systemData(draft), levels: [] };
+    if (draft.levels.length < 2) return { ...systemData({ ...draft, ...this.#levelFields() }), levels: [] };
     const each = draft.levels.map((level) => systemData({ ...draft, ...pickFields(level.fields) }));
     return {
       ...each[0],
@@ -406,12 +484,27 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     if (!draft.name.trim()) found.main.errors.push(t('DOGMALITER.SkillEditor.NeedName'));
     const roll = draft.roll.trim();
     if (roll && !RollImpl().validate(roll)) found.use.errors.push(t('DOGMALITER.SkillEditor.BadFormula', { formula: roll }));
-    // The levels not shown: their formulas too.
+    // The levels and variants not shown: their formulas too.
+    const badRoll = (fields) => {
+      const other = String(fields?.roll ?? '').trim();
+      return other && !RollImpl().validate(other) ? other : '';
+    };
+    draft.variants.forEach((variant, index) => {
+      const formula = index === this.#variant ? '' : badRoll(variant.fields);
+      if (formula) found.use.errors.push(t('DOGMALITER.SkillVariants.BadFormulaAt', { formula, variant: variantName(variant, index) }));
+    });
     draft.levels.forEach((level, index) => {
-      const other = index === this.#level ? '' : String(level.fields?.roll ?? '').trim();
-      if (other && !RollImpl().validate(other)) {
-        found.use.errors.push(t('DOGMALITER.SkillLevels.BadFormulaAt', { formula: other, level: levelName(level, index) }));
+      if (index === this.#level) return;
+      const variants = level.fields?.variants ?? [];
+      if (variants.length < 2) {
+        const formula = badRoll(level.fields);
+        if (formula) found.use.errors.push(t('DOGMALITER.SkillLevels.BadFormulaAt', { formula, level: levelName(level, index) }));
+        return;
       }
+      variants.forEach((variant, at) => {
+        const formula = badRoll(variant.fields);
+        if (formula) found.use.errors.push(t('DOGMALITER.SkillLevels.BadFormulaAt', { formula, level: `${levelName(level, index)} · ${variantName(variant, at)}` }));
+      });
     });
     if (draft.stat.trim() && !attributeNames().some((name) => lower(name) === lower(draft.stat))) {
       found.use.notes.push(t('DOGMALITER.SkillEditor.UnknownStat', { name: draft.stat.trim() }));
@@ -437,6 +530,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     if (draft.kind === 'passive') {
       const used = ['use', 'cost', 'conditions', 'outcomes'].filter((key) => this.#count(key) > 0);
       if (used.length) found.main.notes.push(t('DOGMALITER.SkillEditor.PassiveIgnores'));
+      if (draft.variants.length) found.variants.notes.push(t('DOGMALITER.SkillVariants.PassiveIgnores'));
     } else if (draft.passives.length) {
       found.passives.notes.push(t('DOGMALITER.SkillEditor.ActiveIgnoresPassives'));
     }
@@ -445,6 +539,14 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       const onTargets = draft.outcomes.some((outcome) => outcome.target === 'targets' || outcome.target === 'both') ||
         draft.conditions.some((condition) => condition.who === 'targets' && condition.effect.trim());
       if (!onTargets) found.aim.notes.push(t('DOGMALITER.Aim.NothingOnTargets'));
+    }
+    // Levels of different kinds: at a passive level the skill leaves the bar and is not used.
+    if (draft.levels.length > 1) {
+      const kindAt = (level, index) => (index === this.#level ? draft.kind : level.fields?.kind) === 'passive';
+      const passiveLevels = draft.levels.filter(kindAt).map((level) => levelName(level, draft.levels.indexOf(level)));
+      if (passiveLevels.length && passiveLevels.length < draft.levels.length) {
+        found.main.notes.push(t('DOGMALITER.SkillLevels.MixedKinds', { list: passiveLevels.join(', ') }));
+      }
     }
     const kept = cleanPassives(draft.passives).length;
     if (draft.passives.length > kept) found.passives.notes.push(t('DOGMALITER.SkillEditor.EmptyRows', { count: draft.passives.length - kept }));
@@ -473,6 +575,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       case 'outcomes': return draft.outcomes.length;
       case 'passives': return draft.passives.length;
       case 'aim': return draft.aim.mode !== 'target' ? 1 : 0;
+      case 'variants': return draft.variants.length;
       case 'fx': return draft.fx.preset !== 'none' ? 1 : 0;
       default: return 0;
     }
@@ -508,6 +611,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         index,
         name: levelName(level, index),
         current: index === this.#level,
+        passive: (index === this.#level ? draft.kind : level.fields?.kind) === 'passive',
       })),
       level: draft.levels.length
         ? {
@@ -527,6 +631,23 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         errors: problems[key].errors.length,
         notes: problems[key].notes.length,
       })),
+      // Its variants (of the level shown): the cards of the Variants section, the buttons above a variant's fields.
+      variants: draft.variants.map((variant, index) => ({
+        index,
+        name: variantName(variant, index),
+        rawName: variant.name,
+        img: variant.img || draft.img || SKILL_IMG,
+        hasImg: !!variant.img,
+        description: variant.description,
+        current: index === this.#variant,
+        first: index === 0,
+        last: index === draft.variants.length - 1,
+        summary: this.#variantSummary(index),
+      })),
+      variant: draft.variants.length
+        ? { index: this.#variant, name: variantName(draft.variants[this.#variant], this.#variant), first: this.#variant === 0 }
+        : null,
+      sectionVariant: !passive && !!SECTIONS[this.#section].variant && draft.variants.length > 1,
       sectionUnused: passive && SECTIONS[this.#section].active,
       sectionPassiveOnly: !passive && SECTIONS[this.#section].passive,
       errors: Object.values(problems).flatMap((p) => p.errors),
@@ -570,6 +691,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         name: skill.name,
         img: skill.img,
         level: draft.levels.length ? levelName(draft.levels[this.#level], this.#level) : '',
+        variant: !passive && draft.variants.length ? variantName(draft.variants[this.#variant], this.#variant) : '',
         kind: system.kind,
         kindLabel: CONFIG.DOGMALITER.skillKinds[system.kind].label,
         kindIcon: CONFIG.DOGMALITER.skillKinds[system.kind].icon,
@@ -622,6 +744,23 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     });
   }
 
+  /** A variant's facts in short, for its card: cost, roll, stat, aim, cooldown, effects. */
+  #variantSummary(index) {
+    const draft = this.#draft;
+    const fields = index === this.#variant ? draft : draft.variants[index]?.fields;
+    if (!fields) return [];
+    const system = systemData({ ...draft, ...pickVariantFields(fields), variants: [] });
+    const skill = { name: draft.name.trim(), img: draft.img, system };
+    return [
+      ...system.cost.map((cost) => ({ icon: 'fa-solid fa-coins', label: costLabel(cost) })),
+      system.roll ? { icon: 'fa-solid fa-dice-d20', label: rollLabel(skill) } : null,
+      system.stat ? { icon: 'fa-solid fa-chart-simple', label: system.stat } : null,
+      aimLabel(skill) ? { icon: 'fa-solid fa-flask', label: aimLabel(skill) } : null,
+      system.cooldown ? { icon: 'fa-solid fa-hourglass-half', label: game.i18n.format('DOGMALITER.Skills.CooldownTurns', { turns: system.cooldown }) } : null,
+      ...system.outcomes.map((outcome) => ({ icon: CONFIG.DOGMALITER.outcomeTypes[outcome.type]?.icon, label: outcomeLabel(outcome, skill) })),
+    ].filter(Boolean);
+  }
+
   /** Using the skill, step by step, in words - for the preview. */
   #steps(skill) {
     const system = skill.system;
@@ -633,6 +772,16 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       ];
     }
     const steps = [];
+    // With variants: the user picks one first; the steps below are the one shown.
+    if (this.#draft.variants.length > 1) {
+      steps.push({
+        icon: 'fa-solid fa-code-branch',
+        text: t('DOGMALITER.SkillVariants.Step', {
+          list: this.#draft.variants.map((variant, index) => variantName(variant, index)).join(', '),
+          name: variantName(this.#draft.variants[this.#variant], this.#variant),
+        }),
+      });
+    }
     const look = system.fx?.preset && system.fx.preset !== 'none'
       ? game.i18n.localize(system.fx.preset === 'custom' ? 'DOGMALITER.Fx.Custom' : CONFIG.DOGMALITER.fxPresets[system.fx.preset]?.label ?? 'DOGMALITER.Fx.Custom')
       : '';
@@ -726,6 +875,13 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
         const button = this.element.querySelector(`[data-action="levelShow"][data-index="${named[1]}"] .dl-se-level-name`);
         if (button) button.textContent = String(value).trim() || String(Number(named[1]) + 1);
       }
+      // A variant's name: its buttons follow.
+      const variantNamed = /^variants\.(\d+)\.name$/.exec(path);
+      if (variantNamed) {
+        for (const label of this.element.querySelectorAll(`[data-action="variantShow"][data-index="${variantNamed[1]}"] .dl-se-variant-name`)) {
+          label.textContent = String(value).trim() || String(Number(variantNamed[1]) + 1);
+        }
+      }
       // A row's kind decides what fields it needs: redraw the fields then.
       if (event.type === 'change' && /\.(key|type|scope|status|stack|op|consume|timing|stopOnHit)$/.test(path)) this.render({ parts: ['nav', 'form', 'preview', 'footer'] });
       else this.#refreshPreview();
@@ -764,7 +920,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     document.activeElement?.blur?.();
     const levels = this.#draft.levels;
     const randomID = foundry.utils.randomID;
-    if (!levels.length) levels.push({ id: randomID(8), name: '1', fields: pickFields(this.#draft) });
+    if (!levels.length) levels.push({ id: randomID(8), name: '1', fields: this.#levelFields() });
     this.#stashLevel();
     const last = levels.at(-1);
     levels.push({ id: randomID(8), name: nextLevelName(last.name, levels.length), fields: pickFields(levels[this.#level].fields) });
@@ -786,6 +942,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     this.#level = Math.min(this.#level, levels.length - 1);
     const shown = levels[this.#level];
     if (shown) Object.assign(this.#draft, pickFields(shown.fields));
+    this.#variant = 0;
     if (levels.length < 2) {
       levels.length = 0;
       this.#level = 0;
@@ -802,6 +959,89 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     this.#stashLevel();
     [levels[from], levels[to]] = [levels[to], levels[from]];
     this.#level = to;
+    this.#redraw();
+  }
+
+  /** Show another variant's fields (data-index); data-section: and go to that section. */
+  static #onVariantShow(event, target) {
+    document.activeElement?.blur?.();
+    this.#showVariant(Number(target.dataset.index));
+    if (target.dataset.section in SECTIONS) this.#section = target.dataset.section;
+    this.#redraw();
+  }
+
+  /**
+   * A new variant, a copy of the one shown, at the end. The first time the
+   * skill (its level shown) gets variants at all: the first one (what it is
+   * now) and a copy of it.
+   */
+  static #onVariantAdd() {
+    document.activeElement?.blur?.();
+    const variants = this.#draft.variants;
+    const randomID = foundry.utils.randomID;
+    const named = (number) => game.i18n.format('DOGMALITER.SkillVariants.NewName', { number });
+    if (!variants.length) variants.push({ id: randomID(8), name: named(1), img: '', description: '', fields: pickVariantFields(this.#draft) });
+    this.#stashVariant();
+    variants.push({ id: randomID(8), name: named(variants.length + 1), img: '', description: '', fields: pickVariantFields(variants[this.#variant].fields) });
+    this.#showVariant(variants.length - 1);
+    this.#redraw();
+  }
+
+  /** Remove a variant (data-index); down to one, the skill has no variants any more. */
+  static async #onVariantRemove(event, target) {
+    const variants = this.#draft.variants;
+    const index = Number(target.dataset.index);
+    const variant = variants[index];
+    if (!variant) return;
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize('DOGMALITER.SkillVariants.RemoveTitle') },
+      content: `<p>${game.i18n.format('DOGMALITER.SkillVariants.RemoveText', { name: foundry.utils.escapeHTML(variantName(variant, index)) })}</p>`,
+    });
+    if (!confirmed) return;
+    this.#stashVariant();
+    variants.splice(index, 1);
+    if (index < this.#variant) this.#variant -= 1;
+    this.#variant = Math.clamp(this.#variant, 0, Math.max(0, variants.length - 1));
+    const shown = variants[this.#variant];
+    if (shown) Object.assign(this.#draft, pickVariantFields(shown.fields));
+    if (variants.length < 2) {
+      variants.length = 0;
+      this.#variant = 0;
+    }
+    this.#redraw();
+  }
+
+  /** Move a variant up or down (data-index, data-step: -1 / 1); the one shown stays shown. */
+  static #onVariantMove(event, target) {
+    const variants = this.#draft.variants;
+    const from = Number(target.dataset.index);
+    const to = from + Number(target.dataset.step);
+    if (!variants[from] || to < 0 || to >= variants.length) return;
+    this.#stashVariant();
+    [variants[from], variants[to]] = [variants[to], variants[from]];
+    if (this.#variant === from) this.#variant = to;
+    else if (this.#variant === to) this.#variant = from;
+    this.#redraw();
+  }
+
+  /** A variant's own picture (data-index), shown when picking it. */
+  static #onVariantImgPick(event, target) {
+    const variant = this.#draft.variants[Number(target.dataset.index)];
+    if (!variant) return;
+    new (Picker())({
+      type: 'image',
+      current: variant.img || this.#draft.img,
+      callback: (path) => {
+        variant.img = path;
+        this.#redraw();
+      },
+    }).render(true);
+  }
+
+  static #onVariantImgClear(event, target) {
+    const variant = this.#draft.variants[Number(target.dataset.index)];
+    if (!variant) return;
+    variant.img = '';
     this.#redraw();
   }
 

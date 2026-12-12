@@ -1,0 +1,185 @@
+{{!-- Picking how to use a skill with variants: module/apps/skill-variant-picker.mjs.
+      First the variants side by side (compact); "Details": left the variants
+      in short, right the one picked in full. --}}
+{{#unless details}}
+<div class="dl-vp dl-vc">
+  <header class="dl-vp-head">
+    <img class="dl-vp-head-img" src="{{skill.img}}" alt=""/>
+    <div class="dl-vp-head-text">
+      <h2>{{skill.name}}</h2>
+      <span class="dl-hint">{{localize 'DOGMALITER.SkillVariants.PickHint' actor=skill.actor}}</span>
+    </div>
+  </header>
+
+  <ol class="dl-vc-list" aria-label="{{localize 'DOGMALITER.SkillVariants.Variants'}}">
+    {{#each cards as |card|}}
+      <li>
+        <div class="dl-vc-card {{#if card.current}}is-current{{/if}} {{#unless card.canUse}}is-blocked{{/unless}}"
+             data-action="pick" data-index="{{card.index}}" role="button" tabindex="0" aria-pressed="{{#if card.current}}true{{else}}false{{/if}}">
+          <div class="dl-vp-card-head">
+            <img src="{{card.img}}" alt=""/>
+            <strong class="dl-vp-card-name">{{card.name}}</strong>
+            {{#if card.key}}<kbd class="dl-vp-key">{{card.key}}</kbd>{{/if}}
+            <i class="dl-vp-card-state fa-solid {{#if card.canUse}}fa-circle-check{{else}}fa-ban{{/if}}"
+               data-tooltip="{{#if card.canUse}}{{localize 'DOGMALITER.SkillView.StateReady'}}{{else}}{{localize 'DOGMALITER.SkillView.StateBlocked'}}{{/if}}"></i>
+          </div>
+          {{#if card.description}}<p class="dl-vc-text">{{card.description}}</p>{{/if}}
+          {{#if card.facts.length}}
+            <dl class="dl-vc-facts">
+              {{#each card.facts as |fact|}}
+                <dt class="{{#if fact.differs}}is-diff{{/if}}"><i class="{{fact.icon}}" inert></i> {{fact.label}}</dt>
+                <dd class="dl-vc-fact--{{fact.key}} {{#if fact.differs}}is-diff{{/if}} {{#if fact.none}}is-none{{/if}}">
+                  {{#if fact.none}}{{localize 'DOGMALITER.SkillVariants.Fact.none'}}{{else}}
+                    {{#each fact.values as |value|}}<span class="dl-vc-value {{#if value.bad}}is-bad{{/if}}">{{value.label}}</span>{{/each}}
+                  {{/if}}
+                </dd>
+              {{/each}}
+            </dl>
+          {{else}}
+            <span class="dl-hint">{{localize 'DOGMALITER.SkillVariants.NothingSpecial'}}</span>
+          {{/if}}
+          {{#unless card.canUse}}
+            <span class="dl-vp-card-why"><i class="fa-solid fa-ban" inert></i> {{#each card.reasons as |reason|}}{{#unless @first}}; {{/unless}}{{reason}}{{/each}}</span>
+          {{/unless}}
+        </div>
+      </li>
+    {{/each}}
+  </ol>
+
+  <footer class="dl-vp-footer">
+    <button type="button" class="dl-button dl-button--quiet" data-action="details" data-tooltip="{{localize 'DOGMALITER.SkillVariants.DetailsHint'}}">
+      <i class="fa-solid fa-magnifying-glass-plus" inert></i> {{localize 'DOGMALITER.SkillVariants.Details'}}
+    </button>
+    <span class="dl-grow"></span>
+    <button type="button" class="dl-button dl-button--quiet" data-action="cancel">{{localize 'DOGMALITER.Skills.Cancel'}}</button>
+    <button type="button" class="dl-button" data-action="use" {{#unless detail.canUse}}disabled{{/unless}}>
+      <i class="fa-solid fa-bolt" inert></i> {{localize 'DOGMALITER.SkillVariants.UseThis' name=detail.name}}
+    </button>
+  </footer>
+</div>
+{{else}}
+<div class="dl-vp">
+  <header class="dl-vp-head">
+    <img class="dl-vp-head-img" src="{{skill.img}}" alt=""/>
+    <div class="dl-vp-head-text">
+      <h2>{{skill.name}}</h2>
+      <span class="dl-hint">{{localize 'DOGMALITER.SkillVariants.PickHint' actor=skill.actor}}</span>
+    </div>
+    <button type="button" class="dl-button dl-button--quiet dl-vp-back" data-action="back" data-tooltip="{{localize 'DOGMALITER.SkillVariants.BackHint'}}">
+      <i class="fa-solid fa-arrow-left" inert></i> {{localize 'DOGMALITER.SkillVariants.Back'}}
+    </button>
+  </header>
+
+  <div class="dl-vp-body">
+    <ol class="dl-vp-list" aria-label="{{localize 'DOGMALITER.SkillVariants.Variants'}}">
+      {{#each cards as |card|}}
+        <li>
+          <button type="button" class="dl-vp-card {{#if card.current}}is-current{{/if}} {{#unless card.canUse}}is-blocked{{/unless}}"
+                  data-action="pick" data-index="{{card.index}}" aria-pressed="{{#if card.current}}true{{else}}false{{/if}}">
+            <span class="dl-vp-card-head">
+              <img src="{{card.img}}" alt=""/>
+              <strong class="dl-vp-card-name">{{card.name}}</strong>
+              {{#if card.key}}<kbd class="dl-vp-key">{{card.key}}</kbd>{{/if}}
+              <i class="dl-vp-card-state fa-solid {{#if card.canUse}}fa-circle-check{{else}}fa-ban{{/if}}"
+                 data-tooltip="{{#if card.canUse}}{{localize 'DOGMALITER.SkillView.StateReady'}}{{else}}{{localize 'DOGMALITER.SkillView.StateBlocked'}}{{/if}}"></i>
+            </span>
+            {{#if card.description}}<span class="dl-vp-card-text">{{card.description}}</span>{{/if}}
+            {{#if card.chips.length}}
+              <span class="dl-vp-chips">
+                {{#each card.chips as |chip|}}
+                  <span class="dl-vp-chip dl-vp-chip--{{chip.kind}} {{#if chip.differs}}is-diff{{/if}} {{#if chip.bad}}is-bad{{/if}}"><i class="{{chip.icon}}" inert></i> {{chip.label}}</span>
+                {{/each}}
+              </span>
+            {{else}}
+              <span class="dl-hint">{{localize 'DOGMALITER.SkillVariants.NothingSpecial'}}</span>
+            {{/if}}
+            {{#unless card.canUse}}
+              <span class="dl-vp-card-why"><i class="fa-solid fa-ban" inert></i> {{#each card.reasons as |reason|}}{{#unless @first}}; {{/unless}}{{reason}}{{/each}}</span>
+            {{/unless}}
+          </button>
+        </li>
+      {{/each}}
+    </ol>
+
+    <section class="dl-vp-detail" aria-live="polite">
+      <div class="dl-vp-detail-scroll">
+        <div class="dl-vp-detail-head">
+          <img src="{{detail.img}}" alt=""/>
+          <div>
+            <h3>{{detail.name}}</h3>
+            {{#if detail.description}}<p>{{detail.description}}</p>{{/if}}
+          </div>
+        </div>
+
+        <div class="dl-sv-status is-{{detail.status.kind}}">
+          <i class="{{detail.status.icon}}" inert></i>
+          <div>
+            <strong>{{detail.status.title}}</strong>
+            {{#if detail.status.reasons.length}}
+              <ul>{{#each detail.status.reasons as |reason|}}<li>{{reason}}</li>{{/each}}</ul>
+            {{/if}}
+          </div>
+        </div>
+
+        {{#if detail.look}}
+          <section class="dl-sv-section">
+            <h3 class="dl-section-title"><i class="fa-solid fa-wand-magic-sparkles" inert></i> {{localize 'DOGMALITER.SkillVariants.Look'}}: {{detail.look}}</h3>
+            <div class="dl-se-fx-stage dl-vp-fx" data-fx-stage></div>
+          </section>
+        {{/if}}
+
+        {{#each detail.sections as |section|}}
+          <section class="dl-sv-section" data-section="{{section.key}}">
+            <h3 class="dl-section-title"><i class="{{section.icon}}" inert></i> {{section.title}}</h3>
+            {{#if section.outcomes}}
+              {{#each section.outcomes as |outcome|}}
+                <div class="dl-card dl-sv-outcome">
+                  <div class="dl-sv-outcome-head">
+                    {{#if outcome.img}}<img src="{{outcome.img}}" alt=""/>{{else}}<i class="{{outcome.icon}}" inert></i>{{/if}}
+                    <strong>{{outcome.title}}</strong>
+                  </div>
+                  <dl class="dl-sv-facts">
+                    {{#each outcome.facts as |fact|}}
+                      <dt>{{fact.label}}</dt><dd>{{fact.value}}</dd>
+                    {{/each}}
+                  </dl>
+                </div>
+              {{else}}
+                <p class="dl-empty">{{section.empty}}</p>
+              {{/each}}
+            {{else}}
+              {{#if section.rows.length}}
+                <ul class="dl-card dl-sv-rows">
+                  {{#each section.rows as |row|}}
+                    <li class="dl-sv-row {{#if row.muted}}is-muted{{/if}} {{#if row.state}}is-{{row.state}}{{/if}}">
+                      <i class="dl-sv-row-icon {{row.icon}}" inert></i>
+                      <div class="dl-sv-row-text">
+                        <span class="dl-sv-row-label">{{row.label}}</span>
+                        {{#each row.lines as |line|}}<span class="dl-sv-row-line">{{line}}</span>{{/each}}
+                      </div>
+                      {{#if row.state}}
+                        <i class="dl-sv-row-state fa-solid {{#if (eq row.state 'ok')}}fa-check{{else}}fa-xmark{{/if}}" inert></i>
+                      {{/if}}
+                    </li>
+                  {{/each}}
+                </ul>
+              {{else}}
+                <p class="dl-empty">{{section.empty}}</p>
+              {{/if}}
+            {{/if}}
+            {{#if section.hint}}<p class="dl-hint">{{section.hint}}</p>{{/if}}
+          </section>
+        {{/each}}
+      </div>
+    </section>
+  </div>
+
+  <footer class="dl-vp-footer">
+    <span class="dl-hint dl-grow">{{localize 'DOGMALITER.SkillVariants.Keys'}}</span>
+    <button type="button" class="dl-button dl-button--quiet" data-action="cancel">{{localize 'DOGMALITER.Skills.Cancel'}}</button>
+    <button type="button" class="dl-button" data-action="use" {{#unless detail.canUse}}disabled{{/unless}}>
+      <i class="fa-solid fa-bolt" inert></i> {{localize 'DOGMALITER.SkillVariants.UseThis' name=detail.name}}
+    </button>
+  </footer>
+</div>
+{{/unless}}

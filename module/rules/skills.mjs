@@ -44,6 +44,10 @@
  *   system.outcomes       [{type, target, ...}] - what else it does, in a
  *                         started combat only: an effect for some turns, or
  *                         skills out of their cooldown (module/rules/outcomes.mjs)
+ *   system.variants       [{id, name, img, description, data}] - ways of using
+ *                         it, picked each time it is used, each with its own
+ *                         cost, roll, effects, aiming, look...
+ *                         (module/rules/skill-variants.mjs)
  *
  * The GM makes them on the GM panel's Skills page; they are kept in a world
  * compendium, "Навыки" (`world.dogmaliter-skills`, created the first time).
@@ -67,7 +71,10 @@
  * (module/canvas/skill-aim.mjs; Esc cancels, nothing paid); whoever it hits
  * are its targets for that use.
  *
- * `game.dogmaliter.skills` - `pack()`, `useSkill(actor, item)`, `giveSkill(actor, skill)`.
+ * A skill with variants asks which one first (module/apps/skill-variant-picker.mjs);
+ * the one picked is used as if it were the skill.
+ *
+ * `game.dogmaliter.skills` - `pack()`, `useSkill(actor, item, {variant})`, `giveSkill(actor, skill)`.
  */
 
 import * as charges from './charges.mjs';
@@ -82,6 +89,8 @@ import { inRussian } from '../helpers/chat-language.mjs';
 import { passiveBonus } from './passives.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
 import { levelIndex, nameWithLevel } from './skill-levels.mjs';
+import { findVariant, hasVariants, isVariantView, variantLabel, variantView, variantViews, viewVariant } from './skill-variants.mjs';
+import { chooseVariant } from '../apps/skill-variant-picker.mjs';
 
 export const PACK_NAME = 'dogmaliter-skills';
 const PACK_ID = `world.${PACK_NAME}`;
@@ -214,10 +223,21 @@ function available(actor, cost) {
 }
 
 /**
- * The skill's requirements and costs measured against an actor.
- * @returns {{requirements: object[], costs: object[], canUse: boolean}}
+ * The skill's requirements and costs measured against an actor. A skill with
+ * variants (not one variant's view): the first variant's, but it can be used
+ * when any of them can - `variants` has each one's.
+ * @returns {{requirements: object[], costs: object[], canUse: boolean, variants?: object[]}}
  */
 export function check(actor, skill) {
+  if (!isVariantView(skill) && hasVariants(skill)) {
+    const each = variantViews(skill).map((view) => ({ ...checkOne(actor, view), variant: viewVariant(view) }));
+    return { ...each[0], canUse: each.some((result) => result.canUse), variants: each };
+  }
+  return checkOne(actor, skill);
+}
+
+/** `check` for one way of using the skill. */
+function checkOne(actor, skill) {
   const reqs = requirements(skill).map((requirement) => {
     const value = Number(actor?.findAttribute(requirement.name)?.value);
     const min = Number(requirement.min) || 0;
@@ -290,12 +310,34 @@ export function cooldownLabel(skill) {
 /* -------------------------------------------- */
 
 /**
- * Use a skill: check, pay, post to chat, fire the `skill` trigger.
+ * Use a skill: check, pay, post to chat, fire the `skill` trigger. A skill
+ * with variants asks which one first (closing the window: nothing happens).
  * @param {Actor} actor
  * @param {Item} item   the actor's skill
+ * @param {object} [options]
+ * @param {string} [options.variant]   the variant to use (its id or name), without asking
  * @returns {Promise<boolean>} whether it was used
  */
-export async function useSkill(actor, item) {
+export async function useSkill(actor, item, { variant = null } = {}) {
+  if (!isVariantView(item) && hasVariants(item)) {
+    // What every variant shares first: a passive skill or one cooling down has nothing to pick.
+    if (!isActive(item)) {
+      ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.PassiveCannotUse', { name: item.name }));
+      return false;
+    }
+    const cooling = cooldownLeft(actor, item);
+    if (cooling) {
+      ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.OnCooldown', { name: item.name, turns: cooling }));
+      return false;
+    }
+    if (variant !== null && findVariant(item, variant) < 0) {
+      ui.notifications.warn(game.i18n.format('DOGMALITER.SkillVariants.NoSuch', { name: item.name, variant }));
+      return false;
+    }
+    const picked = variant ?? await chooseVariant(actor, item);
+    if (picked === null || picked === undefined) return false;
+    item = variantView(item, picked);
+  }
   const result = check(actor, item);
   if (!result.active) {
     ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.PassiveCannotUse', { name: item.name }));
@@ -371,7 +413,7 @@ export async function useSkill(actor, item) {
         <p class="hint">${escape(hint)}</p>
       </div>`;
     const answer = await dialogs.wait({
-      window: { title: t('DOGMALITER.SkillCard.DialogTitle', { name: item.name }), icon: 'fa-solid fa-dice-d20' },
+      window: { title: t('DOGMALITER.SkillCard.DialogTitle', { name: variantLabel(item) ? `${item.name} — ${variantLabel(item)}` : item.name }), icon: 'fa-solid fa-dice-d20' },
       classes: ['dogmaliter', 'dl-stat-roll-dialog', 'dl-skill-roll-dialog'],
       position: { width: 520 },
       content: `<div class="dl-stat-roll">
@@ -429,7 +471,8 @@ export async function useSkill(actor, item) {
   // Pay: resources and attributes in one update, charges through the charge rules.
   // An attribute spent until the combat's end is remembered, to give it back;
   // out of combat such a cost is not spent at all.
-  const reason = game.i18n.format('DOGMALITER.Skills.LogReason', { name: item.name });
+  const variantName = variantLabel(item);
+  const reason = game.i18n.format('DOGMALITER.Skills.LogReason', { name: variantName ? `${item.name} (${variantName})` : item.name });
   const update = {};
   const combat = combatOf(actor);
   const spends = spendsOf(actor);
@@ -499,45 +542,49 @@ export async function useSkill(actor, item) {
   // a bold label per line, each roll in Foundry's formula and total boxes.
   const t = (key, data) => inRussian(() => (data ? game.i18n.format(key, data) : game.i18n.localize(key)));
   const tags = item.system.tags ?? [];
-  const line = (label, text) => `<p><strong>${escape(label)}:</strong> ${text}</p>`;
+  // Each line marked (`skill.<line>`): the GM panel can take it out of the card (module/rolls/chat-lines.mjs).
+  const line = (label, text, key) => `<p${key ? ` data-dl-line="skill.${key}"` : ''}><strong>${escape(label)}:</strong> ${text}</p>`;
   // Who it was used on - each token by name, with a button that shows it on the map:
   // the targeted ones (when the skill acts on targets or flies to them), or whom
   // an aimed skill hit (or a miss) and who was hit but did not meet the conditions.
   const chips = (tokens) => tokens.map((token) => tokenChip(token, escape, t)).join(' ');
   const showTargets = !aimed && targetTokens.length && (usesTargets(item) || fxOf(item).preset !== 'none');
-  const targetLine = showTargets ? line(t('DOGMALITER.SkillCard.Targets'), chips(targetTokens)) : '';
+  const targetLine = showTargets ? line(t('DOGMALITER.SkillCard.Targets'), chips(targetTokens), 'targets') : '';
   const hitLine = aimed
-    ? line(t('DOGMALITER.SkillCard.Hit'), targetTokens.length ? chips(targetTokens) : escape(t('DOGMALITER.SkillCard.Miss')))
+    ? line(t('DOGMALITER.SkillCard.Hit'), targetTokens.length ? chips(targetTokens) : escape(t('DOGMALITER.SkillCard.Miss')), 'targets')
     : '';
-  const unfitLine = unfitTokens.length ? line(t('DOGMALITER.SkillCard.Unfit'), chips(unfitTokens)) : '';
+  const unfitLine = unfitTokens.length ? line(t('DOGMALITER.SkillCard.Unfit'), chips(unfitTokens), 'targets') : '';
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     // The rolls go along too: dice sound, and 3D dice where a module shows them.
     rolls: [roll, statCheck?.roll].filter(Boolean),
     content: `
       <div class="dice-roll dogmaliter dl-skill-card">
-        <h3><img src="${escape(item.img)}" alt=""/> ${escape(inRussian(() => nameWithLevel(item)))} — ${escape(actor.name)}</h3>
-        ${tags.length ? line(t('DOGMALITER.SkillCard.Tags'), tags.map(escape).join(', ')) : ''}
-        ${paidLabels.length ? line(t('DOGMALITER.SkillCard.Paid'), paidLabels.map(escape).join(', ')) : ''}
+        <h3><img src="${escape(viewVariant(item)?.img || item.img)}" alt=""/> ${escape(inRussian(() => nameWithLevel(item)))} — ${escape(actor.name)}</h3>
+        ${variantName ? line(t('DOGMALITER.SkillCard.Variant'), escape(variantName), 'variant') : ''}
+        ${tags.length ? line(t('DOGMALITER.SkillCard.Tags'), tags.map(escape).join(', '), 'tags') : ''}
+        ${paidLabels.length ? line(t('DOGMALITER.SkillCard.Paid'), paidLabels.map(escape).join(', '), 'paid') : ''}
         ${targetLine}${hitLine}${unfitLine}
         ${roll ? skillRollCard(roll, formula, multiplier, escape, t, line) : ''}
-        ${roll && rollBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(rollBonus, escape)) : ''}
+        ${roll && rollBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(rollBonus, escape), 'passive') : ''}
         ${roll && statCheck ? ROLL_SEPARATOR : ''}
         ${statCheck ? statCard(statCheck, escape, t, line) : ''}
-        ${statCheck && statBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(statBonus, escape)) : ''}
-        ${consumedLines.length ? line(t('DOGMALITER.SkillCard.Consumed'), consumedLines.map(escape).join('; ')) : ''}
+        ${statCheck && statBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(statBonus, escape), 'statPassive') : ''}
+        ${consumedLines.length ? line(t('DOGMALITER.SkillCard.Consumed'), consumedLines.map(escape).join('; '), 'consumed') : ''}
         ${outcomeLines.length ? `
-          ${line(t('DOGMALITER.SkillCard.Effects'), '')}
-          <ul class="dl-skill-card-outcomes">${outcomeLines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : ''}
-        ${item.system.description ? `<div class="dl-skill-card-text">${item.system.description}</div>` : ''}
+          <div data-dl-line="skill.effects">
+            ${line(t('DOGMALITER.SkillCard.Effects'), '')}
+            <ul class="dl-skill-card-outcomes">${outcomeLines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>
+          </div>` : ''}
+        ${item.system.description ? `<div class="dl-skill-card-text" data-dl-line="skill.description">${item.system.description}</div>` : ''}
       </div>`,
   });
   // The skill's own sound, for everyone.
   if (item.system.sound) playSound({ sound: item.system.sound, volume: item.system.soundVolume ?? 0.8, audience: 'all' });
-  await fireTrigger('skill', { values: [item.name, ...tags], actor, data: { skill: item.name, tags, roll: roll?.total ?? null, stat: statCheck?.result ?? null } });
+  await fireTrigger('skill', { values: [item.name, ...tags], actor, data: { skill: item.name, variant: variantName || null, tags, roll: roll?.total ?? null, stat: statCheck?.result ?? null } });
   // The stat check's own sound bindings, as the stat check macro fires them.
   if (statCheck) {
-    const data = { abilityName: statCheck.name, statValue: statCheck.value, multiplier: statCheck.multiplier, die: statCheck.die, result: statCheck.result, skill: item.name };
+    const data = { abilityName: statCheck.name, statValue: statCheck.value, multiplier: statCheck.multiplier, die: statCheck.die, result: statCheck.result, skill: item.name, variant: variantName || null };
     await fireTrigger('statRoll', { values: [statCheck.name], actor, data });
     if (statCheck.die >= 20) await fireTrigger('nat20', { values: [statCheck.name], actor, data });
     if (statCheck.die <= 1) await fireTrigger('nat1', { values: [statCheck.name], actor, data });
@@ -643,13 +690,13 @@ function skillRollCard(roll, formula, multiplier, escape, t, line) {
   });
   const dice = roll.dice.flatMap((term) => term.results.filter((r) => r.active !== false).map((r) => dieSpan(r.result, term.faces)));
   return `
-    ${line(t('DOGMALITER.SkillCard.SkillCheck'), escape(formula))}
+    ${line(t('DOGMALITER.SkillCard.SkillCheck'), escape(formula), 'check')}
     <div class="dice-result">
-      <div class="dice-formula">${parts.join(' ')}</div>
+      <div class="dice-formula" data-dl-line="skill.formula">${parts.join(' ')}</div>
       <h4 class="dice-total">${roll.total}</h4>
     </div>
-    ${dice.length ? line(t('DOGMALITER.SkillCard.SkillDice'), dice.join(', ')) : ''}
-    ${line(t('DOGMALITER.SkillCard.SkillMultiplierLine'), multiplier)}`;
+    ${dice.length ? line(t('DOGMALITER.SkillCard.SkillDice'), dice.join(', '), 'dice') : ''}
+    ${line(t('DOGMALITER.SkillCard.SkillMultiplierLine'), multiplier, 'mult')}`;
 }
 
 /** The line between the skill's own roll and its stat check on the chat card. */
@@ -659,13 +706,13 @@ const ROLL_SEPARATOR = '<div class="dl-roll-sep" aria-hidden="true"><span class=
 function statCard(check, escape, t, line) {
   const color = check.die >= 20 ? 'color: green;' : check.die <= 1 ? 'color: red;' : 'color: black;';
   return `
-    ${line(t('DOGMALITER.SkillCard.StatCheck'), `${escape(check.name)} (${check.value})`)}
+    ${line(t('DOGMALITER.SkillCard.StatCheck'), `${escape(check.name)} (${check.value})`, 'statCheck')}
     <div class="dice-result">
-      <div class="dice-formula">( (<span style="${color}"> ${check.die} </span> + ${check.multiplier} ) / 10 ) × ${check.value}</div>
+      <div class="dice-formula" data-dl-line="skill.statFormula">( (<span style="${color}"> ${check.die} </span> + ${check.multiplier} ) / 10 ) × ${check.value}</div>
       <h4 class="dice-total"><span style="${color}">${check.result}</span></h4>
     </div>
-    ${line(t('DOGMALITER.SkillCard.StatDie'), check.die)}
-    ${line(t('DOGMALITER.SkillCard.StatMultiplierLine'), check.multiplier)}`;
+    ${line(t('DOGMALITER.SkillCard.StatDie'), check.die, 'statDie')}
+    ${line(t('DOGMALITER.SkillCard.StatMultiplierLine'), check.multiplier, 'statMult')}`;
 }
 
 /* -------------------------------------------- */
