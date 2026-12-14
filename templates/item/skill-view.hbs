@@ -24,7 +24,23 @@
     </div>
   </header>
 
+  {{#if variants.length}}
+    {{!-- Its variants: the sections below show the one picked. --}}
+    <nav class="dl-sv-variants" aria-label="{{localize 'DOGMALITER.SkillVariants.Variants'}}">
+      <span class="dl-label"><i class="fa-solid fa-code-branch" inert></i> {{localize 'DOGMALITER.SkillVariants.Variants'}}</span>
+      {{#each variants as |v|}}
+        <button type="button" class="dl-sv-variant {{#if v.current}}is-current{{/if}} {{#if v.blocked}}is-blocked{{/if}}" data-action="variant" data-variant="{{v.id}}"
+                aria-pressed="{{#if v.current}}true{{else}}false{{/if}}" {{#if v.blocked}}data-tooltip="{{localize 'DOGMALITER.SkillVariants.BlockedNow'}}"{{/if}}>
+          <img src="{{v.img}}" alt=""/> <span>{{v.name}}</span>
+        </button>
+      {{/each}}
+    </nav>
+  {{/if}}
+
   <div class="dl-sv-scroll">
+    {{#if variant.description}}
+      <p class="dl-sv-variant-text"><i class="fa-solid fa-code-branch" inert></i> {{variant.description}}</p>
+    {{/if}}
     {{#if status}}
       <div class="dl-sv-status is-{{status.kind}}">
         <i class="{{status.icon}}" inert></i>
@@ -98,7 +114,7 @@
       <span class="dl-grow"></span>
       {{#if canUse}}
         <button type="button" class="dl-button" data-action="use" {{#unless usable}}disabled{{/unless}}>
-          <i class="fa-solid fa-bolt" inert></i> {{localize 'DOGMALITER.Skills.Use'}}
+          <i class="fa-solid fa-bolt" inert></i> {{#if variant}}{{localize 'DOGMALITER.SkillVariants.UseThis' name=variant.name}}{{else}}{{localize 'DOGMALITER.Skills.Use'}}{{/if}}
         </button>
       {{/if}}
     </footer>

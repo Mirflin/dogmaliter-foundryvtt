@@ -343,13 +343,15 @@ async function render() {
         ...state.conditions.filter((c) => !c.met).map((c) => (c.detail ? `${c.label} (${c.detail})` : c.label)),
         ...(state.targets && !state.targets.ok ? [state.targets.label] : []),
       ].join(', ');
-      const tooltip = [
-        cost ? `${nameWithLevel(item)} — ${cost}` : nameWithLevel(item),
-        statLabel(item),
-        outcomes,
-        blocked ? `⛔ ${blocked}` : '',
-      ].filter(Boolean).join(' · ');
-      return { id: item.id, name: item.name, img: item.img, cooldown: state.cooldown, canUse: state.canUse, tooltip, hidden: hiddenInBar(item) };
+      // With variants: each one by name (⛔ the ones that can't be used now); the click asks which.
+      const variants = state.variants
+        ? `${game.i18n.localize('DOGMALITER.SkillVariants.Variants')}: ${state.variants.map((v) => (v.canUse ? v.variant.name : `⛔ ${v.variant.name}`)).join(', ')}`
+        : '';
+      const tooltip = (variants
+        ? [nameWithLevel(item), variants]
+        : [cost ? `${nameWithLevel(item)} — ${cost}` : nameWithLevel(item), statLabel(item), outcomes, blocked ? `⛔ ${blocked}` : '']
+      ).filter(Boolean).join(' · ');
+      return { id: item.id, name: item.name, img: item.img, cooldown: state.cooldown, canUse: state.canUse, tooltip, hidden: hiddenInBar(item), variants: !!state.variants };
     });
   // Shown for any selected actor, with no skills too: the panel keeps its place and size.
   await draw(PANELS.skills, actor && panelOn(PANELS.skills) ? { ...base, skills, arranging } : null);

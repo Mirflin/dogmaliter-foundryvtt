@@ -357,6 +357,9 @@ for (const rule of CRITS) {
 
 // ---------------- Сообщение в чат ----------------
 
+// data-dl-line — метка строки: Панель мастера → Макросы → «Строки в чате»
+// может скрыть её (отдельно для игроков и НПС). Без метки строка видна всегда.
+
 const DISTANCE_TEXT = { miss: 'Не попал', near: 'Ближняя дистанция', mid: 'Средняя дистанция' };
 const DISTANCE_COLOR = { miss: 'color: red;', near: 'color: darkblue;', mid: 'color: darkgreen;' };
 
@@ -375,20 +378,20 @@ const separator = (label = '') => `<div class="dl-roll-sep">${label ? `<span>${l
 // Один бросок: дистанция, крит, формула и результат, кубик.
 const throwHtml = (t, index) => `
   ${throwCount > 1 ? separator(`Бросок ${index + 1}${t === best ? ' (лучший)' : ''}`) : ''}
-  ${attack ? `<p><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
-  ${t.critRules.map((rule) => `<p><strong>${escape(rule.name)}: </strong><strong style="color: green;">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
+  ${attack ? `<p data-dl-line="statRoll.distance"><strong>Дистанция:</strong> <span style="${DISTANCE_COLOR[t.distance]}">${DISTANCE_TEXT[t.distance]}</span></p>` : ''}
+  ${t.critRules.map((rule) => `<p data-dl-line="statRoll.crit"><strong>${escape(rule.name)}: </strong><strong style="color: green;">${escape(rule.label || 'КРИТ')}</strong></p>`).join('')}
   <div class="dice-result">
-    <div class="dice-formula">${formulaHtml(t)}</div>
+    <div class="dice-formula" data-dl-line="statRoll.formula">${formulaHtml(t)}</div>
     <h4 class="dice-total"><span style="${dieColor(t)}">${t.result}</span></h4>
   </div>
-  <p><strong>Выпавший кубик характеристики:</strong> ${t.die}</p>`;
+  <p data-dl-line="statRoll.die"><strong>Выпавший кубик характеристики:</strong> ${t.die}</p>`;
 
 const attackLines = attack
   ? `
-    <p><strong>Атака:</strong> ${escape(attack.name)}</p>
-    <p><strong>Мультипликатор атаки:</strong> ${choice.attackMultiplier}</p>
-    ${throwCount > 1 ? '<p><strong>Преимущество:</strong> два броска</p>' : ''}
-    ${attackCharge.limited ? `<p><strong>Заряды атаки:</strong> ${chargesLeft} / ${attackCharge.max}${chargeNote}</p>` : ''}`
+    <p data-dl-line="statRoll.attack"><strong>Атака:</strong> ${escape(attack.name)}</p>
+    <p data-dl-line="statRoll.attackMult"><strong>Мультипликатор атаки:</strong> ${choice.attackMultiplier}</p>
+    ${throwCount > 1 ? '<p data-dl-line="statRoll.advantage"><strong>Преимущество:</strong> два броска</p>' : ''}
+    ${attackCharge.limited ? `<p data-dl-line="statRoll.attackCharges"><strong>Заряды атаки:</strong> ${chargesLeft} / ${attackCharge.max}${chargeNote}</p>` : ''}`
   : '';
 
 await ChatMessage.create({
@@ -399,9 +402,9 @@ await ChatMessage.create({
       ${attackLines}
       ${throws.map(throwHtml).join('')}
       ${throwCount > 1 ? separator() : ''}
-      <p><strong>Характеристика:</strong> ${escape(ability.name)} (${statValue})</p>
-      <p><strong>Мультипликатор характеристики:</strong> ${choice.multiplier}</p>
-      ${FORMULAS.length > 1 ? `<p><strong>Формула:</strong> ${escape(formula.name)}</p>` : ''}
+      <p data-dl-line="statRoll.stat"><strong>Характеристика:</strong> ${escape(ability.name)} (${statValue})</p>
+      <p data-dl-line="statRoll.mult"><strong>Мультипликатор характеристики:</strong> ${choice.multiplier}</p>
+      ${FORMULAS.length > 1 ? `<p data-dl-line="statRoll.formulaName"><strong>Формула:</strong> ${escape(formula.name)}</p>` : ''}
     </div>`,
 });
 

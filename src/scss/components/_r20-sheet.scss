@@ -1193,6 +1193,11 @@ $r20-danger: #e06b72;
   color: #8fd19e;
 }
 
+// A skill's variants (module/rules/skill-variants.mjs).
+.r20-chip--variants {
+  color: #e3c56b;
+}
+
 /* Skill effects (module/rules/outcomes.mjs): above the skills, and an
    attribute's bonus beside its field. */
 

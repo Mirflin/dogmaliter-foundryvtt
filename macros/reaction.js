@@ -139,8 +139,11 @@ else if (die <= 1) dieColor = 'color: red;';
 
 // ---------------- Сообщение в чат ----------------
 
+// data-dl-line — метка строки: Панель мастера → Макросы → «Строки в чате»
+// может скрыть её (отдельно для игроков и НПС). Без метки строка видна всегда.
+
 const left = picked.charge.limited
-  ? `<p><strong>Заряды (${escape(picked.label)}):</strong> ${charges.get(actor, picked.key).value} / ${picked.charge.max}${charges.inCombat(actor) ? '' : ' (вне боя — заряд не тратится)'}</p>`
+  ? `<p data-dl-line="reaction.charges"><strong>Заряды (${escape(picked.label)}):</strong> ${charges.get(actor, picked.key).value} / ${picked.charge.max}${charges.inCombat(actor) ? '' : ' (вне боя — заряд не тратится)'}</p>`
   : '';
 
 await ChatMessage.create({
@@ -149,13 +152,13 @@ await ChatMessage.create({
     <div class="dice-roll">
       <h3>${escape(picked.label)} — ${escape(actor.name)}</h3>
       <div class="dice-result">
-        <div class="dice-formula">
+        <div class="dice-formula" data-dl-line="reaction.formula">
           ${escape(picked.die)}: <span style="${dieColor}"> ${die} </span> + ${choice.multiplier}
         </div>
         <h4 class="dice-total"><span style="${dieColor}">${result}</span></h4>
       </div>
-      <p><strong>Выпавший кубик (${escape(picked.die)}):</strong> ${die}</p>
-      <p><strong>Мультипликатор:</strong> ${choice.multiplier}</p>
+      <p data-dl-line="reaction.die"><strong>Выпавший кубик (${escape(picked.die)}):</strong> ${die}</p>
+      <p data-dl-line="reaction.mult"><strong>Мультипликатор:</strong> ${choice.multiplier}</p>
       ${left}
     </div>`,
 });

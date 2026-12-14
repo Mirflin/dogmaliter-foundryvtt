@@ -57,6 +57,7 @@ import { attributeTooltip, resourceTooltip, valueShares } from '../rules/stat-br
 import { effectInfo, outcomeChips, removeEffect, skillEffects } from '../rules/outcomes.mjs';
 import { passiveLabels } from '../rules/passives.mjs';
 import { copyLevel, levelChoices, setLevel } from '../rules/skill-levels.mjs';
+import { hasVariants, variantViews, viewVariant } from '../rules/skill-variants.mjs';
 import { aimLabel } from '../rules/aim.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
 
@@ -163,6 +164,8 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
           outcomes: outcomeChips(item),
           passives: passiveLabels(item),
           ...checkSkill(actor, item),
+          // With variants: their names (the chips above are the first one's); Use asks which.
+          variantList: isActive(item) && hasVariants(item) ? variantViews(item).map((view) => viewVariant(view).name).join(' / ') : '',
           description: await TextEditorImpl.enrichHTML(item.system.description ?? '', { relativeTo: item }),
         }))
     );

@@ -53,6 +53,7 @@ import { blankBinding, getBindings, runBinding, setBindings } from '../audio/tri
 import { FOOTSTEPS, footstepBehaviors } from '../audio/footsteps.mjs';
 import { SYSTEM_MACROS, ensureSystemMacro, isSystemMacro, macroState, resetSystemMacro, systemMacro } from '../rolls/system-macros.mjs';
 import * as statRoll from '../rolls/stat-roll-config.mjs';
+import * as chatLines from '../rolls/chat-lines.mjs';
 import { HOTKEY_GROUPS, bindingConflicts, bindingLabel, hotkeyBindings, setHotkey } from '../helpers/hotkeys.mjs';
 import { playersFirst } from '../helpers/players-first.mjs';
 import * as talents from '../rules/talents.mjs';
@@ -189,6 +190,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       statRollAdd: DogmaLiterGmPanel.#onStatRollAdd,
       statRollForget: DogmaLiterGmPanel.#onStatRollForget,
       statRollReset: DogmaLiterGmPanel.#onStatRollReset,
+      chatLinesCard: DogmaLiterGmPanel.#onChatLinesCard,
       statRollItemAdd: DogmaLiterGmPanel.#onStatRollItemAdd,
       statRollItemCopy: DogmaLiterGmPanel.#onStatRollItemCopy,
       statRollItemDelete: DogmaLiterGmPanel.#onStatRollItemDelete,
@@ -608,6 +610,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         ...Object.fromEntries(Object.entries(CONFIG.DOGMALITER.attributeGroups).map(([key, group]) => [key, group.label])),
       },
       statRoll: this.#statRollContext(),
+      chatLines: chatLines.chatLinesContext(),
     };
   }
 
@@ -970,6 +973,8 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       case 'statRollKind':
       case 'statRollItem':
         return this.#saveStatRoll(input);
+      case 'chatLine':
+        return chatLines.setLineShown(input.dataset.group, input.dataset.line, input.checked);
       case 'groupName':
         return groups.renameGroup(input.closest('[data-group-id]')?.dataset.groupId, input.value);
       case 'groupAdd': {
@@ -1374,6 +1379,11 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       content: `<p>${game.i18n.localize('DOGMALITER.StatRoll.ResetConfirm')}</p>`,
     });
     if (confirmed) await statRoll.resetStatRollConfig();
+  }
+
+  /** A whole card's lines on or off for one group (data-card, data-group, data-shown). */
+  static #onChatLinesCard(event, target) {
+    return chatLines.setCardShown(target.dataset.group, target.dataset.card, target.dataset.shown === 'true');
   }
 
   /* -------------------------------------------- */

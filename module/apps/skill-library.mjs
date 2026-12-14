@@ -17,11 +17,12 @@
  * The window redraws itself when the compendium's skills or folders change.
  */
 
-import { allSkills, conditionLabels, cooldownLabel, costLabel, costs, ensurePack, giveSkill, kindOf, pack, requirementLabel, requirements, rollLabel, statLabel, targetsLabel } from '../rules/skills.mjs';
+import { allSkills, conditionLabels, cooldownLabel, costLabel, costs, ensurePack, findCopy, giveSkill, kindOf, pack, requirementLabel, requirements, rollLabel, statLabel, targetsLabel } from '../rules/skills.mjs';
 import { htmlToText, openSkillEditor } from './skill-editor.mjs';
 import { outcomeChips } from '../rules/outcomes.mjs';
 import { passiveLabels } from '../rules/passives.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
+import { copyLevel, levelChoices, setLevel } from '../rules/skill-levels.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -273,7 +274,12 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
     if (confirmed) await item.delete();
   }
 
-  /** Give a skill to an actor picked in a dialog - players' characters first. */
+  /**
+   * Give a skill to an actor picked in a dialog - players' characters first,
+   * each saying if they have it already (and at which level). A skill with
+   * levels: the level to give is picked there too; one who has the skill
+   * already is set to that level instead.
+   */
   static async #onGive(event, target) {
     const item = await fromUuidImpl(target.closest('[data-skill-uuid]')?.dataset.skillUuid);
     if (!item) return;
@@ -282,20 +288,54 @@ export class DogmaLiterSkillLibrary extends HandlebarsApplicationMixin(Applicati
       .map((actor) => ({ actor, owners: owners(actor) }))
       .sort((a, b) => (b.owners.length > 0) - (a.owners.length > 0) || a.actor.name.localeCompare(b.actor.name));
     if (!actors.length) return ui.notifications.warn(game.i18n.localize('DOGMALITER.Skills.NoActors'));
+    const levels = levelChoices(item);
+    const withLevels = levels.length > 1;
+    const short = (name) => game.i18n.format('DOGMALITER.SkillLevels.Short', { level: name });
+    const has = (actor) => {
+      const copy = findCopy(actor, item);
+      if (!copy) return '';
+      const level = copyLevel(copy);
+      return level ? game.i18n.format('DOGMALITER.Skills.HasAt', { level: short(level.name) }) : game.i18n.localize('DOGMALITER.Skills.HasIt');
+    };
     const options = actors
-      .map(({ actor, owners: names }) => `<option value="${actor.id}">${escape(actor.name)}${names.length ? ` — ${escape(names.join(', '))}` : ''}</option>`)
+      .map(({ actor, owners: names }) => {
+        const owned = has(actor);
+        return `<option value="${actor.id}">${escape(actor.name)}${names.length ? ` — ${escape(names.join(', '))}` : ''}${owned ? ` (${escape(owned)})` : ''}</option>`;
+      })
       .join('');
-    const actorId = await dialogs.wait({
+    const levelField = withLevels
+      ? `<div class="form-group"><label>${escape(game.i18n.localize('DOGMALITER.SkillLevels.Level'))}</label><select name="level">${levels
+          .map((level) => `<option value="${escape(level.id)}">${escape(short(level.name))}${level.passive ? ` (${escape(game.i18n.localize('DOGMALITER.SkillLevels.PassiveMark'))})` : ''}</option>`)
+          .join('')}</select><p class="hint">${escape(game.i18n.localize('DOGMALITER.Skills.GiveLevelHint'))}</p></div>`
+      : '';
+    const answer = await dialogs.wait({
       window: { title: game.i18n.format('DOGMALITER.Skills.GiveTitle', { name: item.name }), icon: 'fa-solid fa-hand-holding' },
-      content: `<div class="form-group"><label>${escape(game.i18n.localize('DOGMALITER.Skills.GiveTo'))}</label><select name="actor">${options}</select></div>`,
+      content: `<div class="form-group"><label>${escape(game.i18n.localize('DOGMALITER.Skills.GiveTo'))}</label><select name="actor">${options}</select></div>${levelField}`,
       buttons: [
-        { action: 'give', label: 'DOGMALITER.Skills.Give', icon: 'fa-solid fa-hand-holding', default: true, callback: (e, button) => button.form.elements.actor.value },
+        {
+          action: 'give',
+          label: 'DOGMALITER.Skills.Give',
+          icon: 'fa-solid fa-hand-holding',
+          default: true,
+          callback: (e, button) => ({ actorId: button.form.elements.actor.value, level: button.form.elements.level?.value ?? null }),
+        },
         { action: 'cancel', label: 'DOGMALITER.Skills.Cancel', icon: 'fa-solid fa-xmark' },
       ],
       rejectClose: false,
     });
-    const actor = game.actors.get(actorId);
-    if (actor) await giveSkill(actor, item);
+    const actor = game.actors.get(answer?.actorId);
+    if (!actor) return;
+    const copy = findCopy(actor, item);
+    // Has it already: a skill with levels goes to the level picked.
+    if (copy && withLevels && answer.level) {
+      if ((copyLevel(copy)?.id ?? levels[0].id) === answer.level) {
+        return ui.notifications.warn(game.i18n.format('DOGMALITER.Skills.AlreadyHas', { actor: actor.name, name: item.name }));
+      }
+      await setLevel(copy, answer.level);
+      const name = levels.find((level) => level.id === answer.level)?.name ?? '';
+      return ui.notifications.info(game.i18n.format('DOGMALITER.Skills.LevelSet', { actor: actor.name, name: item.name, level: short(name) }));
+    }
+    await giveSkill(actor, item, { level: answer.level });
   }
 }
 
