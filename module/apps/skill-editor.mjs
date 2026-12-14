@@ -40,9 +40,10 @@ import { playSound } from '../audio/triggers.mjs';
 import { conditionLabel, effectNames, findStatus, outcomeLabel, statusList, usesTargets } from '../rules/outcomes.mjs';
 import { cleanPassives, passiveLabel } from '../rules/passives.mjs';
 import { LEVEL_FIELDS, levelName } from '../rules/skill-levels.mjs';
-import { AIM_COLOR, AIM_DEFAULTS, aimLabel, cleanAim, flies, hasArea } from '../rules/aim.mjs';
+import { AIM_COLOR, AIM_DEFAULTS, SECTOR_DEFAULTS, aimLabel, cleanAim, flies, hasArea, isSector, moves } from '../rules/aim.mjs';
 import { FX_BURSTS, FX_HEADS, FX_TRAILS, cleanFx, presetFx } from '../rules/fx.mjs';
 import { FxPreview } from '../canvas/skill-fx.mjs';
+import { AimPreview } from '../canvas/aim-preview.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -139,6 +140,17 @@ const blankOutcome = (outcome = {}) => ({
   showStacks: outcome.showStacks !== false,
   extend: outcome.extend in CONFIG.DOGMALITER.stackExtend ? outcome.extend : 'reset',
 });
+
+/**
+ * The little picture of a cone's or a swing's angle: an SVG path of a sector
+ * pointing right, in a 32 x 32 box (360°: the whole circle).
+ */
+function anglePath(degrees) {
+  const angle = (Math.clamp(Number(degrees) || 0, 10, 360) * Math.PI) / 180;
+  if (angle >= Math.PI * 2 - 0.001) return 'M3,16 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z';
+  const point = (a) => `${(16 + 13 * Math.cos(a)).toFixed(2)},${(16 + 13 * Math.sin(a)).toFixed(2)}`;
+  return `M16,16 L${point(-angle / 2)} A13,13 0 ${angle > Math.PI ? 1 : 0},1 ${point(angle / 2)} Z`;
+}
 
 /** A condition row. */
 const blankCondition = (condition = {}) => ({
@@ -440,8 +452,9 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     } else if (draft.passives.length) {
       found.passives.notes.push(t('DOGMALITER.SkillEditor.ActiveIgnoresPassives'));
     }
-    // Aimed: whoever it hits only matters through outcomes or conditions on targets.
-    if (draft.aim.mode !== 'target') {
+    // Aimed: whoever it hits only matters through outcomes or conditions on targets
+    // (a skill that moves the user does something even so).
+    if (draft.aim.mode !== 'target' && !moves(draft.aim)) {
       const onTargets = draft.outcomes.some((outcome) => outcome.target === 'targets' || outcome.target === 'both') ||
         draft.conditions.some((condition) => condition.who === 'targets' && condition.effect.trim());
       if (!onTargets) found.aim.notes.push(t('DOGMALITER.Aim.NothingOnTargets'));
@@ -543,6 +556,17 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
           aimed: draft.aim.mode !== 'target',
           area: hasArea(draft.aim),
           flies: flies(draft.aim),
+          sector: isSector(draft.aim),
+          cone: draft.aim.mode === 'cone',
+          slash: draft.aim.mode === 'slash',
+          sized: hasArea(draft.aim) || isSector(draft.aim),
+          minds: flies(draft.aim) || isSector(draft.aim),
+          sizeHint: isSector(draft.aim) ? 'DOGMALITER.Aim.LengthHint' : 'DOGMALITER.Aim.RadiusHint',
+          sizeLabel: { cone: 'DOGMALITER.Aim.Length', slash: 'DOGMALITER.Aim.Reach' }[draft.aim.mode] ?? 'DOGMALITER.Aim.Radius',
+          // How far the size's slider goes (the number may go further).
+          sizeMax: { cone: 20, slash: 6 }[draft.aim.mode] ?? 10,
+          anglePath: anglePath(draft.aim.angle),
+          wallsLabel: isSector(draft.aim) ? 'DOGMALITER.Aim.WallsSector' : 'DOGMALITER.Aim.Walls',
           projectile: draft.aim.mode === 'projectile',
           point: draft.aim.mode === 'point',
           shownColor: draft.aim.color || AIM_COLOR,
@@ -680,6 +704,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
   /** @override - the Look section's preview goes into its place after each redraw. */
   _onRender(context, options) {
     super._onRender?.(context, options);
+    this.#mountAimPreview();
     const stage = this.element.querySelector('[data-fx-stage]');
     if (!stage) {
       this.#fxPreview?.stop();
@@ -694,11 +719,37 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     }
   }
 
+  /** The Aiming section's preview: the aim on a little board, following a cursor of its own. */
+  #aimPreview = null;
+
+  #mountAimPreview() {
+    const stage = this.element.querySelector('[data-aim-stage]');
+    if (!stage) {
+      this.#aimPreview?.stop();
+      return;
+    }
+    try {
+      this.#aimPreview ??= new AimPreview();
+      this.#aimPreview.mount(stage);
+      this.#showAim();
+    } catch (error) {
+      console.warn('DogmaLiter | aim preview', error);
+    }
+  }
+
+  /** The draft's aim (and look, and max targets) into the aim preview. */
+  #showAim() {
+    if (!this.#aimPreview || this.#section !== 'aim' || this.#draft.aim.mode === 'target') return;
+    this.#aimPreview.show(this.#draft.aim, cleanFx(this.#draft.fx, true), this.#draft.maxTargets);
+  }
+
   /** @override */
   _onClose(options) {
     super._onClose?.(options);
     this.#fxPreview?.destroy();
     this.#fxPreview = null;
+    this.#aimPreview?.destroy();
+    this.#aimPreview = null;
   }
 
   /** @override - the draft follows its fields as they are typed in. */
@@ -709,8 +760,13 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       // A field just replaced by a redraw still sends its "change": not the draft's any more.
       if (!path || !this.element.contains(event.target)) return;
       const { type } = event.target;
-      const value = type === 'checkbox' ? event.target.checked : type === 'number' ? Number(event.target.value) || 0 : event.target.value;
+      const value = type === 'checkbox' ? event.target.checked : type === 'number' || type === 'range' ? Number(event.target.value) || 0 : event.target.value;
       foundry.utils.setProperty(this.#draft, path, value);
+      // A slider and its number: the other one follows.
+      if (type === 'number' || type === 'range') {
+        for (const twin of this.element.querySelectorAll(`[data-draft="${path}"]`)) if (twin !== event.target) twin.value = event.target.value;
+      }
+      if (path === 'aim.angle') this.element.querySelector('[data-angle-dial]')?.setAttribute('d', anglePath(value));
       // A look changed by hand is the skill's own now; the preview plays it again.
       if (path.startsWith('fx.') || path.startsWith('aim.')) {
         if (path.startsWith('fx.') && this.#draft.fx.preset !== 'none' && this.#draft.fx.preset !== 'custom') {
@@ -719,6 +775,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
           this.element.querySelector('.dl-se-fx-custom')?.classList.add('is-on');
         }
         this.#replayFx();
+        this.#showAim();
       }
       // A level's name: its button follows.
       const named = /^levels\.(\d+)\.name$/.exec(path);
@@ -807,7 +864,10 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
 
   /** How the skill finds its targets (data-mode): the targeted tokens, a projectile, an area. */
   static #onAimMode(event, target) {
+    const before = this.#draft.aim.mode;
     this.#draft.aim.mode = target.dataset.mode in CONFIG.DOGMALITER.aimModes ? target.dataset.mode : 'target';
+    // A cone or a swing starts at its own length / reach and angle.
+    if (this.#draft.aim.mode !== before && SECTOR_DEFAULTS[this.#draft.aim.mode]) Object.assign(this.#draft.aim, SECTOR_DEFAULTS[this.#draft.aim.mode]);
     // Aimed with no look yet: the default one, so the flight is seen.
     if (this.#draft.aim.mode !== 'target' && this.#draft.fx.preset === 'none') this.#draft.fx = presetFx('default');
     this.#redraw();

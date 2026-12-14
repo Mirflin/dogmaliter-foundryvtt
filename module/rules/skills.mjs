@@ -76,7 +76,7 @@ import { note as logNote } from './action-log.mjs';
 import { applyOutcomes, canApply, checkConditions, conditionLabel, conditions, consumeConditions, maxTargets, meetsTargetConditions, targetActors, usesTargets } from './outcomes.mjs';
 import { isAimed } from './aim.mjs';
 import { aimSkill, casterToken } from '../canvas/skill-aim.mjs';
-import { playSkillFx, skillFxData } from '../canvas/skill-fx.mjs';
+import { flightDuration, playSkillFx, skillFxData } from '../canvas/skill-fx.mjs';
 import { fxOf } from './fx.mjs';
 import { inRussian } from '../helpers/chat-language.mjs';
 import { passiveBonus } from './passives.mjs';
@@ -491,6 +491,8 @@ export async function useSkill(actor, item) {
   } catch (error) {
     console.warn('DogmaLiter | skill fx', error);
   }
+  // A skill that moves the user: their token blinks to where it lands, as the flight gets there.
+  if (shot?.landing) blinkCaster(shot, fxOf(item), item);
   // The effects the conditions use up, then the outcomes (in combat only). Their lines are in the card's language.
   const consumedLines = await consumeConditions(actor, item, { text: inRussian, targets });
   const outcomeLines = await applyOutcomes(actor, item, { text: inRussian, targets });
@@ -510,6 +512,12 @@ export async function useSkill(actor, item) {
     ? line(t('DOGMALITER.SkillCard.Hit'), targetTokens.length ? chips(targetTokens) : escape(t('DOGMALITER.SkillCard.Miss')))
     : '';
   const unfitLine = unfitTokens.length ? line(t('DOGMALITER.SkillCard.Unfit'), chips(unfitTokens)) : '';
+  // Where the user went (their token, to find it there), or that there was nowhere to go.
+  const moveLine = !shot?.moves
+    ? ''
+    : shot.landing
+      ? line(t('DOGMALITER.SkillCard.Moved'), `${tokenChip(shot.caster, escape, t)} ${escape(t('DOGMALITER.SkillCard.MovedCells', { cells: shot.landing.cells }))}`)
+      : line(t('DOGMALITER.SkillCard.Moved'), escape(t('DOGMALITER.SkillCard.MovedNowhere')));
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
     // The rolls go along too: dice sound, and 3D dice where a module shows them.
@@ -519,7 +527,7 @@ export async function useSkill(actor, item) {
         <h3><img src="${escape(item.img)}" alt=""/> ${escape(inRussian(() => nameWithLevel(item)))} — ${escape(actor.name)}</h3>
         ${tags.length ? line(t('DOGMALITER.SkillCard.Tags'), tags.map(escape).join(', ')) : ''}
         ${paidLabels.length ? line(t('DOGMALITER.SkillCard.Paid'), paidLabels.map(escape).join(', ')) : ''}
-        ${targetLine}${hitLine}${unfitLine}
+        ${targetLine}${hitLine}${unfitLine}${moveLine}
         ${roll ? skillRollCard(roll, formula, multiplier, escape, t, line) : ''}
         ${roll && rollBonus.amount ? line(t('DOGMALITER.SkillCard.PassiveBonus'), passiveNote(rollBonus, escape)) : ''}
         ${roll && statCheck ? ROLL_SEPARATOR : ''}
@@ -609,6 +617,34 @@ function registerTokenChips() {
 }
 
 /** Make the tokens the user's targets (an aimed skill's hits): everyone sees who was hit. */
+/**
+ * Blink the user's token to where the shot lands it (module/canvas/skill-aim.mjs):
+ * when the flight gets to its end (at once without a look), through walls and
+ * at no cost - the aim has already found a free place it may reach.
+ */
+function blinkCaster(shot, fx, item) {
+  const tokenDoc = shot.caster?.document;
+  const to = shot.landing;
+  if (!tokenDoc || !to) return;
+  const end = shot.center ?? shot.end;
+  const delay = fx?.preset && fx.preset !== 'none' ? flightDuration(fx, Math.hypot(end.x - shot.origin.x, end.y - shot.origin.y), canvas.grid.size) : 0;
+  const failed = (error) => {
+    if (error) console.warn('DogmaLiter | blink', error);
+    ui.notifications.warn(game.i18n.format('DOGMALITER.Aim.MoveFailed', { name: item.name }));
+  };
+  setTimeout(async () => {
+    try {
+      const done = await tokenDoc.move(
+        { x: to.x, y: to.y, action: 'blink', snapped: true },
+        { constrainOptions: { ignoreWalls: true, ignoreCost: true } },
+      );
+      if (done === false) failed();
+    } catch (error) {
+      failed(error);
+    }
+  }, delay);
+}
+
 function setTargets(tokens) {
   const ids = tokens.map((token) => token.id);
   try {

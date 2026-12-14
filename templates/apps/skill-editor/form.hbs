@@ -459,27 +459,80 @@
         {{/each}}
       </div>
       {{#if draft.aim.aimed}}
+        {{!-- The aim as the player sees it, on a little board: it follows a cursor of its own and goes at each stop. --}}
+        <div class="dl-se-fx-stage dl-se-aim-stage" data-aim-stage></div>
+        <p class="dl-hint dl-se-aim-legend">
+          <span class="dl-se-aim-dot is-self"></span> {{localize 'DOGMALITER.Aim.LegendSelf'}}
+          <span class="dl-se-aim-dot is-enemy"></span> {{localize 'DOGMALITER.Aim.LegendEnemy'}}
+          <span class="dl-se-aim-dot is-ally"></span> {{localize 'DOGMALITER.Aim.LegendAlly'}}
+        </p>
         <div class="dl-skill-block dl-se-aim-fields">
           {{#if draft.aim.flies}}
-            <label class="dl-skill-line">
+            {{!-- Sizes: a slider and its number, kept the same as either moves (the number may go past the slider's end). --}}
+            <div class="dl-skill-line dl-se-slider">
               <span class="dl-se-aim-label"><i class="fa-solid fa-ruler" inert></i> {{localize 'DOGMALITER.Aim.Range'}}</span>
-              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.range" value="{{draft.aim.range}}"/>
-              <span class="dl-hint">{{localize 'DOGMALITER.Aim.RangeHint'}}</span>
-            </label>
+              <input type="range" class="dl-se-slider-range" min="0" max="30" step="0.5" data-draft="aim.range" value="{{draft.aim.range}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Range'}}"/>
+              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.range" value="{{draft.aim.range}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Range'}}"/>
+              <span class="dl-se-slider-unit">{{localize 'DOGMALITER.Aim.Cells'}}</span>
+              <span class="dl-hint dl-se-slider-hint">{{localize 'DOGMALITER.Aim.RangeHint'}}</span>
+            </div>
           {{/if}}
-          {{#if draft.aim.area}}
-            <label class="dl-skill-line">
-              <span class="dl-se-aim-label"><i class="fa-solid fa-circle-dot" inert></i> {{localize 'DOGMALITER.Aim.Radius'}}</span>
-              <input type="number" class="dl-skill-number" min="0.5" step="0.5" data-draft="aim.radius" value="{{draft.aim.radius}}"/>
-              <span class="dl-hint">{{localize 'DOGMALITER.Aim.RadiusHint'}}</span>
-            </label>
+          {{#if draft.aim.sized}}
+            {{!-- An area's radius; a cone's length; a swing's reach. --}}
+            <div class="dl-skill-line dl-se-slider">
+              {{#if draft.aim.cone}}
+                <span class="dl-se-aim-label"><i class="fa-solid fa-ruler" inert></i> {{localize 'DOGMALITER.Aim.Length'}}</span>
+              {{else if draft.aim.slash}}
+                <span class="dl-se-aim-label"><i class="fa-solid fa-hand-back-fist" inert></i> {{localize 'DOGMALITER.Aim.Reach'}}</span>
+              {{else}}
+                <span class="dl-se-aim-label"><i class="fa-solid fa-circle-dot" inert></i> {{localize 'DOGMALITER.Aim.Radius'}}</span>
+              {{/if}}
+              <input type="range" class="dl-se-slider-range" min="0.5" max="{{draft.aim.sizeMax}}" step="0.5" data-draft="aim.radius" value="{{draft.aim.radius}}"
+                     aria-label="{{localize draft.aim.sizeLabel}}"/>
+              <input type="number" class="dl-skill-number" min="0.5" step="0.5" data-draft="aim.radius" value="{{draft.aim.radius}}"
+                     aria-label="{{localize draft.aim.sizeLabel}}"/>
+              <span class="dl-se-slider-unit">{{localize 'DOGMALITER.Aim.Cells'}}</span>
+              <span class="dl-hint dl-se-slider-hint">{{localize draft.aim.sizeHint}}</span>
+            </div>
+          {{/if}}
+          {{#if draft.aim.sector}}
+            {{!-- The angle, with a little picture of the sector that follows it. --}}
+            <div class="dl-skill-line dl-se-slider">
+              <span class="dl-se-aim-label"><i class="fa-solid fa-angle-left" inert></i> {{localize 'DOGMALITER.Aim.Angle'}}</span>
+              <input type="range" class="dl-se-slider-range" min="10" max="360" step="5" data-draft="aim.angle" value="{{draft.aim.angle}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Angle'}}"/>
+              <input type="number" class="dl-skill-number" min="10" max="360" step="5" data-draft="aim.angle" value="{{draft.aim.angle}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Angle'}}"/>
+              <svg class="dl-se-angle-dial" viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="13"/>
+                <path data-angle-dial d="{{draft.aim.anglePath}}"/>
+              </svg>
+              <span class="dl-hint dl-se-slider-hint">{{localize 'DOGMALITER.Aim.AngleHint'}}</span>
+            </div>
+          {{/if}}
+          {{#if draft.aim.slash}}
+            <div class="dl-skill-line dl-se-slider">
+              <span class="dl-se-aim-label"><i class="fa-solid fa-bars-staggered" inert></i> {{localize 'DOGMALITER.Aim.Swings'}}</span>
+              <input type="range" class="dl-se-slider-range" min="1" max="5" step="1" data-draft="aim.swings" value="{{draft.aim.swings}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Swings'}}"/>
+              <input type="number" class="dl-skill-number" min="1" max="5" step="1" data-draft="aim.swings" value="{{draft.aim.swings}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Swings'}}"/>
+              <span class="dl-se-slider-unit">×</span>
+              <span class="dl-hint dl-se-slider-hint">{{localize 'DOGMALITER.Aim.SwingsHint'}}</span>
+            </div>
           {{/if}}
           {{#if draft.aim.projectile}}
-            <label class="dl-skill-line">
+            <div class="dl-skill-line dl-se-slider">
               <span class="dl-se-aim-label"><i class="fa-solid fa-arrows-left-right" inert></i> {{localize 'DOGMALITER.Aim.Width'}}</span>
-              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.width" value="{{draft.aim.width}}"/>
-              <span class="dl-hint">{{localize 'DOGMALITER.Aim.WidthHint'}}</span>
-            </label>
+              <input type="range" class="dl-se-slider-range" min="0" max="5" step="0.5" data-draft="aim.width" value="{{draft.aim.width}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Width'}}"/>
+              <input type="number" class="dl-skill-number" min="0" step="0.5" data-draft="aim.width" value="{{draft.aim.width}}"
+                     aria-label="{{localize 'DOGMALITER.Aim.Width'}}"/>
+              <span class="dl-se-slider-unit">{{localize 'DOGMALITER.Aim.Cells'}}</span>
+              <span class="dl-hint dl-se-slider-hint">{{localize 'DOGMALITER.Aim.WidthHint'}}</span>
+            </div>
             <label class="dl-check">
               <input type="checkbox" data-draft="aim.pierce" {{checked draft.aim.pierce}}/>
               <i class="fa-solid fa-grip-lines" inert></i> {{localize 'DOGMALITER.Aim.Pierce'}}
@@ -502,10 +555,17 @@
               {{localize 'DOGMALITER.Aim.IncludeSelf'}}
             </label>
           {{/if}}
-          {{#if draft.aim.flies}}
+          {{#if draft.aim.minds}}
             <label class="dl-check">
               <input type="checkbox" data-draft="aim.walls" {{checked draft.aim.walls}}/>
-              {{localize 'DOGMALITER.Aim.Walls'}}
+              {{localize draft.aim.wallsLabel}}
+            </label>
+          {{/if}}
+          {{#if draft.aim.flies}}
+            {{!-- Blink: the user's token goes to where the skill ends. --}}
+            <label class="dl-check" data-tooltip="{{localize 'DOGMALITER.Aim.MoveHint'}}">
+              <input type="checkbox" data-draft="aim.move" {{checked draft.aim.move}}/>
+              <i class="fa-solid fa-person-from-portal" inert></i> {{localize 'DOGMALITER.Aim.Move'}}
             </label>
           {{/if}}
           <label class="dl-skill-line">

@@ -4803,6 +4803,52 @@ input[type='text'].dl-mus-track-name {
   }
 }
 
+// A size as a slider and its number (they follow each other), its unit, the hint under them.
+.dl-se-slider {
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+
+  .dl-se-slider-range {
+    flex: 1 1 120px;
+    min-width: 100px;
+  }
+
+  .dl-se-slider-unit {
+    flex: 0 0 34px;
+    min-width: 34px;
+    color: $r20-muted;
+    font-size: 12px;
+  }
+
+  .dl-se-slider-hint {
+    flex: 1 0 100%;
+    padding-left: 118px;
+    font-size: 11px;
+  }
+}
+
+// A cone's or a swing's angle, drawn.
+.dl-se-angle-dial {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+
+  circle {
+    fill: none;
+    stroke: $r20-line;
+    stroke-width: 1.5;
+  }
+
+  path {
+    fill: $r20-cyan-soft;
+    stroke: $r20-cyan;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+}
+
 .dl-se-aim-label {
   display: inline-flex;
   align-items: center;
@@ -4833,6 +4879,43 @@ input[type='text'].dl-mus-track-name {
     max-width: 100%;
     border: 1px solid $r20-line;
     border-radius: 8px;
+  }
+}
+
+// The aim preview's legend: who is who on the little board.
+.dl-se-aim-stage {
+  margin-bottom: 4px;
+}
+
+.dl-se-aim-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.dl-se-aim-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border: 2px solid;
+  border-radius: 50%;
+
+  &.is-self {
+    border-color: #dce4e8;
+    background: #2a3338;
+  }
+
+  &.is-enemy {
+    border-color: #c8463f;
+    background: #3a1f22;
+  }
+
+  &.is-ally {
+    border-color: #4f9fd8;
+    background: #1d2c3a;
   }
 }
 

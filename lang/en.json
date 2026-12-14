@@ -1140,7 +1140,10 @@
       "ShowToken": "Show on the map",
       "TokenGone": "That token is gone.",
       "TokenElsewhere": "The token is on another scene: {scene}.",
-      "TokenUnseen": "You cannot see that token."
+      "TokenUnseen": "You cannot see that token.",
+      "Moved": "Moved",
+      "MovedCells": "{cells} cells",
+      "MovedNowhere": "nowhere - no free place"
     },
     "SkillView": {
       "Copy": "Owned by {name}",
@@ -1452,13 +1455,17 @@
         "target": "Targeted",
         "projectile": "Projectile",
         "self": "Area around self",
-        "point": "Area at a point"
+        "point": "Area at a point",
+        "cone": "Cone",
+        "slash": "Swing"
       },
       "ModeHint": {
         "target": "As always: the targets are the tokens the player targeted.",
         "projectile": "The player points at a place; it flies there from their token and hits the first token on the way.",
         "self": "Hits everyone within the radius of the user's token.",
-        "point": "The player points at a place; hits everyone within the radius around it."
+        "point": "The player points at a place; hits everyone within the radius around it.",
+        "cone": "The player points a direction - it hits everyone in a cone from the token.",
+        "slash": "Cuts in front of the token towards the cursor - it hits everyone within reach along the arc."
       },
       "Intro": "Instead of the targeted tokens a skill can find its own: using it, the player points on the map where it goes and sees who it will hit. Left click lets it go, Esc or right click gives up (nothing is spent).",
       "Range": "Range",
@@ -1494,7 +1501,28 @@
       "AffectsShort": {
         "enemies": "enemies only",
         "allies": "allies only"
-      }
+      },
+      "Move": "Move the character to the end (blink)",
+      "MoveHint": "The user's token is moved at once to where the skill ended: the end of the beam, up to the token the projectile hit, or the middle of the area - into the nearest free cell on the line. Hits count as usual. With no free place the token stays.",
+      "MoveShort": "moves the user",
+      "MoveTo": "Move: {cells} cells",
+      "MoveNowhere": "Nowhere to move",
+      "MoveFailed": "{name}: the token could not be moved.",
+      "Length": "Length",
+      "LengthHint": "cells from the token",
+      "Reach": "Reach",
+      "Angle": "Angle",
+      "AngleHint": "degrees: how wide it is (360 - all around)",
+      "Swings": "Swings",
+      "SwingsHint": "how many cuts are seen (1-5); each bursts on whoever it hits, the skill's outcomes apply once",
+      "WallsSector": "Does not reach behind walls",
+      "LengthShort": "length {cells} cells",
+      "ReachShort": "reach {cells} cells",
+      "SwingsShort": "×{count}",
+      "Cells": "cells",
+      "LegendSelf": "the user",
+      "LegendEnemy": "enemies",
+      "LegendAlly": "allies"
     },
     "Fx": {
       "Intro": "What using the skill looks like, for everyone on the scene: what flies from the token, the trail it leaves and what bursts where it lands. Pick a ready look and adjust it; the preview below plays it over and over (with the aim). An ordinary skill flies to the targeted tokens; with none, it bursts on the character.",
@@ -1510,7 +1538,8 @@
         "poison": "Poison",
         "holy": "Holy light",
         "shadow": "Shadow",
-        "heal": "Healing"
+        "heal": "Healing",
+        "blades": "Blade flurry"
       },
       "Custom": "Own",
       "Colors": "Colours",
@@ -1554,6 +1583,7 @@
         "mist": "Cloud",
         "sparkle": "Sparkles",
         "radiance": "Radiance (rays)",
+        "slashes": "Slashes",
         "none": "Nothing"
       },
       "Step": "Look: {look}"

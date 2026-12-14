@@ -13,9 +13,14 @@
  *   `FxPreview`  a small stage of its own for the editor: the user, dummies,
  *        the look played over and over
  *
- * The data: `{scene, fx, cell, flights: [{from, to}], bursts: [{x, y,
- * radius, area, flight, t}]}` - points in pixels, `cell` the grid's size; a
- * burst with `flight` waits for that flight to come `t` (0..1) of the way.
+ * The data: `{scene, fx, cell, flights: [{from, to}], sweeps: [{x, y, dir,
+ * spread, radius, kind, swings}], bursts: [{x, y, radius, area, flight,
+ * sweep, swing, t}]}` - points in pixels, `cell` the grid's size. A sweep is
+ * a cone (`kind` 'cone': a wave out to `radius`) or a swing ('slash': `swings`
+ * crescent cuts across the sector, back and forth) from (x, y) towards `dir`,
+ * `spread` radians wide. A burst with `flight` waits for that flight to come
+ * `t` (0..1) of the way; with `sweep`, for the wave to come `t` of its length
+ * (a cone) or that swing to come `t` across from its `dir - spread / 2` edge.
  *
  * Pictures: any image; a GIF plays (decoded frame by frame where the browser
  * can - Chrome, Electron, Firefox 133+; else its first frame); a video
@@ -33,6 +38,40 @@ const hex = (color) => Number.parseInt(String(color || '#ffffff').slice(1), 16);
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => 1 - (1 - t) ** 3;
 const rand = (min, max) => min + Math.random() * (max - min);
+/** `ease`'s inverse: how far through the time `ease` gets to `t`. */
+const unease = (t) => 1 - Math.cbrt(1 - Math.clamp(t, 0, 1));
+/** An angle brought into -PI..PI. */
+const turn = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+/**
+ * The outline of a sector (a cone, a swing) as polygon points: from `origin`
+ * out to `radius` across `spread` radians centred on `dir` - or, with
+ * `inner`, a band between the two radii.
+ */
+export function sectorPoints(origin, radius, dir, spread, inner = 0, steps = 0) {
+  const n = steps || Math.max(6, Math.ceil(spread / 0.12));
+  const points = [];
+  for (let i = 0; i <= n; i++) {
+    const a = dir - spread / 2 + (spread * i) / n;
+    points.push(origin.x + Math.cos(a) * radius, origin.y + Math.sin(a) * radius);
+  }
+  if (inner > 0) {
+    for (let i = n; i >= 0; i--) {
+      const a = dir - spread / 2 + (spread * i) / n;
+      points.push(origin.x + Math.cos(a) * inner, origin.y + Math.sin(a) * inner);
+    }
+  } else points.push(origin.x, origin.y);
+  return points;
+}
+
+/**
+ * How long a flight of `distance` px takes at the look's speed, in ms (a cell
+ * is 100 px at speed 1: 1.6 px/ms) - also when a user who blinks arrives.
+ */
+export function flightDuration(fx, distance, cell) {
+  const speed = 1.6 * (Number(fx?.speed) || 1) * (cell / 100);
+  return Math.clamp(distance / speed, 90, 2600);
+}
 
 /** A colour between two (numbers), `t` 0..1. */
 function mix(a, b, t) {
@@ -192,8 +231,7 @@ class FxScene {
       this.front.blendMode = PIXI.BLEND_MODES.ADD;
     }
     this.root.addChild(this.stamps, this.back, this.sprites, this.front);
-    // The flights: how long each takes, at the look's speed (a cell is 100 px at speed 1: 1.6 px/ms).
-    const speed = 1.6 * this.fx.speed * (this.cell / 100);
+    // The flights: how long each takes, at the look's speed.
     this.flights = (data.flights ?? []).map((flight) => {
       const distance = Math.hypot(flight.to.x - flight.from.x, flight.to.y - flight.from.y);
       const head = spriteOf(headAsset);
@@ -206,18 +244,24 @@ class FxScene {
         ...flight,
         distance,
         angle: Math.atan2(flight.to.y - flight.from.y, flight.to.x - flight.from.x),
-        duration: Math.clamp(distance / speed, 90, 2600),
+        duration: flightDuration(this.fx, distance, this.cell),
         head,
         stamped: 0,
         jitter: null,
         jitterAt: -1,
       };
     });
+    // The sweeps: a cone's wave takes as long as a flight of its length; a swing, a moment.
+    this.sweeps = (data.sweeps ?? []).map((sweep) => {
+      const one = sweep.kind === 'slash' ? Math.clamp(300 / (Number(this.fx.speed) || 1), 110, 700) : flightDuration(this.fx, sweep.radius, this.cell);
+      return { ...sweep, swings: Math.max(1, sweep.swings || 1), one, every: one * 0.75 };
+    });
     // The bursts: when each starts, how big, how long.
     const length = 650 * this.fx.duration * (this.fx.burst === 'mist' ? 1.8 : 1);
     this.bursts = (data.bursts ?? []).map((burst) => {
       const flight = Number.isInteger(burst.flight) ? this.flights[burst.flight] : null;
-      const at = flight ? flight.duration * Math.clamp(burst.t ?? 1, 0, 1) : 0;
+      const sweep = Number.isInteger(burst.sweep) ? this.sweeps[burst.sweep] : null;
+      const at = sweep ? this.#sweepTime(sweep, burst.t ?? 1, burst.swing ?? 0) : flight ? flight.duration * Math.clamp(burst.t ?? 1, 0, 1) : 0;
       const radius = burst.area && burst.radius ? burst.radius : this.cell * 0.55 * this.fx.burstSize;
       const sprite = spriteOf(burstAsset);
       if (sprite) {
@@ -230,7 +274,8 @@ class FxScene {
     });
     const flightsEnd = Math.max(0, ...this.flights.map((flight) => flight.duration + 350));
     const burstsEnd = Math.max(0, ...this.bursts.map((burst) => burst.at + burst.length));
-    this.end = Math.max(flightsEnd, burstsEnd) + 700;
+    const sweepsEnd = Math.max(0, ...this.sweeps.map((sweep) => (sweep.swings - 1) * sweep.every + sweep.one + 400));
+    this.end = Math.max(flightsEnd, burstsEnd, sweepsEnd) + 700;
   }
 
   /** One frame; false when it is over. */
@@ -239,6 +284,10 @@ class FxScene {
     this.back.clear();
     this.front.clear();
     for (const flight of this.flights) this.#flight(flight);
+    for (const sweep of this.sweeps) {
+      if (sweep.kind === 'slash') for (let i = 0; i < sweep.swings; i++) this.#slash(sweep, i);
+      else this.#cone(sweep);
+    }
     for (const burst of this.bursts) this.#burst(burst);
     this.#particles(ms);
     for (const sprite of this.sprites.children) if (sprite.update) sprite.update(frames);
@@ -420,6 +469,99 @@ class FxScene {
     }
   }
 
+  /* ---------- cones and swings ---------- */
+
+  /** When a sweep gets `t` of the way: a cone's wave out, a swing across (odd swings go back). */
+  #sweepTime(sweep, t, swing) {
+    if (sweep.kind !== 'slash') return sweep.one * unease(t);
+    return swing * sweep.every + sweep.one * unease(swing % 2 ? 1 - t : t);
+  }
+
+  /** A cone: a wave from the user out to its length, a bright front, then it fades. */
+  #cone(sweep) {
+    const p = Math.min(1, this.time / sweep.one);
+    const after = this.time - sweep.one;
+    const fade = after > 0 ? Math.max(0, 1 - after / 380) : 1;
+    if (fade <= 0) return;
+    const origin = { x: sweep.x, y: sweep.y };
+    const r = Math.max(2, sweep.radius * ease(p));
+    const band = Math.min(r, Math.max(this.cell * 0.25, r * 0.22));
+    const g = this.back;
+    g.beginFill(this.color, 0.16 * fade).drawPolygon(sectorPoints(origin, r, sweep.dir, sweep.spread)).endFill();
+    g.beginFill(this.color, 0.45 * fade).drawPolygon(sectorPoints(origin, r, sweep.dir, sweep.spread, r - band)).endFill();
+    // The front's bright edge.
+    const n = Math.max(6, Math.ceil(sweep.spread / 0.12));
+    g.lineStyle(Math.max(2, this.size * 0.5), this.glow, 0.9 * fade);
+    for (let i = 0; i <= n; i++) {
+      const a = sweep.dir - sweep.spread / 2 + (sweep.spread * i) / n;
+      const x = origin.x + Math.cos(a) * r;
+      const y = origin.y + Math.sin(a) * r;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.lineStyle(0);
+    // What the trail throws off, from the front as it goes.
+    if (p < 1) {
+      for (let i = 0; i < 3; i++) {
+        const a = sweep.dir + rand(-sweep.spread / 2, sweep.spread / 2);
+        this.#emitTrail({ angle: a + Math.PI }, origin.x + Math.cos(a) * r, origin.y + Math.sin(a) * r);
+      }
+    }
+  }
+
+  /** One swing: a crescent cut across the sector, thick at the blade, its tail catching up after. */
+  #slash(sweep, swing) {
+    const u = this.time - swing * sweep.every;
+    if (u < 0) return;
+    const p = Math.min(1, u / sweep.one);
+    const after = u - sweep.one;
+    const fade = after > 0 ? Math.max(0, 1 - after / 300) : 1;
+    if (fade <= 0) return;
+    const back = swing % 2 === 1;
+    // Each later swing a little askew, so the cuts cross.
+    const tilt = swing ? (back ? 1 : -1) * Math.min(0.15, sweep.spread * 0.05) : 0;
+    const a0 = sweep.dir + tilt + ((back ? 1 : -1) * sweep.spread) / 2;
+    const a1 = sweep.dir + tilt - ((back ? 1 : -1) * sweep.spread) / 2;
+    const R = sweep.radius * (1 - 0.06 * (swing % 3));
+    const head = ease(p);
+    const length = Math.min(head, 0.55);
+    const tail = head - length * (1 - (after > 0 ? Math.min(1, after / 300) : 0));
+    const { x, y } = sweep;
+    const at = (k, r) => {
+      const a = lerp(a0, a1, k);
+      return [x + Math.cos(a) * r, y + Math.sin(a) * r];
+    };
+    const g = this.back;
+    const N = 18;
+    const arc = (k0, k1, r) => Array.from({ length: N + 1 }, (_, i) => at(lerp(k0, k1, i / N), r)).flat();
+    // A soft glow under the cut.
+    g.beginFill(this.color, 0.18 * fade);
+    g.drawPolygon([...arc(tail, head, R * 1.1), ...arc(head, tail, R * 0.4)]);
+    g.endFill();
+    // The cut: thick at the blade, thin at its tail.
+    for (let i = 0; i < N; i++) {
+      const k0 = lerp(tail, head, i / N);
+      const k1 = lerp(tail, head, (i + 1) / N);
+      const w0 = i / N;
+      const w1 = (i + 1) / N;
+      g.beginFill(this.color, (0.25 + 0.55 * w1) * fade);
+      g.drawPolygon([...at(k0, R), ...at(k1, R), ...at(k1, R * (1 - 0.55 * w1)), ...at(k0, R * (1 - 0.55 * w0))]);
+      g.endFill();
+    }
+    // The blade's bright edge.
+    g.lineStyle(Math.max(2.5, this.size * 0.7), this.glow, 0.95 * fade);
+    g.moveTo(...at(tail, R));
+    for (let i = 1; i <= N; i++) g.lineTo(...at(lerp(tail, head, i / N), R));
+    g.lineStyle(0);
+    if (p < 1) {
+      const [hx, hy] = at(head, R * 0.86);
+      this.front.beginFill(this.glow, 0.9).drawCircle(hx, hy, this.size * 0.55).endFill();
+      // It moves along the arc: what the trail throws off goes the other way.
+      const along = lerp(a0, a1, head) + (a1 > a0 ? 1 : -1) * (Math.PI / 2);
+      this.#emitTrail({ angle: along }, hx, hy);
+    }
+  }
+
   /* ---------- bursts ---------- */
 
   #burst(burst) {
@@ -478,6 +620,9 @@ class FxScene {
       case 'sparkle':
         g.beginFill(this.color, 0.22 * f).drawCircle(x, y, R * (0.4 + 0.5 * ease(q))).endFill();
         break;
+      case 'slashes':
+        this.#cuts(burst, u);
+        break;
       case 'radiance': {
         const rays = 10;
         const turn = burst.turn + q * 0.6;
@@ -497,6 +642,60 @@ class FxScene {
     }
   }
 
+  /**
+   * Cuts across the one hit: blades, one after another from all sides - each
+   * drawn in a flash, a little bowed, thick in the middle with a bright core,
+   * then pulled away from its tail and gone; sparks fly off each.
+   */
+  #cuts(burst, u) {
+    const { x, y, radius: R } = burst;
+    const g = this.front;
+    const L = R * 2.3;
+    const thick = Math.max(3, R * 0.24);
+    const first = burst.cuts[0];
+    // A quick flash with the first cut.
+    const flash = (u - first.at) / (first.life * 0.6);
+    if (flash > 0 && flash < 1) g.beginFill(this.glow, 0.35 * (1 - flash)).drawCircle(x, y, R * (0.5 + 0.4 * flash)).endFill();
+    for (const cut of burst.cuts) {
+      const v = (u - cut.at) / cut.life;
+      if (v < 0 || v >= 1) continue;
+      const head = ease(Math.min(1, v / 0.22));
+      const tail = ease(Math.clamp((v - 0.18) / 0.55, 0, 1));
+      const fade = v > 0.55 ? 1 - (v - 0.55) / 0.45 : 1;
+      if (head - tail < 0.005) continue;
+      const dx = Math.cos(cut.angle);
+      const dy = Math.sin(cut.angle);
+      const point = (t) => {
+        const side = cut.offset + cut.bow * L * Math.sin(Math.PI * t);
+        return [x + dx * (t - 0.5) * L - dy * side, y + dy * (t - 0.5) * L + dx * side];
+      };
+      const blade = (width) => {
+        const M = 14;
+        const top = [];
+        const bottom = [];
+        for (let k = 0; k <= M; k++) {
+          const [cx, cy] = point(lerp(tail, head, k / M));
+          const w = (width * Math.sin((Math.PI * k) / M)) / 2;
+          top.push(cx - dy * w, cy + dx * w);
+          bottom.unshift(cx + dy * w, cy - dx * w);
+        }
+        return [...top, ...bottom];
+      };
+      g.beginFill(this.color, 0.85 * fade).drawPolygon(blade(thick)).endFill();
+      g.beginFill(this.glow, fade).drawPolygon(blade(thick * 0.38)).endFill();
+      // Sparks off the blade, once it is half drawn.
+      if (!cut.sparked && v > 0.12) {
+        cut.sparked = true;
+        const [mx, my] = point(0.5);
+        for (let i = 0; i < 7; i++) {
+          const a = cut.angle + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2) + rand(-0.6, 0.6);
+          const speed = rand(0.08, 0.28) * (R / (this.cell * 0.55));
+          this.particles.push({ x: mx + dx * rand(-0.3, 0.3) * L, y: my + dy * rand(-0.3, 0.3) * L, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, age: 0, life: rand(180, 380), size: this.size * rand(0.2, 0.35), color: Math.random() < 0.6 ? this.glow : this.color, alpha: 1, shape: 'spark', drag: 0.993 });
+        }
+      }
+    }
+  }
+
   /** What a burst throws out when it starts. */
   #burstParticles(burst) {
     const { x, y, radius: R, length } = burst;
@@ -510,6 +709,19 @@ class FxScene {
       }
     };
     switch (this.fx.burst) {
+      case 'slashes': {
+        // Five cuts from evenly spread directions, in a crossing order, one after another.
+        const n = 5;
+        burst.cuts = [0, 2, 4, 1, 3].map((k, i) => ({
+          angle: burst.turn + (k * Math.PI) / n + rand(-0.15, 0.15),
+          offset: rand(-0.22, 0.22) * R,
+          bow: rand(0.06, 0.14) * (Math.random() < 0.5 ? -1 : 1),
+          at: (i / n) * length * 0.5 + rand(0, length * 0.04),
+          life: length * 0.42,
+          sparked: false,
+        }));
+        break;
+      }
       case 'explosion':
         out(28, R / (length * 0.45), () => ({ life: rand(length * 0.4, length * 0.8), size: s * rand(0.25, 0.45), color: this.glow, fadeTo: this.color, alpha: 1, shape: 'spark', drag: 0.996 }));
         out(10, R / (length * 1.4), () => ({ life: rand(length * 0.8, length * 1.3), size: s * 1.3, grow: 1.6, color: mix(this.color, 0x000000, 0.45), alpha: 0.32, shape: 'soft', drag: 0.995 }));
@@ -609,21 +821,11 @@ class FxScene {
 export function skillFxData(fx, { caster, shot = null, targets = [] }) {
   if (!fx || fx.preset === 'none' || !caster || !canvas?.ready) return null;
   const origin = { x: caster.center.x, y: caster.center.y };
+  const scene = canvas.scene?.id ?? null;
+  if (shot) return { scene, ...shotFxData(fx, shot, origin, canvas.grid.size) };
   const flights = [];
   const bursts = [];
-  if (shot) {
-    if (shot.mode === 'self') {
-      bursts.push({ ...origin, radius: shot.radius, area: true });
-    } else if (shot.mode === 'point') {
-      flights.push({ from: origin, to: shot.center });
-      bursts.push({ ...shot.center, radius: shot.radius, area: true, flight: 0, t: 1 });
-    } else {
-      flights.push({ from: origin, to: shot.end });
-      // A beam bursts on everyone it went through; a projectile where it stopped.
-      if (shot.pierce && shot.hits?.length) for (const hit of shot.hits) bursts.push({ x: hit.token.center.x, y: hit.token.center.y, flight: 0, t: hit.t });
-      else bursts.push({ ...shot.end, flight: 0, t: 1 });
-    }
-  } else if (targets.length) {
+  if (targets.length) {
     targets.forEach((token, index) => {
       flights.push({ from: origin, to: { x: token.center.x, y: token.center.y } });
       bursts.push({ x: token.center.x, y: token.center.y, flight: index, t: 1 });
@@ -631,7 +833,47 @@ export function skillFxData(fx, { caster, shot = null, targets = [] }) {
   } else {
     bursts.push({ ...origin });
   }
-  return { scene: canvas.scene?.id ?? null, fx, cell: canvas.grid.size, flights, bursts };
+  return { scene, fx, cell: canvas.grid.size, flights, bursts, sweeps: [] };
+}
+
+/**
+ * What to draw for an aimed shot (module/canvas/skill-aim.mjs `solveShot`) -
+ * on the canvas or in the editor's aim preview: its line, its beam's hits,
+ * its area, its cone or swing. Whoever it hit needs only a `center`.
+ * @param {object} fx       the look (cleaned)
+ * @param {object} shot
+ * @param {{x, y}} origin   the user's token's middle
+ * @param {number} cell     a grid cell in pixels
+ */
+export function shotFxData(fx, shot, origin, cell) {
+  const flights = [];
+  const bursts = [];
+  const sweeps = [];
+  if (shot.mode === 'cone' || shot.mode === 'slash') {
+    // A wave or the cuts towards the cursor; a burst on each one hit, as it gets to them (each swing).
+    const swings = shot.mode === 'slash' ? shot.swings ?? 1 : 1;
+    sweeps.push({ ...origin, dir: shot.dir, spread: shot.spread, radius: shot.radius, kind: shot.mode, swings });
+    for (const token of shot.tokens) {
+      const { x, y } = token.center;
+      if (shot.mode === 'cone') {
+        bursts.push({ x, y, sweep: 0, t: Math.hypot(x - origin.x, y - origin.y) / (shot.radius || 1) });
+        continue;
+      }
+      const across = Math.clamp(turn(Math.atan2(y - origin.y, x - origin.x) - shot.dir) / (shot.spread || 1) + 0.5, 0, 1);
+      for (let swing = 0; swing < swings; swing++) bursts.push({ x, y, sweep: 0, swing, t: across });
+    }
+  } else if (shot.mode === 'self') {
+    bursts.push({ ...origin, radius: shot.radius, area: true });
+  } else if (shot.mode === 'point') {
+    flights.push({ from: origin, to: shot.center });
+    bursts.push({ ...shot.center, radius: shot.radius, area: true, flight: 0, t: 1 });
+  } else {
+    flights.push({ from: origin, to: shot.end });
+    // A beam bursts on everyone it went through; a projectile where it stopped.
+    if (shot.pierce && shot.hits?.length) for (const hit of shot.hits) bursts.push({ x: hit.token.center.x, y: hit.token.center.y, flight: 0, t: hit.t });
+    else bursts.push({ ...shot.end, flight: 0, t: 1 });
+  }
+  return { fx, cell, flights, bursts, sweeps };
 }
 
 /** Draw it here, on the canvas, if it is this scene's. */
@@ -679,6 +921,7 @@ export class FxPreview {
     this.app.stage.addChild(this.board, this.layer);
     this.run = null;
     this.timer = null;
+    this.jump = null;
     this.fx = null;
     this.aim = null;
   }
@@ -697,7 +940,9 @@ export class FxPreview {
 
   stop() {
     clearTimeout(this.timer);
+    clearTimeout(this.jump);
     this.timer = null;
+    this.jump = null;
     this.run?.stop();
     this.run = null;
   }
@@ -713,8 +958,14 @@ export class FxPreview {
       this.#drawBoard([], null, { x: 60, y: FxPreview.HEIGHT / 2 });
       return;
     }
-    const { data, dummies, area, caster } = this.#layout();
-    this.#drawBoard(dummies, area, caster);
+    const { data, dummies, area, caster, landing } = this.#layout();
+    this.#drawBoard(dummies, area, caster, { mark: landing });
+    // A skill that moves the user: they appear where it lands as the flight gets there.
+    if (landing) {
+      const flight = data.flights[0];
+      const at = flightDuration(this.fx, Math.hypot(flight.to.x - flight.from.x, flight.to.y - flight.from.y), data.cell);
+      this.jump = setTimeout(() => this.#drawBoard(dummies, area, landing, { ghost: caster }), at);
+    }
     const run = runFx(data, { parent: this.layer, ticker: this.app.ticker });
     this.run = run;
     run.done.then(() => {
@@ -733,8 +984,29 @@ export class FxPreview {
     let dummies = [{ x: W - 70, y: H / 2 }];
     const flights = [];
     const bursts = [];
+    const sweeps = [];
     let area = null;
-    if (mode === 'self') {
+    if (mode === 'cone' || mode === 'slash') {
+      // To the right, from a little in; the dummies inside it.
+      const slash = mode === 'slash';
+      const spread = (Math.clamp(Number(this.aim?.angle) || 90, 10, 360) * Math.PI) / 180;
+      const reach = Math.max(0.5, Number(this.aim?.radius) || (slash ? 1.5 : 4)) * cell;
+      const R = slash ? Math.min(reach, H / 2 - 10) : Math.min(reach, W - 170);
+      caster = slash ? { x: spread > Math.PI ? W / 2 : 190, y: H / 2 } : { x: 90, y: H / 2 };
+      const angles = spread >= Math.PI * 1.5 ? [0, 2.1, -2.1] : [-spread / 3, 0, spread / 3];
+      dummies = angles.map((a, i) => {
+        const r = R * (slash ? 0.78 : [0.9, 0.55, 0.75][i]);
+        return { x: caster.x + Math.cos(a) * r, y: caster.y + Math.sin(a) * r };
+      });
+      area = { ...caster, radius: R, dir: 0, spread };
+      const swings = slash ? Math.clamp(Math.round(Number(this.aim?.swings) || 1), 1, 5) : 1;
+      sweeps.push({ ...caster, dir: 0, spread, radius: R, kind: mode, swings });
+      dummies.forEach((dummy) => {
+        const angle = Math.atan2(dummy.y - caster.y, dummy.x - caster.x);
+        if (!slash) bursts.push({ ...dummy, sweep: 0, t: Math.hypot(dummy.x - caster.x, dummy.y - caster.y) / R });
+        else for (let swing = 0; swing < swings; swing++) bursts.push({ ...dummy, sweep: 0, swing, t: Math.clamp(angle / spread + 0.5, 0, 1) });
+      });
+    } else if (mode === 'self') {
       caster = { x: W / 2, y: H / 2 };
       dummies = [0.3, 2.2, 4.1].map((a) => ({ x: caster.x + Math.cos(a) * radius * 0.7, y: caster.y + Math.sin(a) * radius * 0.7 }));
       area = { ...caster, radius };
@@ -754,11 +1026,20 @@ export class FxPreview {
       flights.push({ from: caster, to: dummies[0] });
       bursts.push({ ...dummies[0], flight: 0, t: 1 });
     }
-    return { data: { fx: this.fx, cell, flights, bursts }, dummies, area, caster };
+    // Where the user lands: the beam's end, before the one the projectile hit, the area's middle.
+    let landing = null;
+    if (this.aim?.move && (mode === 'projectile' || mode === 'point')) {
+      const to = flights[0].to;
+      landing = mode === 'point' ? { ...to } : { x: to.x - cell * (this.aim?.pierce ? 0.4 : 1), y: to.y };
+    }
+    return { data: { fx: this.fx, cell, flights, bursts, sweeps }, dummies, area, caster, landing };
   }
 
-  /** The board: a faint grid, the area, the user (light) and the dummies (red). */
-  #drawBoard(dummies, area, caster) {
+  /**
+   * The board: a faint grid, the area, the user (light) and the dummies (red);
+   * `mark` - where the user will land (an outline), `ghost` - where they were.
+   */
+  #drawBoard(dummies, area, caster, { mark = null, ghost = null } = {}) {
     const g = this.board;
     const W = FxPreview.WIDTH;
     const H = FxPreview.HEIGHT;
@@ -770,13 +1051,24 @@ export class FxPreview {
     for (let y = cell / 2; y < H; y += cell) g.moveTo(0, y).lineTo(W, y);
     if (area) {
       g.lineStyle(1.5, 0xffffff, 0.25);
-      g.beginFill(0xffffff, 0.03).drawCircle(area.x, area.y, area.radius).endFill();
+      g.beginFill(0xffffff, 0.03);
+      if (area.spread && area.spread < Math.PI * 2 - 0.001) g.drawPolygon(sectorPoints(area, area.radius, area.dir, area.spread));
+      else g.drawCircle(area.x, area.y, area.radius);
+      g.endFill();
     }
     const token = (point, fill, ring) => {
       g.lineStyle(2, ring, 0.9);
       g.beginFill(fill, 1).drawCircle(point.x, point.y, cell * 0.38).endFill();
     };
     for (const dummy of dummies) token(dummy, 0x3a1f22, 0xc8463f);
+    if (mark) {
+      g.lineStyle(1.5, 0xffffff, 0.55);
+      g.beginFill(0xffffff, 0.05).drawRoundedRect(mark.x - cell * 0.42, mark.y - cell * 0.42, cell * 0.84, cell * 0.84, 7).endFill();
+    }
+    if (ghost) {
+      g.lineStyle(1.5, 0xdce4e8, 0.3);
+      g.beginFill(0x2a3338, 0.35).drawCircle(ghost.x, ghost.y, cell * 0.38).endFill();
+    }
     token(caster, 0x2a3338, 0xdce4e8);
     g.lineStyle(0);
   }

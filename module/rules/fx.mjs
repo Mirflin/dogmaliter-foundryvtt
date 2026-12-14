@@ -18,7 +18,7 @@
  *   trail      what it leaves: glow, sparks, embers, smoke, frost, none;
  *              `trailImg` a picture / GIF / video left along the way
  *   burst      where it lands: flash, ring, explosion, nova, mist, sparkle,
- *              radiance, none; `burstImg` a picture / GIF / video there
+ *              radiance, slashes (cuts across the one hit), none; `burstImg` a picture / GIF / video there
  *              (the size of the area, or of `burstSize` × a cell);
  *              `duration` × how long it lasts
  *
@@ -56,11 +56,12 @@ export const FX_PRESETS = {
   holy: { ...BASE, color: '#ffcf40', glow: '#fffbea', head: 'star', headSize: 1.2, speed: 1.1, trail: 'sparks', burst: 'radiance', duration: 1.2 },
   shadow: { ...BASE, color: '#2a1140', glow: '#9a6cff', additive: false, head: 'orb', headSize: 1.2, speed: 0.9, trail: 'smoke', burst: 'mist', duration: 1.3 },
   heal: { ...BASE, color: '#33d17a', glow: '#eafff2', head: 'none', headSize: 1, speed: 1.2, trail: 'sparks', burst: 'sparkle', duration: 1.3 },
+  blades: { ...BASE, color: '#3aa8f0', glow: '#ffffff', additive: false, head: 'none', headSize: 1, speed: 3, trail: 'sparks', burst: 'slashes', burstSize: 1.2, duration: 1.2 },
 };
 
 const HEADS = ['orb', 'shard', 'arrow', 'bolt', 'star', 'none'];
 const TRAILS = ['glow', 'sparks', 'embers', 'smoke', 'frost', 'none'];
-const BURSTS = ['flash', 'ring', 'explosion', 'nova', 'mist', 'sparkle', 'radiance', 'none'];
+const BURSTS = ['flash', 'ring', 'explosion', 'nova', 'mist', 'sparkle', 'radiance', 'slashes', 'none'];
 export const FX_HEADS = HEADS;
 export const FX_TRAILS = TRAILS;
 export const FX_BURSTS = BURSTS;

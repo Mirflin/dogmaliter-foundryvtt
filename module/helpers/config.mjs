@@ -156,6 +156,8 @@ DOGMALITER.aimModes = {
   projectile: { label: 'DOGMALITER.Aim.Mode.projectile', hint: 'DOGMALITER.Aim.ModeHint.projectile', icon: 'fa-solid fa-location-arrow' },
   self: { label: 'DOGMALITER.Aim.Mode.self', hint: 'DOGMALITER.Aim.ModeHint.self', icon: 'fa-solid fa-circle-dot' },
   point: { label: 'DOGMALITER.Aim.Mode.point', hint: 'DOGMALITER.Aim.ModeHint.point', icon: 'fa-solid fa-burst' },
+  cone: { label: 'DOGMALITER.Aim.Mode.cone', hint: 'DOGMALITER.Aim.ModeHint.cone', icon: 'fa-solid fa-bullhorn' },
+  slash: { label: 'DOGMALITER.Aim.Mode.slash', hint: 'DOGMALITER.Aim.ModeHint.slash', icon: 'fa-solid fa-sword' },
 };
 
 /** Whom an aimed skill hits: everyone, or only those on the other side (enemies) / the same side (allies) as the user - by their tokens' disposition. */
@@ -178,6 +180,7 @@ DOGMALITER.fxPresets = {
   holy: { label: 'DOGMALITER.Fx.Preset.holy', icon: 'fa-solid fa-sun' },
   shadow: { label: 'DOGMALITER.Fx.Preset.shadow', icon: 'fa-solid fa-moon' },
   heal: { label: 'DOGMALITER.Fx.Preset.heal', icon: 'fa-solid fa-heart' },
+  blades: { label: 'DOGMALITER.Fx.Preset.blades', icon: 'fa-solid fa-swords' },
 };
 
 /** What flies, what it leaves, what bursts (module/rules/fx.mjs). */
@@ -205,6 +208,7 @@ DOGMALITER.fxBursts = {
   mist: 'DOGMALITER.Fx.Burst.mist',
   sparkle: 'DOGMALITER.Fx.Burst.sparkle',
   radiance: 'DOGMALITER.Fx.Burst.radiance',
+  slashes: 'DOGMALITER.Fx.Burst.slashes',
   none: 'DOGMALITER.Fx.Burst.none',
 };
 
