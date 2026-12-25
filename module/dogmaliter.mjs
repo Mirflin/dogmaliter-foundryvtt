@@ -106,6 +106,7 @@ Hooks.once('init', function () {
   lootTableRules.registerLootTables(() => {
     lootTables.refresh();
     DogmaLiterLootWindow.refreshAll();
+    gmPanel.refresh();
   });
   containers.registerContainers();
   registerLootWindow();

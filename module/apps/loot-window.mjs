@@ -12,14 +12,18 @@
 
 import {
   canOpen,
+  configureLock,
   dropInto,
   emptyOut,
   entriesOf,
   generate,
   getTables,
   kindOf,
+  lockOf,
+  lockProblem,
   pickerFor,
   removeEntry,
+  setLock,
   setQuantity,
   setSourceTable,
   setWindowOpener,
@@ -49,6 +53,8 @@ export class DogmaLiterLootWindow extends HandlebarsApplicationMixin(Application
       generate: DogmaLiterLootWindow.#onGenerate,
       empty: DogmaLiterLootWindow.#onEmpty,
       openSheet: DogmaLiterLootWindow.#onOpenSheet,
+      lockToggle: DogmaLiterLootWindow.#onLockToggle,
+      lockSettings: DogmaLiterLootWindow.#onLockSettings,
     },
   };
 
@@ -94,6 +100,8 @@ export class DogmaLiterLootWindow extends HandlebarsApplicationMixin(Application
     const tableId = sourceTable(doc);
     const table = getTable(tableId);
     const found = pickerFor(doc);
+    const lock = found.token ? lockProblem(doc, found.token.actor) : null;
+    const { locked, key } = lockOf(doc);
     const entries = entriesOf(doc).map((entry) => ({
       ...entry,
       color: rarityColor(entry.rarity, table),
@@ -105,9 +113,11 @@ export class DogmaLiterLootWindow extends HandlebarsApplicationMixin(Application
       name: sourceName(doc),
       img: sourceImg(doc),
       body: kindOf(doc) === 'body',
+      locked,
+      lockHint: locked ? (key ? t('DOGMALITER.Container.NeedsKey', { key }) : t('DOGMALITER.Container.Locked')) : '',
       entries,
-      canTake: !!found.token,
-      takeHint: found.token ? t('DOGMALITER.Container.TakesAs', { name: found.token.name }) : t(found.problem),
+      canTake: !!found.token && !lock,
+      takeHint: !found.token ? t(found.problem) : lock ? t(lock.message, lock.data) : t('DOGMALITER.Container.TakesAs', { name: found.token.name }),
       tables: getTables().map((entry) => ({ id: entry.id, name: entry.name || t('DOGMALITER.LootTables.Unnamed'), selected: entry.id === tableId })),
       tableId,
     });
@@ -174,6 +184,16 @@ export class DogmaLiterLootWindow extends HandlebarsApplicationMixin(Application
       content: `<p>${foundry.utils.escapeHTML(t('DOGMALITER.Container.EmptyConfirm', { name: sourceName(doc) }))}</p>`,
     });
     if (sure) emptyOut(doc);
+  }
+
+  static #onLockToggle() {
+    const doc = this.source;
+    if (doc) setLock(doc, { locked: !lockOf(doc).locked });
+  }
+
+  static #onLockSettings() {
+    const doc = this.source;
+    if (doc) configureLock(doc);
   }
 
   static #onOpenSheet() {

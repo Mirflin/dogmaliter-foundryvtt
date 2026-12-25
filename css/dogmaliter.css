@@ -7912,6 +7912,104 @@
   height: 22px;
   border: none;
 }
+.dogmaliter {
+  /* The prompt under a chest in reach (module/rules/containers.mjs). In the
+     body, placed in screen coordinates under the chest. */
+}
+.dogmaliter.dl-chest-prompt {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 5px 12px 5px 6px;
+  background: #1f150e;
+  border: 1px solid #050302;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(201, 139, 67, 0.35);
+  color: #ecdfc4;
+  font-family: "Roboto", sans-serif;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 150ms, transform 150ms;
+}
+.dogmaliter.dl-chest-prompt.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+.dogmaliter.dl-chest-prompt:hover {
+  border-color: #c98b43;
+}
+.dogmaliter.dl-chest-prompt kbd {
+  min-width: 24px;
+  padding: 2px 6px;
+  background: #e4d3ad;
+  border: 1px solid #050302;
+  border-radius: 4px;
+  box-shadow: inset 0 -2px 0 rgba(110, 70, 25, 0.45);
+  color: #2b1c10;
+  font-family: "Roboto", sans-serif;
+  font-weight: 700;
+  text-align: center;
+}
+.dogmaliter.dl-chest-prompt > i {
+  color: #c98b43;
+}
+.dogmaliter.dl-chest-prompt span {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+}
+.dogmaliter.dl-chest-prompt small {
+  color: #a8926f;
+  font-size: 11px;
+  font-weight: 400;
+}
+.dogmaliter.dl-chest-prompt.is-locked > i {
+  color: #e0675c;
+}
+.dogmaliter .dl-lw-lock {
+  color: #e0675c;
+  font-size: 13px;
+}
+.dogmaliter .dl-icon-button.is-locked {
+  color: #e0675c;
+}
+.dogmaliter {
+  /* The GM panel's Chests page. */
+}
+.dogmaliter .dl-chest-row.is-hidden {
+  opacity: 0.55;
+}
+.dogmaliter .dl-chest-img {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  background: #1f150e;
+  border: 1px solid #050302;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.dogmaliter .dl-chest-locked {
+  color: #e0675c;
+}
+.dogmaliter .dl-chest-preview {
+  display: block;
+  margin-top: 2px;
+}
+.dogmaliter .dl-chest-row .dl-icon-button.is-on {
+  color: #c98b43;
+}
 
 /* Putting a group on the map (module/rules/groups.mjs): the windows step aside */
 .dl-placing-hidden {

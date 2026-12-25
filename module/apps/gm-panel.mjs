@@ -63,6 +63,8 @@ import * as dialogs from '../helpers/dialogs.mjs';
 import * as groups from '../rules/groups.mjs';
 import { LOG_LIMITS, logLimit } from '../rules/action-log.mjs';
 import { MUSIC_ACTIONS, MusicPage } from './music.mjs';
+import * as containers from '../rules/containers.mjs';
+import { getTable } from '../rules/loot-tables.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -75,6 +77,7 @@ export const TABS = [
   { id: 'scene', icon: 'fa-solid fa-map', label: 'DOGMALITER.Panel.TabScene' },
   { id: 'groups', icon: 'fa-solid fa-people-group', label: 'DOGMALITER.Panel.TabGroups' },
   { id: 'regions', icon: 'fa-solid fa-draw-polygon', label: 'DOGMALITER.Panel.TabRegions' },
+  { id: 'chests', icon: 'fa-solid fa-box-open', label: 'DOGMALITER.Panel.TabChests' },
   { id: 'sounds', icon: 'fa-solid fa-volume-high', label: 'DOGMALITER.Panel.TabSounds' },
   { id: 'music', icon: 'fa-solid fa-music', label: 'DOGMALITER.Panel.TabMusic' },
   { id: 'log', icon: 'fa-solid fa-list-ul', label: 'DOGMALITER.Panel.TabLog' },
@@ -119,6 +122,7 @@ const REFRESH_HOOKS = [
   'updateActor', 'createActor', 'deleteActor', 'createActiveEffect', 'updateActiveEffect', 'deleteActiveEffect',
   'updateUser', 'userConnected',
   'createRegion', 'updateRegion', 'deleteRegion',
+  'createTile', 'updateTile', 'deleteTile',
   'createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior',
   'createMacro', 'updateMacro', 'deleteMacro',
   'createItem', 'updateItem', 'deleteItem',
@@ -226,6 +230,15 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       groupAddSelected: DogmaLiterGmPanel.#onGroupAddSelected,
       groupRemove: DogmaLiterGmPanel.#onGroupRemove,
       groupPan: DogmaLiterGmPanel.#onGroupPan,
+      chestPrompt: DogmaLiterGmPanel.#onChestPrompt,
+      chestPromptAll: DogmaLiterGmPanel.#onChestPromptAll,
+      chestOpen: DogmaLiterGmPanel.#onChestOpen,
+      chestPan: DogmaLiterGmPanel.#onChestPan,
+      chestLock: DogmaLiterGmPanel.#onChestLock,
+      chestKey: DogmaLiterGmPanel.#onChestKey,
+      chestGenerate: DogmaLiterGmPanel.#onChestGenerate,
+      chestVisible: DogmaLiterGmPanel.#onChestVisible,
+      chestSettings: DogmaLiterGmPanel.#onChestSettings,
       ...Object.fromEntries(MUSIC_ACTIONS.map((name) => [name, function (event, target) {
         return this.music.act(name, event, target);
       }])),
@@ -241,6 +254,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     scene: { template: `${TEMPLATES}/scene.hbs`, scrollable: [''] },
     groups: { template: `${TEMPLATES}/groups.hbs`, scrollable: [''] },
     regions: { template: `${TEMPLATES}/regions.hbs`, scrollable: [''] },
+    chests: { template: `${TEMPLATES}/chests.hbs`, scrollable: [''] },
     sounds: { template: `${TEMPLATES}/sounds.hbs`, scrollable: [''] },
     log: { template: `${TEMPLATES}/log.hbs`, scrollable: [''] },
     talents: { template: `${TEMPLATES}/talents.hbs`, scrollable: [''] },
@@ -332,6 +346,9 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
         break;
       case 'regions':
         Object.assign(context, this.#regionsContext());
+        break;
+      case 'chests':
+        Object.assign(context, this.#chestsContext());
         break;
       case 'sounds':
         Object.assign(context, this.#soundsContext());
@@ -432,6 +449,7 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
     const scene = this.scene;
     const counts = {
       regions: scene?.regions.size ?? 0,
+      chests: containers.chestsOf(scene).length,
       sounds: getBindings().length,
       log: getLog().length,
       talents: talents.getTrees().length,
@@ -857,6 +875,93 @@ export class DogmaLiterGmPanel extends HandlebarsApplicationMixin(ApplicationV2)
       footstepsEnabled: game.settings.get(SYSTEM_ID, 'footstepsEnabled'),
       footsteps,
     };
+  }
+
+  /** The Chests page: the scene's chests - what they hold, locked, the table they roll - and the prompt's switch. */
+  #chestsContext() {
+    const scene = this.scene;
+    const t = (key, data) => (data ? game.i18n.format(key, data) : game.i18n.localize(key));
+    const chests = containers.chestsOf(scene).map((doc) => {
+      const kind = containers.kindOf(doc);
+      const entries = containers.entriesOf(doc);
+      const { locked, key } = containers.lockOf(doc);
+      const table = getTable(containers.sourceTable(doc));
+      return {
+        uuid: doc.uuid,
+        name: containers.sourceName(doc),
+        img: containers.sourceImg(doc),
+        region: kind === 'region',
+        where: kind === 'region' ? doc.parent.name : t('DOGMALITER.Panel.ChestTile'),
+        // Players see a hidden tile, a disabled behavior as nothing.
+        shown: kind === 'region' ? !doc.disabled : !doc.hidden,
+        prompt: containers.promptOf(doc),
+        locked,
+        lockHint: locked ? (key ? t('DOGMALITER.Container.NeedsKey', { key }) : t('DOGMALITER.Container.Locked')) : t('DOGMALITER.Container.Unlocked'),
+        count: entries.reduce((sum, entry) => sum + entry.quantity, 0),
+        preview: entries.slice(0, 4).map((entry) => (entry.quantity > 1 ? `${entry.name} ×${entry.quantity}` : entry.name)).join(', ') + (entries.length > 4 ? '…' : ''),
+        table: table?.name || (table ? t('DOGMALITER.LootTables.Unnamed') : ''),
+        hasTable: !!table,
+      };
+    });
+    return { hasScene: !!scene, chests, prompts: chests.filter((chest) => chest.prompt).length };
+  }
+
+  static #chest(target) {
+    return containers.sourceFrom(target.closest('[data-chest-uuid]')?.dataset.chestUuid);
+  }
+
+  /** One chest's prompt on or off. */
+  static #onChestPrompt(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) containers.setPrompt(doc, !containers.promptOf(doc));
+  }
+
+  /** Every chest of the scene: the prompt on (data-on="1") or off. */
+  static async #onChestPromptAll(event, target) {
+    const on = target.dataset.on === '1';
+    for (const doc of containers.chestsOf(this.scene)) {
+      if (containers.promptOf(doc) !== on) await containers.setPrompt(doc, on);
+    }
+  }
+
+  static #onChestOpen(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) game.dogmaliter.containers.openWindow(doc);
+  }
+
+  static #onChestPan(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) containers.panTo(doc);
+  }
+
+  static #onChestLock(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) containers.setLock(doc, { locked: !containers.lockOf(doc).locked });
+  }
+
+  static #onChestKey(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) containers.configureLock(doc);
+  }
+
+  static #onChestGenerate(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (doc) containers.generate(doc);
+  }
+
+  /** Shown to players or not: a tile's hidden, a behavior's disabled. */
+  static #onChestVisible(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (!doc) return;
+    if (containers.kindOf(doc) === 'region') doc.update({ disabled: !doc.disabled });
+    else doc.update({ hidden: !doc.hidden });
+  }
+
+  static #onChestSettings(event, target) {
+    const doc = DogmaLiterGmPanel.#chest(target);
+    if (!doc) return;
+    if (containers.kindOf(doc) === 'region') doc.sheet?.render(true);
+    else containers.configureChestTile(doc);
   }
 
   #regionsContext() {

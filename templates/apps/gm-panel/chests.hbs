@@ -1,0 +1,60 @@
+{{!-- GM panel, Chests page: module/apps/gm-panel.mjs. Each chest row carries
+      data-chest-uuid (a tile's or a chest behavior's); its controls act on it. --}}
+<section class="dl-tab {{#if active}}active{{/if}}" data-tab="chests">
+  <header class="dl-gp-head">
+    <h2 class="dl-se-heading">{{localize 'DOGMALITER.Panel.TabChests'}}</h2>
+    <p class="dl-hint dl-se-intro">{{localize 'DOGMALITER.Panel.ChestsIntro'}}</p>
+  </header>
+
+  {{#if hasScene}}
+    <div class="dl-card">
+      <h3 class="dl-card-title">
+        <i class="fa-solid fa-box-open" inert></i> {{localize 'DOGMALITER.Panel.ChestsOnScene'}}
+        {{#if chests.length}}
+          <span class="dl-title-actions">
+            <span class="dl-muted"><i class="fa-solid fa-comment-dots" inert></i> {{prompts}} / {{chests.length}}</span>
+            <button type="button" class="dl-button dl-button--quiet dl-button--small" data-action="chestPromptAll" data-on="1">{{localize 'DOGMALITER.Panel.ChestPromptAllOn'}}</button>
+            <button type="button" class="dl-button dl-button--quiet dl-button--small" data-action="chestPromptAll" data-on="0">{{localize 'DOGMALITER.Panel.ChestPromptAllOff'}}</button>
+          </span>
+        {{/if}}
+      </h3>
+      <p class="dl-hint">{{localize 'DOGMALITER.Panel.ChestPromptHint'}}</p>
+      <ol class="dl-list">
+        {{#each chests as |chest|}}
+          <li class="dl-list-row dl-chest-row {{#unless chest.shown}}is-hidden{{/unless}}" data-chest-uuid="{{chest.uuid}}">
+            <img class="dl-chest-img" src="{{chest.img}}" alt="" data-action="chestPan" data-tooltip="{{localize 'DOGMALITER.Panel.ShowOnMap'}}"/>
+            <span class="dl-grow">
+              <strong>{{chest.name}}</strong>
+              <span class="dl-tag"><i class="fa-solid {{#if chest.region}}fa-draw-polygon{{else}}fa-image{{/if}}" inert></i> {{chest.where}}</span>
+              {{#if chest.locked}}<span class="dl-tag dl-chest-locked" data-tooltip="{{chest.lockHint}}"><i class="fa-solid fa-lock" inert></i></span>{{/if}}
+              {{#if chest.table}}<span class="dl-tag"><i class="fa-solid fa-dice" inert></i> {{chest.table}}</span>{{/if}}
+              <span class="dl-hint dl-chest-preview">{{#if chest.count}}{{chest.preview}}{{else}}{{localize 'DOGMALITER.Container.Nothing'}}{{/if}}</span>
+            </span>
+            <button type="button" class="dl-icon-button" data-action="chestOpen" data-tooltip="{{localize 'DOGMALITER.Container.Open'}}"><i class="fa-solid fa-sack" inert></i></button>
+            {{#if chest.hasTable}}
+              <button type="button" class="dl-icon-button" data-action="chestGenerate" data-tooltip="{{localize 'DOGMALITER.Container.Generate'}}"><i class="fa-solid fa-dice" inert></i></button>
+            {{/if}}
+            <button type="button" class="dl-icon-button {{#if chest.locked}}is-active{{/if}}" data-action="chestLock" data-tooltip="{{chest.lockHint}}">
+              <i class="fa-solid {{#if chest.locked}}fa-lock{{else}}fa-lock-open{{/if}}" inert></i>
+            </button>
+            <button type="button" class="dl-icon-button {{#if chest.prompt}}is-on{{/if}}" data-action="chestPrompt"
+                    data-tooltip="{{#if chest.prompt}}{{localize 'DOGMALITER.Container.PromptOff'}}{{else}}{{localize 'DOGMALITER.Container.PromptOn'}}{{/if}}">
+              <i class="fa-solid {{#if chest.prompt}}fa-comment-dots{{else}}fa-comment-slash{{/if}}" inert></i>
+            </button>
+            <button type="button" class="dl-icon-button" data-action="chestKey" data-tooltip="{{localize 'DOGMALITER.Container.LockSettings'}}"><i class="fa-solid fa-key" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="chestSettings" data-tooltip="{{localize 'DOGMALITER.Panel.Configure'}}"><i class="fa-solid fa-gear" inert></i></button>
+            <button type="button" class="dl-icon-button" data-action="chestPan" data-tooltip="{{localize 'DOGMALITER.Panel.ShowOnMap'}}"><i class="fa-solid fa-location-crosshairs" inert></i></button>
+            <button type="button" class="dl-toggle dl-toggle--bare {{#if chest.shown}}is-on{{/if}}" data-action="chestVisible" aria-pressed="{{chest.shown}}"
+                    data-tooltip="{{localize 'DOGMALITER.Panel.ChestShown'}}" aria-label="{{chest.name}}">
+              <span class="dl-switch" aria-hidden="true"></span>
+            </button>
+          </li>
+        {{else}}
+          <li class="dl-empty">{{localize 'DOGMALITER.Panel.NoChests'}}</li>
+        {{/each}}
+      </ol>
+    </div>
+  {{else}}
+    <p class="dl-empty">{{localize 'DOGMALITER.Panel.NoScene'}}</p>
+  {{/if}}
+</section>

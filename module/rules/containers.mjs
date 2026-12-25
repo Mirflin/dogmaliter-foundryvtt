@@ -34,6 +34,19 @@
  * (module/rules/loot-tables.mjs): Generate rolls it and shows what came out -
  * Add it, Replace what is there with it, or Roll again. Players see a hidden
  * chest tile, a disabled chest behavior or a body before death as nothing.
+ *
+ * A chest can be locked (`locked`, and `key`: the name of an item that opens
+ * it - in the tile's container flag, or the behavior's `flags.dogmaliter`):
+ * a player opens or takes from it only with a token whose actor carries an
+ * item of that name; with no key set, only the GM unlocks it. Bodies do not
+ * lock.
+ *
+ * The prompt, each chest's own (`prompt`, on unless set false - beside the
+ * lock; the chest's settings, the GM panel's Chests page): with one of the
+ * user's tokens in reach of a chest that has it, a button under the nearest
+ * such chest says it can be opened (or that it is locked); a click on it, or
+ * the key (E unless rebound: Configure Controls), opens it. A chest without
+ * it - a secret stash - gives no sign: not the button, not the key.
  */
 
 import { SYSTEM_ID } from '../helpers/settings.mjs';
@@ -54,6 +67,7 @@ import {
   registerMenuProvider,
   tileAt,
   tileCenter,
+  tileInSight,
   tokenCenter,
   whisperGm,
 } from './loot.mjs';
@@ -202,6 +216,82 @@ export function canOpen(doc, user = game.user) {
   if (kind === 'tile') return !doc.hidden;
   if (kind === 'region') return !doc.disabled;
   return isDead(doc.actor) && !doc.actor.hasPlayerOwner && !doc.hidden;
+}
+
+/** A chest's lock: {locked, key} (a body never locks). */
+export function lockOf(doc) {
+  const kind = kindOf(doc);
+  if (kind === 'tile') {
+    const data = doc.getFlag(SYSTEM_ID, FLAG) ?? {};
+    return { locked: !!data.locked, key: String(data.key ?? '').trim() };
+  }
+  if (kind === 'region') return { locked: !!doc.getFlag(SYSTEM_ID, 'locked'), key: String(doc.getFlag(SYSTEM_ID, 'key') ?? '').trim() };
+  return { locked: false, key: '' };
+}
+
+/** GM: lock or unlock a chest; `key` (an item's name) when given. */
+export async function setLock(doc, { locked, key }) {
+  if (!game.user.isGM) return;
+  const kind = kindOf(doc);
+  const base = kind === 'tile' ? `flags.${SYSTEM_ID}.${FLAG}` : `flags.${SYSTEM_ID}`;
+  if (kind !== 'tile' && kind !== 'region') return;
+  const changes = { [`${base}.locked`]: !!locked };
+  if (key !== undefined) changes[`${base}.key`] = String(key).trim();
+  await doc.update(changes);
+}
+
+/** Does the actor carry the key - an item of that name? */
+const carries = (actor, key) => !!key && !!actor?.items.some((item) => item.name.trim().toLowerCase() === key.toLowerCase());
+
+/**
+ * Why this actor cannot get into the source, or null if it can: locked, and
+ * the actor without its key. The GM always gets in.
+ * @returns {{message: string, data?: object}|null}
+ */
+export function lockProblem(doc, actor, user = game.user) {
+  if (user.isGM) return null;
+  const { locked, key } = lockOf(doc);
+  if (!locked || carries(actor, key)) return null;
+  return key ? { message: 'DOGMALITER.Container.NeedsKey', data: { key } } : { message: 'DOGMALITER.Container.Locked' };
+}
+
+const lockText = (problem) => (problem ? t(problem.message, problem.data) : '');
+
+/** Open a source's window - for a player, only with a token in reach that can get in. */
+export function openSource(doc) {
+  if (!game.user.isGM) {
+    const found = pickerFor(doc);
+    if (!found.token) return ui.notifications.warn(t(found.problem));
+    const problem = lockProblem(doc, found.token.actor);
+    if (problem) return ui.notifications.warn(lockText(problem));
+  }
+  return openWindow(doc);
+}
+
+/** Every chest on a scene: its tiles made chests, and its regions' chest behaviors. */
+export function chestsOf(scene) {
+  if (!scene) return [];
+  const tiles = scene.tiles.filter((tile) => kindOf(tile) === 'tile');
+  const behaviors = scene.regions?.contents.flatMap((region) => region.behaviors.filter((b) => b.type === CONTAINER)) ?? [];
+  return [...tiles, ...behaviors];
+}
+
+/** The point of the map a source is at: a tile's or a token's centre, a region's middle. */
+export function sourcePoint(doc) {
+  const kind = kindOf(doc);
+  if (kind === 'tile') return tileCenter(doc);
+  if (kind === 'region') return regionCenter(doc.parent);
+  return tokenCenter(doc);
+}
+
+/** GM: show a source on the map (switching to its scene's view when needed). */
+export async function panTo(doc) {
+  const scene = sceneOf(doc);
+  if (!scene) return;
+  if (canvas.scene !== scene) await scene.view();
+  const point = sourcePoint(doc);
+  canvas.animatePan({ ...point, duration: 300 });
+  canvas.ping?.(point);
 }
 
 /* -------------------------------------------- */
@@ -469,6 +559,8 @@ async function onTake({ source, entryId, quantity, tokenId }, user) {
   if (kindOf(doc) === 'body' && tokenDoc === doc) return { ok: false, message: 'DOGMALITER.Loot.NotOwner' };
   const problem = reachProblem(tokenDoc, targetFor(doc)(tokenDoc));
   if (problem) return { ok: false, message: problem };
+  const lock = lockProblem(doc, actor, user);
+  if (lock) return { ok: false, message: lock.message, data: lock.data };
 
   const ids = entryId ? [entryId] : entriesOf(doc).map((entry) => entry.id);
   const taken = [];
@@ -500,7 +592,13 @@ export async function configureChestTile(tileDoc) {
         <input type="text" name="name" value="${escape(current?.name ?? '')}" placeholder="${escape(t('DOGMALITER.Container.DefaultName'))}" autofocus></div>
       <div class="form-group"><label>${escape(t('DOGMALITER.Loot.Range'))}</label>
         <input type="number" name="range" min="0" step="0.5" value="${current?.range ?? DEFAULT_RANGE}"></div>
-      <p class="hint">${escape(t('DOGMALITER.Container.RangeHint'))}</p>`,
+      <p class="hint">${escape(t('DOGMALITER.Container.RangeHint'))}</p>
+      <label class="dl-check"><input type="checkbox" name="prompt" ${current?.prompt === false ? '' : 'checked'}> ${escape(t('DOGMALITER.Container.PromptLabel'))}</label>
+      <p class="hint">${escape(t('DOGMALITER.Container.PromptHint'))}</p>
+      <label class="dl-check"><input type="checkbox" name="locked" ${current?.locked ? 'checked' : ''}> ${escape(t('DOGMALITER.Container.LockedLabel'))}</label>
+      <div class="form-group"><label>${escape(t('DOGMALITER.Container.Key'))}</label>
+        <input type="text" name="key" value="${escape(current?.key ?? '')}" placeholder="${escape(t('DOGMALITER.Container.KeyPlaceholder'))}"></div>
+      <p class="hint">${escape(t('DOGMALITER.Container.KeyHint'))}</p>`,
     buttons: [
       {
         action: 'ok',
@@ -510,6 +608,9 @@ export async function configureChestTile(tileDoc) {
         callback: (event, button) => ({
           name: button.form.elements.name.value.trim(),
           range: Math.max(0, Number(button.form.elements.range.value) || 0),
+          prompt: button.form.elements.prompt.checked,
+          locked: button.form.elements.locked.checked,
+          key: button.form.elements.key.value.trim(),
         }),
       },
       ...(current ? [{ action: 'unmake', label: 'DOGMALITER.Container.Unmake', icon: 'fa-solid fa-ban' }] : []),
@@ -522,8 +623,45 @@ export async function configureChestTile(tileDoc) {
   await tileDoc.update({
     [`flags.${SYSTEM_ID}.${FLAG}.name`]: answer.name,
     [`flags.${SYSTEM_ID}.${FLAG}.range`]: answer.range,
+    [`flags.${SYSTEM_ID}.${FLAG}.prompt`]: answer.prompt,
+    [`flags.${SYSTEM_ID}.${FLAG}.locked`]: answer.locked,
+    [`flags.${SYSTEM_ID}.${FLAG}.key`]: answer.key,
     ...(current ? {} : { [`flags.${SYSTEM_ID}.${FLAG}.items`]: [], [`flags.${SYSTEM_ID}.${FLAG}.table`]: '' }),
   });
+}
+
+/** GM: a chest's lock and key, in a window. */
+export async function configureLock(doc) {
+  if (!game.user.isGM || !['tile', 'region'].includes(kindOf(doc))) return;
+  const { locked, key } = lockOf(doc);
+  const answer = await dialogs.wait({
+    window: { title: t('DOGMALITER.Container.LockTitle', { name: sourceName(doc) }), icon: 'fa-solid fa-lock' },
+    content: `
+      <label class="dl-check"><input type="checkbox" name="prompt" ${promptOf(doc) ? 'checked' : ''}> ${escape(t('DOGMALITER.Container.PromptLabel'))}</label>
+      <p class="hint">${escape(t('DOGMALITER.Container.PromptHint'))}</p>
+      <label class="dl-check"><input type="checkbox" name="locked" ${locked ? 'checked' : ''}> ${escape(t('DOGMALITER.Container.LockedLabel'))}</label>
+      <div class="form-group"><label>${escape(t('DOGMALITER.Container.Key'))}</label>
+        <input type="text" name="key" value="${escape(key)}" placeholder="${escape(t('DOGMALITER.Container.KeyPlaceholder'))}" autofocus></div>
+      <p class="hint">${escape(t('DOGMALITER.Container.KeyHint'))}</p>`,
+    buttons: [
+      {
+        action: 'ok',
+        label: 'DOGMALITER.Loot.Save',
+        icon: 'fa-solid fa-check',
+        default: true,
+        callback: (event, button) => ({
+          prompt: button.form.elements.prompt.checked,
+          locked: button.form.elements.locked.checked,
+          key: button.form.elements.key.value.trim(),
+        }),
+      },
+      { action: 'cancel', label: 'DOGMALITER.Loot.Cancel', icon: 'fa-solid fa-xmark' },
+    ],
+    rejectClose: false,
+  });
+  if (!answer || typeof answer !== 'object') return;
+  await setLock(doc, answer);
+  if (answer.prompt !== promptOf(doc)) await setPrompt(doc, answer.prompt);
 }
 
 /* -------------------------------------------- */
@@ -546,17 +684,145 @@ function chestRegionAt(point) {
 function sourceMenu(doc) {
   const kind = kindOf(doc);
   const found = pickerFor(doc);
+  const lock = found.token ? lockProblem(doc, found.token.actor) : null;
+  const { locked } = lockOf(doc);
   const rows = [
     {
-      icon: kind === 'body' ? 'fa-solid fa-magnifying-glass' : 'fa-solid fa-box-open',
+      icon: lock ? 'fa-solid fa-lock' : kind === 'body' ? 'fa-solid fa-magnifying-glass' : 'fa-solid fa-box-open',
       label: t(kind === 'body' ? 'DOGMALITER.Container.Search' : 'DOGMALITER.Container.Open'),
-      disabled: !game.user.isGM && !found.token,
-      hint: found.token || game.user.isGM ? '' : t(found.problem),
-      onClick: () => openWindow(doc),
+      disabled: !game.user.isGM && (!found.token || !!lock),
+      hint: game.user.isGM ? '' : found.token ? lockText(lock) : t(found.problem),
+      onClick: () => openSource(doc),
     },
   ];
+  if (game.user.isGM && kind !== 'body') {
+    rows.push({
+      icon: locked ? 'fa-solid fa-lock-open' : 'fa-solid fa-lock',
+      label: t(locked ? 'DOGMALITER.Container.Unlock' : 'DOGMALITER.Container.Lock'),
+      onClick: () => setLock(doc, { locked: !locked }),
+    });
+    rows.push({ icon: 'fa-solid fa-key', label: t('DOGMALITER.Container.LockSettings'), onClick: () => configureLock(doc) });
+    const prompting = promptOf(doc);
+    rows.push({
+      icon: prompting ? 'fa-solid fa-comment-slash' : 'fa-solid fa-comment-dots',
+      label: t(prompting ? 'DOGMALITER.Container.PromptOff' : 'DOGMALITER.Container.PromptOn'),
+      onClick: () => setPrompt(doc, !prompting),
+    });
+  }
   if (game.user.isGM && kind === 'tile') rows.push({ icon: 'fa-solid fa-gear', label: t('DOGMALITER.Loot.Settings'), onClick: () => configureChestTile(doc) });
   return { img: sourceImg(doc), title: sourceName(doc), rows };
+}
+
+/* -------------------------------------------- */
+/*  The prompt under a chest in reach           */
+/* -------------------------------------------- */
+
+let prompt = null;
+/** The chest the prompt is under, and where (canvas coordinates). */
+let promptTarget = null;
+
+/** Does the chest show the prompt? On unless the GM switched it off. */
+export function promptOf(doc) {
+  const kind = kindOf(doc);
+  if (kind === 'tile') return doc.getFlag(SYSTEM_ID, FLAG)?.prompt !== false;
+  if (kind === 'region') return doc.getFlag(SYSTEM_ID, 'prompt') !== false;
+  return false;
+}
+
+/** GM: the chest's prompt on or off. */
+export async function setPrompt(doc, on) {
+  if (!game.user.isGM) return;
+  const kind = kindOf(doc);
+  if (kind === 'tile') await doc.update({ [`flags.${SYSTEM_ID}.${FLAG}.prompt`]: !!on });
+  else if (kind === 'region') await doc.update({ [`flags.${SYSTEM_ID}.prompt`]: !!on });
+}
+
+/** The point under a chest the prompt hangs from (canvas coordinates). */
+function promptPoint(doc) {
+  if (kindOf(doc) === 'tile') {
+    const center = tileCenter(doc);
+    return { x: center.x, y: center.y + doc.height / 2 };
+  }
+  const bounds = doc.parent.bounds;
+  if (bounds) return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height };
+  return regionCenter(doc.parent);
+}
+
+/**
+ * The chest with the prompt nearest to the user's tokens that one of them
+ * reaches, with that token: {doc, token} or null.
+ */
+export function nearestChest() {
+  if (!canvas.ready) return null;
+  let best = null;
+  for (const doc of chestsOf(canvas.scene)) {
+    if (!canOpen(doc) || !promptOf(doc)) continue;
+    if (kindOf(doc) === 'tile' && !(doc.object && tileInSight(doc.object))) continue;
+    const found = pickerFor(doc);
+    if (!found.token) continue;
+    const from = tokenCenter(found.token.document);
+    const to = sourcePoint(doc);
+    const distance = Math.hypot(from.x - to.x, from.y - to.y);
+    if (!best || distance < best.distance) best = { doc, token: found.token, distance };
+  }
+  return best;
+}
+
+function keyLabel() {
+  const binding = game.keybindings.get(SYSTEM_ID, 'openChest')?.[0];
+  if (!binding) return '';
+  const KM = foundry.helpers?.interaction?.KeyboardManager ?? KeyboardManager;
+  return [...(binding.modifiers ?? []), KM.getKeycodeDisplayString(binding.key)].join(' + ');
+}
+
+function hidePrompt() {
+  promptTarget = null;
+  prompt?.classList.remove('is-visible');
+}
+
+/** Show the prompt under the nearest chest in reach, or hide it. */
+function updatePrompt() {
+  if (!game.ready || !canvas.ready) return hidePrompt();
+  const found = nearestChest();
+  const windowOpen = found && foundry.applications.instances.get(`dogmaliter-loot-${found.doc.uuid.replaceAll('.', '-')}`)?.rendered;
+  if (!found || windowOpen) return hidePrompt();
+  if (!prompt) {
+    prompt = document.createElement('button');
+    prompt.type = 'button';
+    prompt.className = 'dogmaliter dl-chest-prompt';
+    prompt.addEventListener('click', () => {
+      if (promptTarget) openSource(promptTarget.doc);
+    });
+    document.body.append(prompt);
+  }
+  const lock = lockProblem(found.doc, found.token.actor);
+  const key = keyLabel();
+  const name = escape(sourceName(found.doc));
+  prompt.classList.toggle('is-locked', !!lock);
+  prompt.innerHTML = lock
+    ? `<i class="fa-solid fa-lock"></i><span>${name}<small>${escape(lockText(lock))}</small></span>`
+    : `${key ? `<kbd>${escape(key)}</kbd>` : '<i class="fa-solid fa-box-open"></i>'}<span>${escape(t('DOGMALITER.Container.PromptOpen'))}<small>${name}</small></span>`;
+  promptTarget = { doc: found.doc, point: promptPoint(found.doc) };
+  positionPrompt();
+  prompt.classList.add('is-visible');
+}
+
+/** Keep the prompt under its chest as the map pans and zooms. */
+function positionPrompt() {
+  if (!prompt || !promptTarget || !canvas.ready) return;
+  const { x, y } = canvas.clientCoordinatesFromCanvas(promptTarget.point);
+  prompt.style.left = `${x}px`;
+  prompt.style.top = `${y + 6}px`;
+}
+
+const queuePrompt = foundry.utils.debounce(updatePrompt, 100);
+
+/** The key: open the chest the prompt is under (or the nearest in reach). */
+function onOpenKey() {
+  const found = promptTarget ? { doc: promptTarget.doc } : nearestChest();
+  if (!found) return false;
+  openSource(found.doc);
+  return true;
 }
 
 /** A right click on the map: a body (players), a chest tile, a chest region. */
@@ -596,6 +862,22 @@ export function registerContainers() {
   CONFIG.RegionBehavior.typeHints ??= {};
   CONFIG.RegionBehavior.typeHints[CONTAINER] = 'DOGMALITER.Container.Hint';
 
+  game.keybindings.register(SYSTEM_ID, 'openChest', {
+    name: 'DOGMALITER.Container.OpenKey',
+    hint: 'DOGMALITER.Container.OpenKeyHint',
+    editable: [{ key: 'KeyE' }],
+    onDown: () => onOpenKey(),
+  });
+  for (const hook of ['canvasReady', 'controlToken', 'createToken', 'deleteToken', 'updateToken', 'createTile', 'updateTile', 'deleteTile',
+    'createRegionBehavior', 'updateRegionBehavior', 'deleteRegionBehavior', 'createItem', 'deleteItem', 'updateItem', 'renderDogmaLiterLootWindow', 'closeDogmaLiterLootWindow']) {
+    Hooks.on(hook, () => queuePrompt());
+  }
+  Hooks.on('refreshToken', (token) => {
+    if (token.controlled || token.actor?.isOwner) queuePrompt();
+  });
+  Hooks.on('canvasPan', () => positionPrompt());
+  Hooks.on('canvasTearDown', () => hidePrompt());
+
   registerGmHandler('lootTake', onTake);
   registerMenuProvider(containerMenu);
   registerDropTarget(chestDropTarget);
@@ -613,6 +895,15 @@ export function registerContainers() {
       onClick: () => configureChestTile(tileDoc),
     });
     if (chest) addHudButton(html, { icon: 'fa-solid fa-sack', tooltip: t('DOGMALITER.Container.Open'), onClick: () => openWindow(tileDoc) });
+    if (chest) {
+      const { locked } = lockOf(tileDoc);
+      addHudButton(html, {
+        icon: locked ? 'fa-solid fa-lock' : 'fa-solid fa-lock-open',
+        tooltip: t(locked ? 'DOGMALITER.Container.Unlock' : 'DOGMALITER.Container.Lock'),
+        className: locked ? 'active' : '',
+        onClick: () => setLock(tileDoc, { locked: !locked }),
+      });
+    }
   });
 
   Hooks.on('createToken', onTokenPlaced);

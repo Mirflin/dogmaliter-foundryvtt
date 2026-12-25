@@ -743,3 +743,115 @@ input.is-invalid {
     border: none;
   }
 }
+
+/* The prompt under a chest in reach (module/rules/containers.mjs). In the
+   body, placed in screen coordinates under the chest. */
+&.dl-chest-prompt {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 5px 12px 5px 6px;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba($r20-accent, 0.35);
+  color: $r20-text;
+  font-family: $font-primary;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 150ms, transform 150ms;
+
+  &.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+  }
+
+  &:hover {
+    border-color: $r20-accent;
+  }
+
+  kbd {
+    min-width: 24px;
+    padding: 2px 6px;
+    background: $r20-paper;
+    border: 1px solid $r20-line;
+    border-radius: 4px;
+    box-shadow: inset 0 -2px 0 rgba(110, 70, 25, 0.45);
+    color: $r20-ink;
+    font-family: $font-primary;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  > i {
+    color: $r20-accent;
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    font-weight: 700;
+  }
+
+  small {
+    color: $r20-muted;
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  &.is-locked > i {
+    color: $r20-danger;
+  }
+}
+
+.dl-lw-lock {
+  color: $r20-danger;
+  font-size: 13px;
+}
+
+.dl-icon-button.is-locked {
+  color: $r20-danger;
+}
+
+/* The GM panel's Chests page. */
+.dl-chest-row {
+  &.is-hidden {
+    opacity: 0.55;
+  }
+}
+
+.dl-chest-img {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dl-chest-locked {
+  color: $r20-danger;
+}
+
+.dl-chest-preview {
+  display: block;
+  margin-top: 2px;
+}
+
+// A chest's prompt on.
+.dl-chest-row .dl-icon-button.is-on {
+  color: $r20-accent;
+}

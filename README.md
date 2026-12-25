@@ -328,6 +328,9 @@ Places that hold items: a token walks up, opens them and takes what is inside.
 - **A dead body**: a token whose actor no player owns, with the **Dead** status. Players right-click it -> **Search**. It holds its actor's inventory (items of type item; an unlinked token - its own copy). The GM fills it beforehand: the Token HUD's **bag** button opens the token's loot window at any time. Or gives the actor a **loot table** (the GM's select at the top of the sheet's Inventory page): each time one of its tokens is put on the map - dragged, pasted, placed with a group - the table is rolled for that token and the GM sees what came out (**Add** to its inventory, **Replace**, **Roll again**, **Cancel**), one token at a time. An unlinked token gets its own; a linked one adds to the actor itself.
 - **The window**: what is inside, with the rarity's colour; **Take** (the stack), **1** (one of it), **Take all** - for your token in reach (the selected one, else your character's), with no wall between for tiles and bodies. Taking runs on the GM's client, checked again: the item moves into the token's actor's inventory (on a stack of the same name) and the GM gets a whisper («Торвальд забирает из «Сундук»: Меч, Зелье ×2»). The window follows what changes for everyone.
 - **The GM's window**: drag items in (or onto the chest on the map), change numbers, × to remove, **Empty**; pick a **loot table** and **Generate** - see what came out, then **Add**, **Replace** what is there, or **Roll again**.
+- **Locked chests**: the GM locks a chest (the lock in its window, its right-click menu, the Tile HUD, the GM panel) and may name a **key** - an item: a player whose token's actor carries an item of that name opens it; with no key, nobody but the GM. A locked chest says so in the menu, the window and the prompt; taking from it is checked on the GM's client too.
+- **The prompt**: with one of your tokens in reach of a chest, a button under the nearest one says **Open** with its key (**E**, changed in Foundry's Configure Controls - "Open the chest nearby"), or that it is locked; a click or the key opens it. Each chest has its own switch (on unless turned off): its settings, the lock window, its right-click menu, the GM panel's **Chests** page (also all at once). A chest without it - a secret stash - gives no sign: no button, and the key does not open it.
+- **GM panel - Chests**: the scene's chests - picture and kind, locked, the table, what they hold - with open, generate, lock, the prompt, key, settings, show on the map, and seen by players or not (a tile's hidden / a behavior's disabled); the prompt on or off for all of them.
 
 ## Loot tables
 
@@ -378,6 +381,7 @@ The Token controls' **dice** button (GM) - or `game.dogmaliter.lootTables.open()
 | `module/rules/containers.mjs` | chests (tiles, the region behavior "Chest (loot)") and dead bodies: what they hold, taking, filling, generating |
 | `module/rules/loot-tables.mjs` | loot tables: storage, rarities, rolling (chances / picks, groups, exclusions, dice) |
 | `module/apps/loot-window.mjs` | a chest's or a body's window; `templates/apps/loot-window.hbs` |
+| `templates/apps/gm-panel/chests.hbs` | the GM panel's Chests page (module/apps/gm-panel.mjs) |
 | `module/apps/loot-tables.mjs` | the loot table editor; `templates/apps/loot-tables.hbs` |
 | `module/helpers/gm-requests.mjs` | players' requests run on the active GM's client, one at a time, with an answer |
 | `module/helpers/dialogs.mjs` | the system's dialogs, themed and wider; `src/scss/components/_dialogs.scss` |

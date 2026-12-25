@@ -3,12 +3,19 @@
   <header class="dl-lw-head">
     <img src="{{img}}" alt=""/>
     <div class="dl-lw-head-text">
-      <strong>{{name}}</strong>
+      <strong>{{name}}{{#if locked}} <i class="fa-solid fa-lock dl-lw-lock" data-tooltip="{{lockHint}}"></i>{{/if}}</strong>
       <span class="dl-hint">{{#if canTake}}<i class="fa-solid fa-person-walking"></i>{{else}}<i class="fa-solid fa-circle-exclamation"></i>{{/if}} {{takeHint}}</span>
     </div>
     {{#if (and isGM body)}}
       <button type="button" class="dl-icon-button" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Container.OpenSheet'}}"><i class="fa-solid fa-id-card"></i></button>
     {{/if}}
+    {{#if isGM}}{{#unless body}}
+      <button type="button" class="dl-icon-button {{#if locked}}is-locked{{/if}}" data-action="lockToggle"
+              data-tooltip="{{#if locked}}{{localize 'DOGMALITER.Container.Unlock'}}{{else}}{{localize 'DOGMALITER.Container.Lock'}}{{/if}}">
+        <i class="fa-solid {{#if locked}}fa-lock{{else}}fa-lock-open{{/if}}"></i>
+      </button>
+      <button type="button" class="dl-icon-button" data-action="lockSettings" data-tooltip="{{localize 'DOGMALITER.Container.LockSettings'}}"><i class="fa-solid fa-key"></i></button>
+    {{/unless}}{{/if}}
   </header>
 
   <ol class="dl-lw-list">
