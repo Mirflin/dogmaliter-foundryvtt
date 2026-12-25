@@ -47,7 +47,8 @@
   "packFolders": [],
   "documentTypes": {
     "RegionBehavior": {
-      "footsteps": {}
+      "footsteps": {},
+      "container": {}
     }
   },
   "socket": true,

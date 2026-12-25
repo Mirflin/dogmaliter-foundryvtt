@@ -22,6 +22,7 @@
   @import 'components/gm-panel';
   @import 'components/token-resources';
   @import 'components/dialogs';
+  @import 'components/loot';
 }
 
 /* Putting a group on the map (module/rules/groups.mjs): the windows step aside */
@@ -36,7 +37,7 @@ body.dl-placing-group #board {
 /* Foundry's Actors sidebar: a player's character (module/helpers/players-first.mjs) */
 .dl-player-mark {
   margin-right: 5px;
-  color: #16a3a8;
+  color: $r20-accent;
   font-size: 0.85em;
 }
 

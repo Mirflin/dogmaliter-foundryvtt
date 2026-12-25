@@ -61,7 +61,7 @@
   padding: 4px 6px;
   background: $r20-panel;
   border: 1px solid $r20-line;
-  border-top: 2px solid var(--dl-tr-color, #{$r20-cyan});
+  border-top: 2px solid var(--dl-tr-color, #{$r20-accent});
   border-radius: 4px;
 }
 
@@ -92,7 +92,7 @@
     text-align: center;
 
     &:focus {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: var(--dl-tr-color, #{$r20-accent});
       outline: none;
     }
   }
@@ -120,7 +120,7 @@
 
     &:hover,
     &:focus-visible {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: var(--dl-tr-color, #{$r20-accent});
       box-shadow: none;
       outline: none;
     }
@@ -140,7 +140,7 @@
   > span {
     display: block;
     height: 100%;
-    background: var(--dl-tr-color, #{$r20-cyan});
+    background: var(--dl-tr-color, #{$r20-accent});
   }
 }
 
@@ -200,8 +200,8 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
-    box-shadow: 0 0 0 1px $r20-cyan;
+    border-color: $r20-accent;
+    box-shadow: 0 0 0 1px $r20-accent;
     outline: none;
   }
 
@@ -228,15 +228,15 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
-    color: $r20-cyan;
+    color: $r20-accent;
     outline: none;
   }
 
   &.is-active {
-    background: $r20-cyan-deep;
-    border-color: $r20-cyan;
+    background: $r20-accent-deep;
+    border-color: $r20-accent;
     color: #fff;
   }
 }
@@ -304,8 +304,8 @@
   height: 22px;
   margin: 0;
   padding: 0 8px;
-  background: $r20-cyan-deep;
-  border: 1px solid $r20-cyan;
+  background: $r20-accent-deep;
+  border: 1px solid $r20-accent;
   border-radius: 3px;
   color: #fff;
   font-size: 11px;
@@ -315,7 +315,7 @@
 
   &:hover,
   &:focus-visible {
-    background: $r20-cyan;
+    background: $r20-accent;
     box-shadow: none;
     outline: none;
   }
@@ -328,7 +328,7 @@
   padding: 3px 6px;
   background: $r20-panel;
   border: 1px solid $r20-line;
-  border-left: 3px solid var(--dl-tr-color, #{$r20-cyan});
+  border-left: 3px solid var(--dl-tr-color, #{$r20-accent});
   border-radius: 4px;
 
   &.is-empty {
@@ -355,7 +355,7 @@
 
     &:hover,
     &:focus-visible {
-      border-color: var(--dl-tr-color, #{$r20-cyan});
+      border-color: var(--dl-tr-color, #{$r20-accent});
       box-shadow: none;
       outline: none;
     }
@@ -364,7 +364,7 @@
 
 .dl-tc-icon {
   flex: 0 0 16px;
-  color: var(--dl-tr-color, #{$r20-cyan});
+  color: var(--dl-tr-color, #{$r20-accent});
   text-align: center;
 }
 

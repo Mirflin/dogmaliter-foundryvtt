@@ -1,6 +1,33 @@
 // GM panel (module/apps/gm-panel.mjs, templates/apps/gm-panel/) and the stat
 // check dialog (macros/stat-roll.js), in the actor sheet's
-// colours: the $r20-* variables of _r20-sheet.scss, imported before this.
+// colours: the $r20-* variables of utils/_colors.scss.
+
+// The windows (GM panel, skill editor and library, a skill's sheet, the
+// talent windows): black edges, a dark brown head.
+&.dl-panel {
+  border: 1px solid $r20-line;
+}
+
+&.dl-panel .window-header {
+  background: $r20-panel-2;
+  border-bottom: 1px solid $r20-line;
+  color: $r20-text;
+
+  .window-title {
+    font-family: $font-primary;
+    font-weight: 700;
+  }
+
+  .header-control,
+  .header-button {
+    color: $r20-muted;
+
+    &:hover {
+      color: $r20-text;
+      text-shadow: none;
+    }
+  }
+}
 
 &.dl-panel {
   .window-content {
@@ -34,8 +61,8 @@
     box-shadow: none;
 
     &:focus {
-      border-color: $r20-cyan;
-      outline: 2px solid $r20-cyan-soft;
+      border-color: $r20-accent;
+      outline: 2px solid $r20-accent-soft;
       outline-offset: 0;
     }
 
@@ -75,7 +102,7 @@
       width: 14px;
       height: 14px;
       margin-top: -5px;
-      background: $r20-cyan;
+      background: $r20-accent;
       border: 2px solid $r20-bg;
       border-radius: 50%;
       appearance: none;
@@ -90,13 +117,13 @@
     &::-moz-range-thumb {
       width: 10px;
       height: 10px;
-      background: $r20-cyan;
+      background: $r20-accent;
       border: 2px solid $r20-bg;
       border-radius: 50%;
     }
 
     &:focus-visible {
-      outline: 2px solid $r20-cyan-soft;
+      outline: 2px solid $r20-accent-soft;
       outline-offset: 2px;
     }
   }
@@ -147,8 +174,8 @@
     margin-bottom: -1px;
     background: $r20-bg;
     border-color: $r20-line;
-    box-shadow: inset 0 2px 0 $r20-cyan;
-    color: $r20-cyan;
+    box-shadow: inset 0 2px 0 $r20-accent;
+    color: $r20-accent;
   }
 }
 
@@ -183,7 +210,7 @@
   margin: 0 0 8px;
   padding: 0;
   border: none;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-family: $font-primary;
   font-size: 12px;
   font-weight: 700;
@@ -269,9 +296,9 @@
   display: inline-block;
   margin-left: 4px;
   padding: 1px 6px;
-  background: $r20-cyan-soft;
+  background: $r20-accent-soft;
   border-radius: 8px;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -288,8 +315,8 @@
   height: 30px;
   margin: 0;
   padding: 0 12px;
-  background: $r20-cyan-deep;
-  border: 1px solid $r20-cyan;
+  background: $r20-accent-deep;
+  border: 1px solid $r20-accent;
   border-radius: 3px;
   color: #fff;
   font-family: $font-primary;
@@ -301,7 +328,7 @@
 
   &:hover,
   &:focus-visible {
-    background: $r20-cyan;
+    background: $r20-accent;
     box-shadow: none;
     outline: none;
   }
@@ -314,7 +341,7 @@
     &:hover,
     &:focus-visible {
       background: $r20-panel-2;
-      border-color: $r20-cyan;
+      border-color: $r20-accent;
     }
   }
 
@@ -334,7 +361,7 @@
     cursor: not-allowed;
 
     &:hover {
-      background: $r20-cyan-deep;
+      background: $r20-accent-deep;
     }
   }
 }
@@ -354,9 +381,9 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
-    color: $r20-cyan;
+    color: $r20-accent;
     outline: none;
   }
 
@@ -392,7 +419,7 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
     outline: none;
   }
@@ -426,7 +453,7 @@
 }
 
 .dl-toggle.is-on .dl-switch {
-  background: $r20-cyan-deep;
+  background: $r20-accent-deep;
 
   &::after {
     background: #fff;
@@ -531,7 +558,7 @@
   cursor: pointer;
 
   &:hover {
-    color: $r20-cyan;
+    color: $r20-accent;
     text-shadow: none;
   }
 }
@@ -618,7 +645,7 @@
   > span {
     display: block;
     height: 100%;
-    background: $r20-cyan;
+    background: $r20-accent;
   }
 }
 
@@ -721,18 +748,18 @@
   }
 
   &:hover span {
-    border-color: var(--dl-chip-color, #{$r20-cyan});
+    border-color: var(--dl-chip-color, #{$r20-accent});
     color: $r20-text;
   }
 
   input:checked + span {
-    background: var(--dl-chip-color, #{$r20-cyan-deep});
-    border-color: var(--dl-chip-color, #{$r20-cyan});
+    background: var(--dl-chip-color, #{$r20-accent-deep});
+    border-color: var(--dl-chip-color, #{$r20-accent});
     color: #fff;
   }
 
   input:focus-visible + span {
-    outline: 2px solid $r20-cyan-soft;
+    outline: 2px solid $r20-accent-soft;
     outline-offset: 1px;
   }
 }
@@ -760,14 +787,14 @@
   cursor: pointer;
 
   &:hover {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     color: $r20-text;
     text-shadow: none;
   }
 
   &.active {
-    background: $r20-cyan-deep;
-    border-color: $r20-cyan;
+    background: $r20-accent-deep;
+    border-color: $r20-accent;
     color: #fff;
 
     .dl-count {
@@ -799,7 +826,7 @@
 }
 
 .dl-list-row.is-current {
-  background: $r20-cyan-soft;
+  background: $r20-accent-soft;
 }
 
 .dl-thumb {
@@ -829,7 +856,7 @@
   text-align: center;
 
   &.is-open {
-    color: $r20-cyan;
+    color: $r20-accent;
   }
 
   &.is-locked {
@@ -840,10 +867,10 @@
 /* Resources on a card: the bar in the resource's colour */
 
 .dl-attr--resource {
-  border-top: 2px solid var(--dl-resource-color, #{$r20-cyan});
+  border-top: 2px solid var(--dl-resource-color, #{$r20-accent});
 
   .dl-bar > span {
-    background: var(--dl-resource-color, #{$r20-cyan});
+    background: var(--dl-resource-color, #{$r20-accent});
   }
 }
 
@@ -936,7 +963,7 @@
 .dl-behavior-icon {
   flex: 0 0 auto;
   width: 18px;
-  color: $r20-cyan;
+  color: $r20-accent;
   text-align: center;
 }
 
@@ -1013,7 +1040,7 @@
 
   &--charge { border-left-color: #c8463f; }
   &--resource { border-left-color: #3f7ccc; }
-  &--attribute { border-left-color: $r20-cyan; }
+  &--attribute { border-left-color: $r20-accent; }
   &--note { border-left-color: $r20-muted; }
 }
 
@@ -1086,8 +1113,8 @@
   resize: vertical;
 
   &:focus {
-    border-color: $r20-cyan;
-    outline: 2px solid $r20-cyan-soft;
+    border-color: $r20-accent;
+    outline: 2px solid $r20-accent-soft;
   }
 }
 
@@ -1146,7 +1173,7 @@
   }
 
   &.is-editing {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 }
 
@@ -1204,7 +1231,7 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     outline: none;
     box-shadow: none;
   }
@@ -1221,7 +1248,7 @@
 
   input {
     margin: 0;
-    accent-color: $r20-cyan;
+    accent-color: $r20-accent;
   }
 }
 
@@ -1337,19 +1364,19 @@
   }
 
   &.active {
-    background: $r20-cyan-soft;
-    border-color: $r20-cyan;
+    background: $r20-accent-soft;
+    border-color: $r20-accent;
   }
 
   &.is-drop {
-    border: 1px dashed $r20-cyan;
-    background: $r20-cyan-soft;
+    border: 1px dashed $r20-accent;
+    background: $r20-accent-soft;
   }
 }
 
 .dl-sl-folder-icon {
   flex: 0 0 18px;
-  color: $r20-cyan;
+  color: $r20-accent;
   text-align: center;
 }
 
@@ -1396,7 +1423,7 @@
   }
 
   &:focus-within {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 }
 
@@ -1427,7 +1454,7 @@
   cursor: grab;
 
   &:hover {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 
   &[hidden] {
@@ -1462,7 +1489,7 @@
   cursor: pointer;
 
   &:hover {
-    color: $r20-cyan;
+    color: $r20-accent;
     text-shadow: none;
   }
 }
@@ -1554,14 +1581,14 @@
   }
 
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 
   &.is-current {
     background: $r20-bg;
     border-color: $r20-line;
-    box-shadow: inset 3px 0 0 $r20-cyan;
-    color: $r20-cyan;
+    box-shadow: inset 3px 0 0 $r20-accent;
+    color: $r20-accent;
   }
 
   &.is-unused {
@@ -1714,18 +1741,18 @@
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
     outline: none;
   }
 
   &.is-selected {
-    background: rgba($r20-cyan, 0.12);
-    border-color: $r20-cyan;
-    box-shadow: inset 0 0 0 1px $r20-cyan;
+    background: rgba($r20-accent, 0.12);
+    border-color: $r20-accent;
+    box-shadow: inset 0 0 0 1px $r20-accent;
 
     > i {
-      color: $r20-cyan;
+      color: $r20-accent;
     }
   }
 }
@@ -1745,6 +1772,45 @@
 .dl-se-identity-fields {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+// The system's own skill pictures, under the picture and the name.
+.dl-se-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dl-se-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 2px;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: $r20-line;
+    background: $r20-panel-2;
+    outline: none;
+    box-shadow: none;
+  }
+
+  &.is-current {
+    border-color: $r20-accent;
+    background: $r20-accent-soft;
+  }
 }
 
 .dl-se-two {
@@ -1810,7 +1876,7 @@
   margin: 14px 0 8px;
   padding: 0;
   border: none;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-family: $font-primary;
   font-size: 11px;
   font-weight: 700;
@@ -1896,7 +1962,7 @@
     > i {
       flex: 0 0 16px;
       padding-top: 2px;
-      color: $r20-cyan;
+      color: $r20-accent;
       text-align: center;
     }
 
@@ -1974,7 +2040,7 @@
   white-space: nowrap;
 
   &--active {
-    color: $r20-cyan;
+    color: $r20-accent;
   }
 
   &--passive {
@@ -2078,8 +2144,8 @@
   }
 
   &.is-current {
-    background: $r20-cyan-soft;
-    border-color: $r20-cyan;
+    background: $r20-accent-soft;
+    border-color: $r20-accent;
   }
 
   &.is-hidden img {
@@ -2289,8 +2355,8 @@
     text-align: center;
 
     &:focus {
-      border-color: $r20-cyan;
-      outline: 2px solid $r20-cyan-soft;
+      border-color: $r20-accent;
+      outline: 2px solid $r20-accent-soft;
     }
 
     &:disabled {
@@ -2515,7 +2581,7 @@
 .dl-sv-row-icon {
   flex: 0 0 18px;
   margin-top: 2px;
-  color: $r20-cyan;
+  color: $r20-accent;
   text-align: center;
 }
 
@@ -2677,8 +2743,8 @@
   &.is-current {
     background: $r20-bg;
     border-color: $r20-line;
-    box-shadow: inset 3px 0 0 $r20-cyan;
-    color: $r20-cyan;
+    box-shadow: inset 3px 0 0 $r20-accent;
+    color: $r20-accent;
   }
 }
 
@@ -2695,7 +2761,7 @@
   }
 
   &.is-current {
-    background: $r20-cyan-soft;
+    background: $r20-accent-soft;
     color: $r20-text;
     font-weight: 700;
   }
@@ -2713,14 +2779,14 @@ button.dl-gp-status-row {
   }
 
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 }
 
 button.dl-gp-nav-item.is-current:hover {
   background: $r20-bg;
-  box-shadow: inset 3px 0 0 $r20-cyan;
-  color: $r20-cyan;
+  box-shadow: inset 3px 0 0 $r20-accent;
+  color: $r20-accent;
 }
 
 .dl-gp-nav-icon {
@@ -2781,7 +2847,7 @@ button.dl-gp-nav-item.is-current:hover {
     text-align: center;
 
     &.is-active {
-      color: $r20-cyan;
+      color: $r20-accent;
     }
   }
 }
@@ -2891,7 +2957,7 @@ button.dl-gp-status-row {
   &.is-capturing {
     margin: 0 -12px;
     padding: 7px 12px;
-    background: $r20-cyan-soft;
+    background: $r20-accent-soft;
   }
 
   &.is-unset .dl-gp-key-name {
@@ -2900,7 +2966,7 @@ button.dl-gp-status-row {
 }
 
 .dl-gp-key-icon {
-  color: $r20-cyan;
+  color: $r20-accent;
   text-align: center;
 }
 
@@ -3069,7 +3135,7 @@ button.dl-gp-status-row {
   align-items: center;
   gap: 6px;
   margin: 10px 2px 4px;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -3196,7 +3262,7 @@ button.dl-gp-status-row {
   }
 
   &--resource .dl-bar > span {
-    background: var(--dl-resource-color, #{$r20-cyan});
+    background: var(--dl-resource-color, #{$r20-accent});
   }
 }
 
@@ -3239,7 +3305,7 @@ button.dl-gp-status-row {
 .dl-grp {
   padding: 0;
   overflow: hidden;
-  border-left: 3px solid $r20-cyan;
+  border-left: 3px solid $r20-accent;
 }
 
 .dl-grp-head {
@@ -3253,7 +3319,7 @@ button.dl-gp-status-row {
 }
 
 .dl-grp-icon {
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 16px;
 }
 
@@ -3331,14 +3397,14 @@ input[type='text'].dl-grp-name {
   padding: 6px 8px;
   background: $r20-bg;
   border: 1px solid $r20-line;
-  border-top: 2px solid var(--dl-res-color, #{$r20-cyan});
+  border-top: 2px solid var(--dl-res-color, #{$r20-accent});
   border-radius: 4px;
 
   .dl-bar {
     flex: 1 0 100%;
 
     > span {
-      background: var(--dl-res-color, #{$r20-cyan});
+      background: var(--dl-res-color, #{$r20-accent});
     }
   }
 }
@@ -3379,7 +3445,7 @@ input[type='text'].dl-grp-name {
   }
 
   &:hover {
-    background: rgba($r20-cyan, 0.05);
+    background: rgba($r20-accent, 0.05);
   }
 
   &.is-away .dl-grp-member-img {
@@ -3418,7 +3484,7 @@ input[type='text'].dl-grp-name {
 
   .dl-player-mark {
     margin-right: 5px;
-    color: $r20-cyan;
+    color: $r20-accent;
     font-size: 0.85em;
   }
 }
@@ -3449,7 +3515,7 @@ input[type='text'].dl-grp-name {
   width: 62px;
 
   .dl-bar > span {
-    background: var(--dl-res-color, #{$r20-cyan});
+    background: var(--dl-res-color, #{$r20-accent});
   }
 
   &.is-low .dl-grp-res-value {
@@ -3546,8 +3612,8 @@ input[type='number'].dl-set-number {
   text-align: center;
 
   &:focus {
-    border-color: $r20-cyan;
-    outline: 2px solid $r20-cyan-soft;
+    border-color: $r20-accent;
+    outline: 2px solid $r20-accent-soft;
     outline-offset: 0;
   }
 }
@@ -3582,7 +3648,7 @@ input[type='number'].dl-set-number {
   }
 
   input:checked + .dl-switch {
-    background: $r20-cyan-deep;
+    background: $r20-accent-deep;
 
     &::after {
       background: #fff;
@@ -3591,7 +3657,7 @@ input[type='number'].dl-set-number {
   }
 
   input:focus-visible + .dl-switch {
-    outline: 2px solid $r20-cyan;
+    outline: 2px solid $r20-accent;
     outline-offset: 2px;
   }
 }
@@ -3670,7 +3736,7 @@ input[type='number'].dl-set-number {
   gap: 6px;
   min-width: 0;
   padding: 3px 6px;
-  border-left: 3px solid $r20-cyan-deep;
+  border-left: 3px solid $r20-accent-deep;
   border-radius: 3px;
 
   &:hover {
@@ -3753,7 +3819,7 @@ input[type='number'].dl-set-number {
   }
 
   input[value='stat']:checked + span {
-    background: $r20-cyan-deep;
+    background: $r20-accent-deep;
     color: #fff;
   }
 
@@ -3768,7 +3834,7 @@ input[type='number'].dl-set-number {
   }
 
   input:focus-visible + span {
-    outline: 2px solid $r20-cyan;
+    outline: 2px solid $r20-accent;
     outline-offset: -2px;
   }
 }
@@ -3799,7 +3865,7 @@ input[type='number'].dl-set-number {
 
   summary {
     cursor: pointer;
-    color: $r20-cyan;
+    color: $r20-accent;
   }
 
   ul {
@@ -3827,7 +3893,7 @@ input[type='number'].dl-set-number {
   padding: 8px 10px;
   background: rgba(0, 0, 0, 0.15);
   border: 1px solid $r20-line;
-  border-left: 3px solid $r20-cyan-deep;
+  border-left: 3px solid $r20-accent-deep;
   border-radius: 4px;
 
   &.dl-sr-crit {
@@ -3890,7 +3956,7 @@ input[type='text'].dl-sr-item-name {
 
   &:focus {
     background: $r20-panel;
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     outline: none;
   }
 }
@@ -3983,7 +4049,7 @@ input[type='text'].dl-sr-item-name {
 
   > label input:focus,
   > label select:focus {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     outline: none;
   }
 
@@ -4037,9 +4103,9 @@ input[type='text'].dl-sr-item-name {
 }
 
 .dl-mus-tab .dl-icon-button.is-on {
-  background: $r20-cyan-soft;
-  border-color: $r20-cyan;
-  color: $r20-cyan;
+  background: $r20-accent-soft;
+  border-color: $r20-accent;
+  color: $r20-accent;
 }
 
 // Now playing.
@@ -4051,9 +4117,9 @@ input[type='text'].dl-sr-item-name {
   max-height: 220px;
   padding: 8px 12px;
   overflow-y: auto;
-  background: linear-gradient(90deg, rgba($r20-cyan, 0.12), transparent 70%), $r20-panel;
+  background: linear-gradient(90deg, rgba($r20-accent, 0.12), transparent 70%), $r20-panel;
   border: 1px solid $r20-line;
-  border-left: 3px solid $r20-cyan;
+  border-left: 3px solid $r20-accent;
   border-radius: 4px;
 
   &.is-quiet {
@@ -4074,7 +4140,7 @@ input[type='text'].dl-sr-item-name {
 }
 
 .dl-mus-now-title {
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -4122,7 +4188,7 @@ input[type='text'].dl-sr-item-name {
     display: block;
     width: 0;
     height: 100%;
-    background: $r20-cyan;
+    background: $r20-accent;
     transition: width 0.9s linear;
   }
 }
@@ -4165,13 +4231,13 @@ input[type='text'].dl-sr-item-name {
   border-radius: 4px;
 
   &.is-drop-target {
-    border-color: $r20-cyan;
-    background: $r20-cyan-soft;
+    border-color: $r20-accent;
+    background: $r20-accent-soft;
   }
 }
 
 .dl-mus-col-title {
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -4212,8 +4278,8 @@ input[type='text'].dl-sr-item-name {
   }
 
   &.is-drop-target {
-    border-color: $r20-cyan;
-    background: $r20-cyan-soft;
+    border-color: $r20-accent;
+    background: $r20-accent-soft;
   }
 }
 
@@ -4225,7 +4291,7 @@ input[type='text'].dl-sr-item-name {
   padding: 0;
   background: none;
   border: none;
-  color: var(--dl-folder-color, #{$r20-cyan});
+  color: var(--dl-folder-color, #{$r20-accent});
   cursor: pointer;
 
   &:hover,
@@ -4304,16 +4370,16 @@ input[type='text'].dl-mus-folder-name {
   &.is-selected {
     background: $r20-bg;
     border-color: $r20-line;
-    box-shadow: inset 3px 0 0 $r20-cyan;
+    box-shadow: inset 3px 0 0 $r20-accent;
   }
 
   &.is-playing .dl-mus-playlist-name {
-    color: $r20-cyan;
+    color: $r20-accent;
   }
 
   &.is-drop-target {
-    border: 1px dashed $r20-cyan;
-    background: $r20-cyan-soft;
+    border: 1px dashed $r20-accent;
+    background: $r20-accent-soft;
   }
 }
 
@@ -4356,8 +4422,8 @@ input[type='text'].dl-mus-folder-name {
 
   &:hover,
   &:focus-visible {
-    background: $r20-cyan-deep;
-    border-color: $r20-cyan;
+    background: $r20-accent-deep;
+    border-color: $r20-accent;
     box-shadow: none;
     color: #fff;
     outline: none;
@@ -4366,8 +4432,8 @@ input[type='text'].dl-mus-folder-name {
 
 .dl-mus-playlist.is-playing .dl-mus-play-mini,
 .dl-mus-track.is-playing .dl-mus-play-mini {
-  background: $r20-cyan-deep;
-  border-color: $r20-cyan;
+  background: $r20-accent-deep;
+  border-color: $r20-accent;
   color: #fff;
 }
 
@@ -4376,8 +4442,8 @@ input[type='text'].dl-mus-folder-name {
   border-style: solid;
 
   &.is-drop-target {
-    border: 1px dashed $r20-cyan;
-    box-shadow: inset 0 0 0 2px $r20-cyan-soft;
+    border: 1px dashed $r20-accent;
+    box-shadow: inset 0 0 0 2px $r20-accent-soft;
   }
 }
 
@@ -4400,8 +4466,8 @@ input[type='text'].dl-mus-folder-name {
   height: 40px;
   margin: 0;
   padding: 0;
-  background: $r20-cyan-deep;
-  border: 1px solid $r20-cyan;
+  background: $r20-accent-deep;
+  border: 1px solid $r20-accent;
   border-radius: 50%;
   color: #fff;
   font-size: 15px;
@@ -4409,7 +4475,7 @@ input[type='text'].dl-mus-folder-name {
 
   &:hover,
   &:focus-visible {
-    background: $r20-cyan;
+    background: $r20-accent;
     box-shadow: none;
     outline: none;
   }
@@ -4523,13 +4589,13 @@ input[type='text'].dl-mus-title {
   }
 
   &.is-playing {
-    background: rgba($r20-cyan, 0.08);
-    border-color: rgba($r20-cyan, 0.4);
+    background: rgba($r20-accent, 0.08);
+    border-color: rgba($r20-accent, 0.4);
   }
 
   &.is-drop-target {
-    border: 1px dashed $r20-cyan;
-    background: $r20-cyan-soft;
+    border: 1px dashed $r20-accent;
+    background: $r20-accent-soft;
   }
 
   .dl-icon-button {
@@ -4711,15 +4777,15 @@ input[type='text'].dl-mus-track-name {
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
     outline: none;
   }
 
   &.is-current {
-    background: rgba($r20-cyan, 0.15);
-    border-color: $r20-cyan;
-    color: $r20-cyan;
+    background: rgba($r20-accent, 0.15);
+    border-color: $r20-accent;
+    color: $r20-accent;
   }
 }
 
@@ -4758,7 +4824,7 @@ input[type='text'].dl-mus-track-name {
 
     &.is-current {
       opacity: 1;
-      color: $r20-cyan;
+      color: $r20-accent;
     }
   }
 }
@@ -4770,9 +4836,9 @@ input[type='text'].dl-mus-track-name {
   gap: 4px;
   margin-left: 8px;
   padding: 1px 8px;
-  border: 1px dashed $r20-cyan;
+  border: 1px dashed $r20-accent;
   border-radius: 10px;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -4842,8 +4908,8 @@ input[type='text'].dl-mus-track-name {
   }
 
   path {
-    fill: $r20-cyan-soft;
-    stroke: $r20-cyan;
+    fill: $r20-accent-soft;
+    stroke: $r20-accent;
     stroke-width: 1.5;
     stroke-linejoin: round;
   }
@@ -4949,18 +5015,18 @@ input[type='text'].dl-mus-track-name {
 
   &:hover,
   &:focus-visible {
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
     box-shadow: none;
     outline: none;
   }
 
   &.is-selected {
-    background: rgba($r20-cyan, 0.15);
-    border-color: $r20-cyan;
-    color: $r20-cyan;
+    background: rgba($r20-accent, 0.15);
+    border-color: $r20-accent;
+    color: $r20-accent;
 
     > i {
-      color: $r20-cyan;
+      color: $r20-accent;
     }
   }
 }
@@ -4971,9 +5037,9 @@ input[type='text'].dl-mus-track-name {
   gap: 6px;
   padding: 0 10px;
   height: 28px;
-  border: 1px dashed $r20-cyan;
+  border: 1px dashed $r20-accent;
   border-radius: 14px;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-size: 12px;
 
   &.is-on {
@@ -5724,7 +5790,7 @@ input[type='text'].dl-mus-track-name {
   }
 
   thead .dl-cl-name {
-    color: $r20-cyan;
+    color: $r20-accent;
     font-size: 13px;
   }
 
@@ -5756,6 +5822,6 @@ input[type='text'].dl-mus-track-name {
   cursor: pointer;
 
   &:hover {
-    color: $r20-cyan;
+    color: $r20-accent;
   }
 }

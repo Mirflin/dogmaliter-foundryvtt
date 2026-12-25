@@ -1,0 +1,745 @@
+// Loot on the ground (module/rules/loot.mjs): the right-click menu over the
+// map, and the GM's settings window.
+
+// The menu: in the body, beside the cursor.
+&.dl-loot-menu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 4px;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  color: $r20-text;
+  font-family: $font-primary;
+  font-size: 13px;
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 4px 6px 8px;
+    border-bottom: 1px solid $r20-line;
+
+    img {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      background: $r20-paper-edge;
+      border: 1px solid $r20-line;
+      border-radius: 3px;
+    }
+
+    strong {
+      color: #fff;
+      line-height: 1.25;
+    }
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 6px 8px;
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    color: $r20-text;
+    font-size: 13px;
+    line-height: 1.25;
+    text-align: left;
+    cursor: pointer;
+
+    i {
+      flex: 0 0 16px;
+      color: $r20-accent;
+      text-align: center;
+    }
+
+    span {
+      display: flex;
+      flex-direction: column;
+    }
+
+    small {
+      color: $r20-muted;
+      font-size: 11px;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: $r20-panel-2;
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+  }
+}
+
+// The settings window: the item on top, the players as ticks.
+.dl-loot-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    background: $r20-paper-edge;
+    border: 1px solid $r20-line;
+    border-radius: 4px;
+  }
+
+  strong {
+    font-size: 16px;
+  }
+}
+
+.dl-loot-users {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.dl-loot-user-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border: 1px solid $r20-line;
+  border-radius: 50%;
+}
+
+// How it looks on the map: the item's picture, the drawings, the GM's own.
+.dl-loot-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dl-loot-look {
+  position: relative;
+  display: block;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+
+  img {
+    display: block;
+    width: 52px;
+    height: 52px;
+    padding: 3px;
+    object-fit: contain;
+    background: $r20-panel;
+    border: 2px solid $r20-line;
+    border-radius: 4px;
+    transition: border-color 120ms, background 120ms;
+  }
+
+  &:hover img {
+    background: $r20-panel-2;
+  }
+
+  input:checked + img {
+    background: $r20-accent-soft;
+    border-color: $r20-accent;
+  }
+
+  input:focus-visible + img {
+    outline: 2px solid $r20-accent;
+    outline-offset: 2px;
+  }
+}
+
+.dl-loot-custom {
+  display: flex;
+  gap: 6px;
+
+  input {
+    flex: 1 1 auto;
+  }
+
+  button {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 32px;
+    margin: 0;
+  }
+}
+
+// An item's picture framed in its rarity's colour, glowing inside - as the
+// site's inventory draws its items.
+@mixin rarity-frame {
+  background: $r20-bg;
+  border: 1px solid var(--dl-rarity, #{$r20-line});
+  border-radius: 4px;
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--dl-rarity, transparent) 35%, transparent);
+}
+
+// Number fields of the loot windows, in the panels' colours (the panels style text fields and selects).
+.dl-lw,
+.dl-ltt {
+  input[type='number'] {
+    min-width: 0;
+    margin: 0;
+    padding: 2px 6px;
+    background: $r20-panel;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    color: $r20-text;
+    font-family: $font-primary;
+    box-shadow: none;
+
+    &:focus {
+      border-color: $r20-accent;
+      outline: 2px solid $r20-accent-soft;
+      outline-offset: 0;
+    }
+  }
+}
+
+.dl-lw-row input[type='number'],
+.dl-ltt-row input[type='number'] {
+  background: $r20-bg;
+}
+
+/* Chests and the dead (module/apps/loot-window.mjs): what is inside. Also
+   the list of what a table rolled, in the dialogs. */
+
+&.dl-loot-window .window-content {
+  overflow-y: auto;
+}
+
+.dl-lw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.dl-lw-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  > img {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    background: $r20-panel;
+    border: 1px solid $r20-line;
+    border-radius: 4px;
+  }
+}
+
+.dl-lw-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    color: #fff;
+    font-size: 16px;
+  }
+}
+
+.dl-lw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dl-lw-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 6px 3px 4px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-left: 4px solid var(--dl-rarity, #{$r20-line});
+  border-radius: 3px;
+
+  > img {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    @include rarity-frame;
+  }
+}
+
+.dl-lw-name {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  color: $r20-text;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.dl-lw-rarity {
+  color: var(--dl-rarity, #{$r20-muted});
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dl-lw-qty {
+  flex: 0 0 auto;
+  color: $r20-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='number'].dl-lw-qty-input {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 26px;
+  text-align: center;
+}
+
+.dl-lw-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.dl-lw-take {
+  width: 30px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: $r20-accent-deep;
+  border: 1px solid $r20-accent;
+  border-radius: 3px;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: $r20-accent;
+    outline: none;
+    box-shadow: none;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &--one {
+    background: transparent;
+    border-color: $r20-line;
+    color: $r20-text;
+  }
+}
+
+.dl-lw-empty {
+  padding: 16px 0;
+  color: $r20-muted;
+  font-style: italic;
+  text-align: center;
+}
+
+.dl-lw-take-all {
+  justify-content: center;
+  height: 34px;
+}
+
+.dl-lw-gm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid $r20-line;
+}
+
+.dl-lw-gm-row {
+  display: flex;
+  gap: 6px;
+
+  select {
+    flex: 1 1 auto;
+  }
+}
+
+/* The loot table editor (module/apps/loot-tables.mjs). */
+
+&.dl-loot-tables .window-content {
+  overflow: hidden;
+}
+
+.dl-ltt {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.dl-ltt-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+  background: $r20-panel;
+  border-right: 1px solid $r20-line;
+
+  > .dl-button {
+    justify-content: center;
+  }
+}
+
+.dl-ltt-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.dl-ltt-table {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 7px 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: $r20-muted;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+
+  span:first-of-type {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: $r20-panel-2;
+    color: $r20-text;
+  }
+
+  &.is-current {
+    background: $r20-bg;
+    border-color: $r20-line;
+    box-shadow: inset 3px 0 0 $r20-accent;
+    color: $r20-accent;
+  }
+}
+
+.dl-ltt-count {
+  padding: 0 6px;
+  background: $r20-panel-2;
+  border-radius: 8px;
+  color: $r20-text;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dl-ltt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.dl-ltt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.dl-ltt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  &--grow {
+    flex: 1 1 200px;
+  }
+
+  &--small input {
+    width: 80px;
+  }
+}
+
+.dl-ltt-head-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+input.is-invalid {
+  border-color: $r20-danger;
+  outline: 1px solid rgba($r20-danger, 0.5);
+}
+
+.dl-ltt-rarities {
+  padding: 8px 10px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-radius: 4px;
+
+  summary {
+    color: $r20-text;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  > .dl-hint {
+    margin: 6px 0;
+  }
+}
+
+.dl-ltt-rarity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 14px;
+  margin-bottom: 8px;
+}
+
+.dl-ltt-rarity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 6px;
+  border-left: 3px solid var(--dl-rarity);
+  color: var(--dl-rarity);
+  font-weight: 700;
+
+  span:first-of-type {
+    flex: 1 1 auto;
+  }
+
+  input[type='color'] {
+    width: 30px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid $r20-line;
+    background: none;
+  }
+
+  input[type='number'] {
+    width: 70px;
+    height: 26px;
+  }
+}
+
+// A group: its name, and the rarity it gives all its entries.
+.dl-ltt-group {
+  border-left-color: var(--dl-rarity, #{$r20-line});
+  color: $r20-text;
+
+  i {
+    color: var(--dl-rarity, #{$r20-muted});
+  }
+
+  select {
+    width: 130px;
+    height: 26px;
+    font-size: 12px;
+  }
+}
+
+.dl-ltt-exclude i {
+  width: 22px;
+  color: $r20-muted;
+  text-align: center;
+}
+
+.dl-ltt-times {
+  color: $r20-muted;
+}
+
+// The entries: a grid of rows.
+.dl-ltt-entries {
+  --dl-ltt-columns: 32px minmax(110px, 1fr) 104px 62px 58px 64px 78px 64px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  &.is-pick {
+    --dl-ltt-columns: 32px minmax(110px, 1fr) 104px 62px 58px 64px 78px 38px 64px 24px 28px;
+  }
+}
+
+.dl-ltt-row {
+  display: grid;
+  grid-template-columns: var(--dl-ltt-columns);
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 4px;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
+  border-left: 4px solid var(--dl-rarity, #{$r20-line});
+  border-radius: 3px;
+
+  > img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    @include rarity-frame;
+    cursor: pointer;
+  }
+
+  input[type='text'],
+  input[type='number'],
+  select {
+    width: 100%;
+    height: 26px;
+    padding: 2px 5px;
+    font-size: 12px;
+  }
+
+  input[type='checkbox'] {
+    justify-self: center;
+    margin: 0;
+    accent-color: $r20-accent;
+  }
+
+  &.is-off {
+    opacity: 0.5;
+  }
+
+  &--head {
+    background: transparent;
+    border-color: transparent;
+    color: $r20-muted;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+.dl-ltt-name {
+  overflow: hidden;
+  color: $r20-text;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-ltt-share {
+  display: flex;
+  flex-direction: column;
+  color: $r20-accent;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+
+  small {
+    color: $r20-muted;
+    font-weight: 400;
+  }
+}
+
+.dl-ltt-excludes-button {
+  justify-content: center;
+}
+
+.dl-ltt-drop {
+  padding: 14px;
+  border: 2px dashed $r20-line;
+  border-radius: 4px;
+  color: $r20-muted;
+  text-align: center;
+
+  &--big {
+    margin: auto 0;
+    padding: 60px 20px;
+    font-size: 15px;
+  }
+}
+
+.dl-ltt-excludes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dl-ltt-exclude img {
+  width: 22px;
+  height: 22px;
+  border: none;
+}
+
+.dl-ltt-sim {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 4px 6px;
+    border-bottom: 1px solid $r20-line;
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+
+  tbody tr {
+    box-shadow: inset 3px 0 0 var(--dl-rarity, transparent);
+  }
+}
+
+.dl-ltt-sim-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  img {
+    width: 22px;
+    height: 22px;
+    border: none;
+  }
+}

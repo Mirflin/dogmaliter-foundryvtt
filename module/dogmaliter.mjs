@@ -35,6 +35,12 @@ import { registerCursors } from './helpers/cursors.mjs';
 import { registerMusic } from './apps/music.mjs';
 import * as talentRules from './rules/talents.mjs';
 import * as groups from './rules/groups.mjs';
+import * as loot from './rules/loot.mjs';
+import * as lootTableRules from './rules/loot-tables.mjs';
+import * as containers from './rules/containers.mjs';
+import { DogmaLiterLootWindow, registerLootWindow } from './apps/loot-window.mjs';
+import { lootTables, registerLootTablesEditor } from './apps/loot-tables.mjs';
+import { registerGmRequests } from './helpers/gm-requests.mjs';
 import { openTalentEditor } from './apps/talent-editor.mjs';
 import { openTalentViewer } from './apps/talent-viewer.mjs';
 import { chooseOption, pickSkill } from './apps/talent-pickers.mjs';
@@ -68,6 +74,12 @@ Hooks.once('init', function () {
     resetHudLayout,
     /** Groups of characters (the GM panel's Groups page). */
     groups,
+    /** Items lying on the map, picked up by tokens (module/rules/loot.mjs). */
+    loot,
+    /** Chests and dead bodies (module/rules/containers.mjs); `openWindow(doc)` shows one. */
+    containers: { ...containers, openWindow: (doc) => DogmaLiterLootWindow.open(doc) },
+    /** Loot tables (module/rules/loot-tables.mjs); `open()` - the editor. */
+    lootTables: { ...lootTableRules, open: () => lootTables.open() },
     // Talent trees (module/rules/talents.mjs).
     talents: {
       ...talentRules,
@@ -90,6 +102,14 @@ Hooks.once('init', function () {
   registerStatRollConfig(() => gmPanel.refresh());
   chatLines.registerChatLines(() => gmPanel.refresh());
   groups.registerGroups(() => gmPanel.refresh());
+  loot.registerLoot();
+  lootTableRules.registerLootTables(() => {
+    lootTables.refresh();
+    DogmaLiterLootWindow.refreshAll();
+  });
+  containers.registerContainers();
+  registerLootWindow();
+  registerLootTablesEditor();
   registerCursors();
   registerMusic();
   registerFootsteps();
@@ -171,6 +191,7 @@ Hooks.once('ready', function () {
   Hooks.on('hotbarDrop', (bar, data, slot) => createItemMacro(data, slot));
 
   registerTriggerHooks();
+  registerGmRequests();
   chatLines.registerChatLineFilter();
   loadChatLanguage();
   charges.registerCharges();

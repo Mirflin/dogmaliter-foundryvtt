@@ -1,0 +1,127 @@
+{{!-- The loot table editor: module/apps/loot-tables.mjs. --}}
+<div class="dl-ltt">
+  <aside class="dl-ltt-side">
+    <button type="button" class="dl-button" data-action="tableCreate"><i class="fa-solid fa-plus"></i> {{localize 'DOGMALITER.LootTables.New'}}</button>
+    <ol class="dl-ltt-list">
+      {{#each tables as |entry|}}
+        <li>
+          <button type="button" class="dl-ltt-table {{#if entry.current}}is-current{{/if}}" data-action="tablePick" data-table-id="{{entry.id}}">
+            <i class="fa-solid fa-dice"></i><span>{{entry.name}}</span><span class="dl-ltt-count">{{entry.count}}</span>
+          </button>
+        </li>
+      {{else}}
+        <li class="dl-hint">{{localize 'DOGMALITER.LootTables.None'}}</li>
+      {{/each}}
+    </ol>
+  </aside>
+
+  <section class="dl-ltt-main">
+    {{#if table}}
+      <div class="dl-ltt-head">
+        <label class="dl-ltt-field dl-ltt-field--grow">
+          <span class="dl-label">{{localize 'DOGMALITER.LootTables.Name'}}</span>
+          <input type="text" data-field="name" value="{{table.name}}" placeholder="{{localize 'DOGMALITER.LootTables.Unnamed'}}" spellcheck="false"/>
+        </label>
+        <label class="dl-ltt-field">
+          <span class="dl-label">{{localize 'DOGMALITER.LootTables.Mode'}}</span>
+          <select data-field="mode">
+            <option value="chance" {{#unless table.pick}}selected{{/unless}}>{{localize 'DOGMALITER.LootTables.ModeChance'}}</option>
+            <option value="pick" {{#if table.pick}}selected{{/if}}>{{localize 'DOGMALITER.LootTables.ModePick'}}</option>
+          </select>
+        </label>
+        {{#if table.pick}}
+          <label class="dl-ltt-field dl-ltt-field--small">
+            <span class="dl-label">{{localize 'DOGMALITER.LootTables.Rolls'}}</span>
+            <input type="text" data-field="rolls" value="{{table.rolls}}" class="{{#unless table.rollsValid}}is-invalid{{/unless}}" spellcheck="false"
+                   data-tooltip="{{localize 'DOGMALITER.LootTables.RollsHint'}}"/>
+          </label>
+        {{/if}}
+        <div class="dl-ltt-head-buttons">
+          <button type="button" class="dl-button" data-action="tryOnce"><i class="fa-solid fa-dice"></i> {{localize 'DOGMALITER.LootTables.TryOnce'}}</button>
+          <button type="button" class="dl-button dl-button--quiet" data-action="tryMany" data-tooltip="{{localize 'DOGMALITER.LootTables.TryManyHint'}}"><i class="fa-solid fa-chart-simple"></i> ×1000</button>
+          <button type="button" class="dl-icon-button" data-action="tableCopy" data-tooltip="{{localize 'DOGMALITER.LootTables.Copy'}}"><i class="fa-solid fa-copy"></i></button>
+          <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="tableDelete" data-tooltip="{{localize 'DOGMALITER.LootTables.Delete'}}"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+      <p class="dl-hint">{{#if table.pick}}{{localize 'DOGMALITER.LootTables.ModePickHint'}}{{else}}{{localize 'DOGMALITER.LootTables.ModeChanceHint'}}{{/if}}</p>
+
+      <details class="dl-ltt-rarities">
+        <summary><i class="fa-solid fa-gem"></i> {{localize 'DOGMALITER.LootTables.Rarities'}}</summary>
+        <p class="dl-hint">{{localize 'DOGMALITER.LootTables.RaritiesHint'}}</p>
+        <div class="dl-ltt-rarity-grid">
+          {{#each table.rarities as |rarity|}}
+            <label class="dl-ltt-rarity" style="--dl-rarity: {{rarity.color}}">
+              <input type="color" value="{{rarity.color}}" data-rarity="{{rarity.key}}" data-rarity-field="color" aria-label="{{rarity.label}}"/>
+              <span>{{rarity.label}}</span>
+              <span class="dl-ltt-times">×</span>
+              <input type="number" min="0" step="0.05" value="{{rarity.multiplier}}" data-rarity="{{rarity.key}}" data-rarity-field="multiplier"/>
+            </label>
+          {{/each}}
+        </div>
+        <button type="button" class="dl-button dl-button--quiet dl-button--small" data-action="rarityReset"><i class="fa-solid fa-rotate-left"></i> {{localize 'DOGMALITER.LootTables.RaritiesReset'}}</button>
+      </details>
+
+      {{#if table.groupList.length}}
+        <details class="dl-ltt-rarities dl-ltt-groups" open>
+          <summary><i class="fa-solid fa-layer-group"></i> {{localize 'DOGMALITER.LootTables.Groups'}}</summary>
+          <p class="dl-hint">{{localize 'DOGMALITER.LootTables.GroupsHint'}}</p>
+          <div class="dl-ltt-rarity-grid">
+            {{#each table.groupList as |group|}}
+              <label class="dl-ltt-rarity dl-ltt-group" {{#if group.color}}style="--dl-rarity: {{group.color}}"{{/if}}>
+                <i class="fa-solid fa-layer-group"></i>
+                <span>{{group.name}} <small class="dl-hint">({{group.count}})</small></span>
+                <select data-group="{{group.name}}" aria-label="{{localize 'DOGMALITER.LootTables.RarityColumn'}}">
+                  {{#each group.rarityOptions as |option|}}<option value="{{option.key}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}
+                </select>
+              </label>
+            {{/each}}
+          </div>
+        </details>
+      {{/if}}
+
+      <datalist id="dl-ltt-groups">{{#each groups as |group|}}<option value="{{group}}"></option>{{/each}}</datalist>
+      <div class="dl-ltt-entries {{#if table.pick}}is-pick{{/if}}">
+        <div class="dl-ltt-row dl-ltt-row--head">
+          <span></span>
+          <span>{{localize 'DOGMALITER.LootTables.Item'}}</span>
+          <span>{{localize 'DOGMALITER.LootTables.RarityColumn'}}</span>
+          <span>{{#if table.pick}}{{localize 'DOGMALITER.LootTables.Weight'}}{{else}}{{localize 'DOGMALITER.LootTables.Chance'}}{{/if}}</span>
+          <span data-tooltip="{{localize 'DOGMALITER.LootTables.ShareHint'}}">{{localize 'DOGMALITER.LootTables.Share'}}</span>
+          <span data-tooltip="{{localize 'DOGMALITER.LootTables.QuantityHint'}}">{{localize 'DOGMALITER.LootTables.Quantity'}}</span>
+          <span data-tooltip="{{localize 'DOGMALITER.LootTables.GroupHint'}}">{{localize 'DOGMALITER.LootTables.Group'}}</span>
+          {{#if table.pick}}<span data-tooltip="{{localize 'DOGMALITER.LootTables.UniqueHint'}}">{{localize 'DOGMALITER.LootTables.Unique'}}</span>{{/if}}
+          <span>{{localize 'DOGMALITER.LootTables.Excludes'}}</span>
+          <span data-tooltip="{{localize 'DOGMALITER.LootTables.EnabledHint'}}"><i class="fa-solid fa-power-off"></i></span>
+          <span></span>
+        </div>
+        {{#each table.entries as |entry|}}
+          <div class="dl-ltt-row {{#unless entry.enabled}}is-off{{/unless}}" data-entry-id="{{entry.id}}" {{#if entry.color}}style="--dl-rarity: {{entry.color}}"{{/if}}>
+            <img src="{{entry.img}}" alt="" data-action="entryOpen" data-tooltip="{{localize 'DOGMALITER.LootTables.OpenItem'}}"/>
+            <span class="dl-ltt-name">{{entry.name}}</span>
+            <select data-entry-field="rarity" {{#if entry.byGroup}}disabled data-tooltip="{{localize 'DOGMALITER.LootTables.RarityByGroup' name=entry.group}}"{{/if}}>
+              {{#each entry.rarityOptions as |option|}}<option value="{{option.key}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>{{/each}}
+            </select>
+            {{#if @root.table.pick}}
+              <input type="number" min="0" step="0.5" value="{{entry.weight}}" data-entry-field="weight"/>
+            {{else}}
+              <input type="number" min="0" max="100" step="0.5" value="{{entry.chance}}" data-entry-field="chance"/>
+            {{/if}}
+            <span class="dl-ltt-share">{{entry.share}}{{#unless (eq entry.multiplier 1)}}<small>×{{entry.multiplier}}</small>{{/unless}}</span>
+            <input type="text" value="{{entry.quantity}}" data-entry-field="quantity" class="{{#unless entry.quantityValid}}is-invalid{{/unless}}" spellcheck="false"/>
+            <input type="text" value="{{entry.group}}" data-entry-field="group" list="dl-ltt-groups" spellcheck="false"/>
+            {{#if @root.table.pick}}<input type="checkbox" {{#if entry.unique}}checked{{/if}} data-entry-field="unique"/>{{/if}}
+            <button type="button" class="dl-button dl-button--quiet dl-button--small dl-ltt-excludes-button" data-action="entryExcludes"
+                    data-tooltip="{{#if entry.excludesLabel}}{{entry.excludesLabel}}{{else}}{{localize 'DOGMALITER.LootTables.ExcludesNone'}}{{/if}}">
+              <i class="fa-solid fa-ban"></i> {{entry.excludesCount}}
+            </button>
+            <input type="checkbox" {{#if entry.enabled}}checked{{/if}} data-entry-field="enabled"/>
+            <button type="button" class="dl-icon-button dl-icon-button--danger" data-action="entryDelete" data-tooltip="{{localize 'DOGMALITER.Loot.Remove'}}"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        {{/each}}
+        <div class="dl-ltt-drop"><i class="fa-solid fa-hand-pointer"></i> {{localize 'DOGMALITER.LootTables.DropHint'}}</div>
+      </div>
+    {{else}}
+      <div class="dl-ltt-drop dl-ltt-drop--big"><i class="fa-solid fa-dice"></i> {{localize 'DOGMALITER.LootTables.Empty'}}</div>
+    {{/if}}
+  </section>
+</div>

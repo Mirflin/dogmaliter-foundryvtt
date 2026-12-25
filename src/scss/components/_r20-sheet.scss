@@ -1,23 +1,26 @@
-// Roll20-style actor sheet (templates/actor/actor-sheet.hbs), dark gray with
-// a dark cyan accent.
+// Roll20-style actor sheet (templates/actor/actor-sheet.hbs): black edges,
+// dark brown grounds, the fields and the skills like old paper. The palette
+// is the $r20-* variables of utils/_colors.scss.
 //
 // Colours are set explicitly rather than inherited: Foundry's light and dark
 // interface themes would otherwise each restyle the inputs and the editor
 // differently, and the sheet is meant to look the same for everyone.
 
-$r20-bg: #1b1f22; // window ground - dark gray
-$r20-panel: #23292d; // cards, fields
-$r20-panel-2: #2b3338; // toolbar, table headers, hover
-$r20-line: #37424a;
-$r20-text: #dce4e8;
-$r20-muted: #8c9ba4;
-$r20-cyan: #16a3a8; // accent - dark cyan, bright enough to read on gray
-$r20-cyan-deep: #0e7479; // buttons, selections
-$r20-cyan-soft: rgba(22, 163, 168, 0.2);
-$r20-danger: #e06b72;
+// A field written on old paper: dark ink, the rim browned with age.
+@mixin r20-paper-field {
+  background: $r20-paper;
+  border-color: $r20-line;
+  box-shadow: inset 0 0 6px rgba(110, 70, 25, 0.35);
+  color: $r20-ink;
+
+  &::placeholder {
+    color: $r20-ink-muted;
+  }
+}
 
 &.r20-sheet {
   container: r20-sheet / inline-size;
+  border: 1px solid $r20-line;
 }
 
 // The window's own head, in the panels' colours.
@@ -67,28 +70,26 @@ $r20-danger: #e06b72;
     height: 32px;
     margin: 0;
     padding: 6px 8px;
-    background: $r20-panel;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-text;
     font-family: $font-primary;
     font-size: 14px;
-    box-shadow: none;
+    @include r20-paper-field;
 
     &:focus {
-      border-color: $r20-cyan;
-      outline: 2px solid $r20-cyan-soft;
+      border-color: $r20-accent-deep;
+      outline: 2px solid $r20-accent-soft;
       outline-offset: 0;
     }
 
     &::placeholder {
-      color: $r20-muted;
       opacity: 1;
     }
 
     &:disabled {
       background: transparent;
       border-color: transparent;
+      box-shadow: none;
       color: $r20-text;
     }
   }
@@ -121,22 +122,18 @@ $r20-danger: #e06b72;
   border-bottom: 1px solid $r20-line;
   text-align: center;
 
-  .r20-name {
+  // The name: a slip of old paper, the same for those who cannot edit it.
+  // `input.` to outweigh the sheet's own rule for disabled fields.
+  input.r20-name,
+  input.r20-name:disabled {
     height: auto;
-    padding: 4px 6px;
-    background: transparent;
-    border-color: transparent;
+    padding: 4px 8px;
+    border: 1px solid $r20-line;
     font-size: 18px;
     font-weight: 700;
     text-align: center;
-
-    &:hover {
-      border-color: $r20-line;
-    }
-
-    &:focus {
-      background: $r20-bg;
-    }
+    @include r20-paper-field;
+    box-shadow: inset 0 0 8px rgba(110, 70, 25, 0.45), 0 2px 4px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -147,7 +144,7 @@ $r20-danger: #e06b72;
   background: $r20-bg;
   border: 1px solid $r20-line;
   border-radius: 6px;
-  box-shadow: 0 0 0 3px $r20-bg, 0 0 0 4px $r20-cyan-deep;
+  box-shadow: 0 0 0 3px $r20-bg, 0 0 0 4px $r20-accent-deep;
 
   &[data-edit] {
     cursor: pointer;
@@ -206,7 +203,7 @@ $r20-danger: #e06b72;
   padding: 4px 8px 5px;
   background: $r20-bg;
   border: 1px solid $r20-line;
-  border-left: 3px solid var(--r20-resource-color, #{$r20-cyan});
+  border-left: 3px solid var(--r20-resource-color, #{$r20-accent});
   border-radius: 3px;
 
   .r20-label {
@@ -259,8 +256,8 @@ $r20-danger: #e06b72;
   &.active {
     background: $r20-bg;
     border-color: $r20-line;
-    box-shadow: inset 3px 0 0 $r20-cyan;
-    color: $r20-cyan;
+    box-shadow: inset 3px 0 0 $r20-accent;
+    color: $r20-accent;
     text-shadow: none;
   }
 }
@@ -313,7 +310,7 @@ $r20-danger: #e06b72;
 
   &:hover {
     background: $r20-panel-2;
-    border-color: $r20-cyan;
+    border-color: $r20-accent;
   }
 }
 
@@ -348,7 +345,7 @@ $r20-danger: #e06b72;
     width: 14px;
     height: 14px;
     margin: 0;
-    accent-color: var(--r20-resource-color, #{$r20-cyan});
+    accent-color: var(--r20-resource-color, #{$r20-accent});
   }
 }
 
@@ -363,22 +360,23 @@ $r20-danger: #e06b72;
     height: 28px;
     margin: 0;
     padding: 4px 6px;
-    background: $r20-panel;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-text;
     font-size: 15px;
     font-weight: 700;
     text-align: center;
+    @include r20-paper-field;
 
     &:focus {
-      border-color: var(--r20-resource-color, #{$r20-cyan});
+      border-color: var(--r20-resource-color, #{$r20-accent});
       outline: none;
     }
 
     &:disabled {
       background: transparent;
       border-color: transparent;
+      box-shadow: none;
+      color: $r20-text;
     }
   }
 }
@@ -392,7 +390,7 @@ $r20-danger: #e06b72;
   > span {
     display: block;
     height: 100%;
-    background: var(--r20-resource-color, #{$r20-cyan});
+    background: var(--r20-resource-color, #{$r20-accent});
   }
 }
 
@@ -495,8 +493,8 @@ $r20-danger: #e06b72;
   height: auto;
   margin: 10px 0 0;
   padding: 6px 12px;
-  background: $r20-cyan-deep;
-  border: 1px solid $r20-cyan;
+  background: $r20-accent-deep;
+  border: 1px solid $r20-accent;
   border-radius: 3px;
   color: #fff;
   font-size: 13px;
@@ -505,7 +503,7 @@ $r20-danger: #e06b72;
   cursor: pointer;
 
   &:hover {
-    background: $r20-cyan;
+    background: $r20-accent;
   }
 
   &:focus-visible {
@@ -573,9 +571,29 @@ $r20-danger: #e06b72;
     cursor: pointer;
 
     &:hover {
-      border-color: $r20-cyan;
-      box-shadow: 0 0 0 2px $r20-cyan-soft;
+      border-color: $r20-accent;
+      box-shadow: 0 0 0 2px $r20-accent-soft;
     }
+  }
+}
+
+// The purse the DL_shop module puts under the pictures (modules/dlshop,
+// scripts/sheet.mjs): its coin fields on paper, as the sheet's own.
+.dlshop-sheet-purse .dlshop-sheet-coin input {
+  border: 1px solid $r20-line;
+  @include r20-paper-field;
+
+  &:focus {
+    border-color: $r20-accent-deep;
+    outline: 2px solid $r20-accent-soft;
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: $r20-text;
   }
 }
 
@@ -646,9 +664,9 @@ $r20-danger: #e06b72;
 
   &:hover,
   &:focus-visible {
-    background: $r20-cyan-soft;
-    border-color: $r20-cyan;
-    color: $r20-cyan;
+    background: $r20-accent-soft;
+    border-color: $r20-accent;
+    color: $r20-accent;
     outline: none;
   }
 
@@ -679,13 +697,14 @@ $r20-danger: #e06b72;
     min-height: 240px;
     overflow: hidden;
     resize: none;
-    background: $r20-panel;
+    background: $r20-paper;
     border: 1px solid $r20-line;
     border-radius: 4px;
+    box-shadow: inset 0 0 14px rgba(110, 70, 25, 0.4);
   }
 
   .editor:focus-within {
-    border-color: $r20-cyan;
+    border-color: $r20-accent-deep;
   }
 
   // The toolbar.
@@ -708,8 +727,8 @@ $r20-danger: #e06b72;
 
       &:hover,
       &.active {
-        background: $r20-cyan-soft;
-        border-color: $r20-cyan-deep;
+        background: $r20-accent-soft;
+        border-color: $r20-accent-deep;
         color: #fff;
       }
     }
@@ -725,7 +744,7 @@ $r20-danger: #e06b72;
       }
 
       li:hover {
-        background: $r20-cyan-soft;
+        background: $r20-accent-soft;
       }
     }
   }
@@ -735,7 +754,7 @@ $r20-danger: #e06b72;
     flex: 1 1 auto;
     overflow-y: auto;
     padding: 12px 14px;
-    color: $r20-text;
+    color: $r20-ink;
     font-family: $font-primary;
     font-size: 14px;
     line-height: 1.55;
@@ -752,31 +771,31 @@ $r20-danger: #e06b72;
     h5,
     h6 {
       margin: 0.8em 0 0.4em;
-      color: $r20-text;
+      color: $r20-ink;
       border-bottom: none;
       font-family: $font-primary;
     }
 
     a {
-      color: $r20-cyan;
+      color: $r20-ink-accent;
     }
 
     blockquote {
       margin: 0.6em 0;
       padding: 0.2em 0.9em;
-      background: $r20-bg;
-      border-left: 3px solid $r20-cyan-deep;
+      background: rgba(110, 70, 25, 0.12);
+      border-left: 3px solid $r20-accent-deep;
     }
 
     hr {
       border: none;
-      border-top: 1px solid $r20-line;
+      border-top: 1px solid $r20-ink-muted;
     }
 
     code,
     pre {
-      background: $r20-bg;
-      color: $r20-text;
+      background: rgba(110, 70, 25, 0.15);
+      color: $r20-ink;
     }
 
     img {
@@ -790,7 +809,7 @@ $r20-danger: #e06b72;
     }
 
     figcaption {
-      color: $r20-muted;
+      color: $r20-ink-muted;
       font-size: 12px;
     }
 
@@ -799,27 +818,27 @@ $r20-danger: #e06b72;
       margin: 0.6em 0;
       border-collapse: collapse;
       background: transparent;
-      border: 1px solid $r20-line;
+      border: 1px solid $r20-ink-muted;
     }
 
     th,
     td {
       padding: 5px 8px;
-      border: 1px solid $r20-line;
-      color: $r20-text;
+      border: 1px solid $r20-ink-muted;
+      color: $r20-ink;
       text-align: left;
       vertical-align: top;
     }
 
     th,
     thead td {
-      background: $r20-panel-2;
+      background: rgba(110, 70, 25, 0.18);
       font-weight: 700;
     }
 
     // ProseMirror marks the cells being selected.
     .selectedCell {
-      background: $r20-cyan-soft;
+      background: $r20-accent-soft;
     }
   }
 }
@@ -872,7 +891,7 @@ $r20-danger: #e06b72;
   padding: 0;
   background: none;
   border: none;
-  color: $r20-cyan;
+  color: $r20-accent;
   font-family: 'JetBrains Mono', 'Roboto Mono', monospace;
   font-size: 12px;
   line-height: 1.3;
@@ -980,7 +999,7 @@ $r20-danger: #e06b72;
   cursor: pointer;
 
   &:hover {
-    color: $r20-cyan;
+    color: $r20-accent;
     text-shadow: none;
   }
 }
@@ -1001,29 +1020,159 @@ $r20-danger: #e06b72;
   gap: 4px;
 }
 
-// Send is not destructive: cyan on hover rather than red.
-.r20-icon-button--send:hover,
-.r20-icon-button--send:focus-visible {
-  border-color: $r20-cyan;
-  color: $r20-cyan;
-}
-
-// Skills page.
-.r20-skill-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.r20-skill {
-  margin: 0 0 8px;
+// The GM's loot table for the actor, above the inventory.
+.r20-loot-table {
+  display: grid;
+  grid-template-columns: auto minmax(0, 280px);
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 14px;
   padding: 8px 10px;
   background: $r20-panel;
   border: 1px solid $r20-line;
   border-radius: 4px;
 
+  .r20-label {
+    margin: 0;
+  }
+
+  select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    @include r20-paper-field;
+
+    option {
+      background: $r20-paper;
+      color: $r20-ink;
+    }
+  }
+
+  .r20-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+// Send is not destructive: the accent on hover rather than red.
+.r20-icon-button--send:hover,
+.r20-icon-button--send:focus-visible {
+  border-color: $r20-accent;
+  color: $r20-accent;
+}
+
+// Skills page: the skills are notes of old paper pinned to a dark wooden
+// board, each a little askew.
+.r20-skill-list {
+  margin: 0;
+  padding: 16px 14px 6px;
+  list-style: none;
+  background:
+    repeating-linear-gradient(
+      91deg,
+      rgba(0, 0, 0, 0.12) 0 2px,
+      transparent 2px 11px,
+      rgba(255, 220, 170, 0.025) 11px 13px,
+      transparent 13px 23px
+    ),
+    $r20-bg-deep;
+  border: 2px solid $r20-line;
+  border-radius: 4px;
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.7);
+
+  > .r20-empty {
+    padding-bottom: 12px;
+  }
+}
+
+.r20-skill {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 12px 12px 9px;
+  background:
+    radial-gradient(ellipse at 25% 15%, rgba(255, 250, 232, 0.45), transparent 60%),
+    linear-gradient(170deg, $r20-paper, darken($r20-paper, 4%));
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 14px rgba(110, 70, 25, 0.35),
+    2px 4px 7px rgba(0, 0, 0, 0.6);
+  color: $r20-ink;
+  transform: rotate(-0.35deg);
+  transition: transform 120ms, box-shadow 120ms;
+
+  &:nth-child(even) {
+    transform: rotate(0.3deg);
+  }
+
+  &:nth-child(3n) {
+    transform: rotate(-0.15deg);
+  }
+
+  // Straightened when read.
+  &:hover,
+  &:focus-within {
+    transform: none;
+    box-shadow:
+      inset 0 0 14px rgba(110, 70, 25, 0.35),
+      3px 6px 12px rgba(0, 0, 0, 0.65);
+  }
+
+  // The pin.
+  &::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 11px;
+    height: 11px;
+    margin-left: -5px;
+    background: radial-gradient(circle at 35% 30%, #e07a5f, #8c2a1c 60%, #3d0f08);
+    border-radius: 50%;
+    box-shadow: 1px 2px 3px rgba(0, 0, 0, 0.6);
+  }
+
   &.is-blocked {
-    border-left: 3px solid $r20-danger;
+    border-left: 4px solid $r20-ink-danger;
+  }
+
+  // On paper, everything is written in ink.
+  .r20-inv-img {
+    background: $r20-paper-edge;
+    border-color: $r20-line;
+  }
+
+  .r20-label {
+    color: $r20-ink-muted;
+  }
+
+  .r20-icon-button {
+    color: $r20-ink-muted;
+
+    &:hover,
+    &:focus-visible {
+      border-color: $r20-ink-danger;
+      color: $r20-ink-danger;
+    }
+  }
+
+  .r20-skill-level {
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid $r20-line;
+    border-radius: 3px;
+    @include r20-paper-field;
+    background: $r20-paper-edge;
+
+    option {
+      background: $r20-paper;
+      color: $r20-ink;
+    }
+  }
+
+  .r20-skill-level-badge {
+    color: $r20-ink-accent;
   }
 }
 
@@ -1049,12 +1198,12 @@ $r20-danger: #e06b72;
 
 .r20-skill-name {
   flex: 1 1 auto;
-  color: $r20-text;
+  color: $r20-ink;
   font-weight: 700;
   cursor: pointer;
 
   &:hover {
-    color: $r20-cyan;
+    color: $r20-ink-accent;
     text-shadow: none;
   }
 }
@@ -1072,22 +1221,22 @@ $r20-danger: #e06b72;
   white-space: nowrap;
 
   &--active {
-    color: $r20-cyan;
+    color: $r20-ink-accent;
   }
 
   &--passive {
-    color: #b48ce0;
+    color: $r20-ink-violet;
   }
 }
 
 // A passive skill is only shown: quieter.
 .r20-skill--passive {
-  border-left: 3px solid rgba(#b48ce0, 0.6);
+  border-left: 4px solid rgba($r20-ink-violet, 0.6);
 }
 
 // The eye of a skill taken off the bar of skills.
 .r20-skill-head .r20-icon-button.is-off {
-  color: $r20-muted;
+  color: $r20-ink-muted;
   opacity: 0.6;
 }
 
@@ -1106,9 +1255,9 @@ $r20-danger: #e06b72;
 
   span {
     padding: 1px 6px;
-    background: $r20-cyan-soft;
+    background: rgba($r20-ink-accent, 0.14);
     border-radius: 8px;
-    color: $r20-cyan;
+    color: $r20-ink-accent;
     font-size: 10px;
     font-weight: 700;
   }
@@ -1141,15 +1290,34 @@ $r20-danger: #e06b72;
   }
 }
 
+// On a skill's note the chips are ink on paper.
+.r20-skill .r20-chip {
+  background: rgba(110, 70, 25, 0.13);
+  border: 1px solid rgba($r20-ink, 0.2);
+  color: $r20-ink;
+
+  &.is-good {
+    color: $r20-ink-good;
+  }
+
+  &.is-bad {
+    color: $r20-ink-danger;
+  }
+}
+
 .r20-skill-text {
   margin-top: 6px;
-  color: $r20-text;
+  color: $r20-ink;
   font-size: 13px;
 
   summary {
-    color: $r20-muted;
+    color: $r20-ink-muted;
     font-size: 11px;
     cursor: pointer;
+  }
+
+  a {
+    color: $r20-ink-accent;
   }
 }
 
@@ -1166,13 +1334,13 @@ $r20-danger: #e06b72;
     flex: 0 0 auto;
     height: 32px;
     padding: 0 8px;
-    background: $r20-panel;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-text;
+    @include r20-paper-field;
 
     option {
-      background: $r20-panel;
+      background: $r20-paper;
+      color: $r20-ink;
     }
   }
 }
@@ -1181,21 +1349,21 @@ $r20-danger: #e06b72;
   display: none;
 }
 
-.r20-chip--roll {
-  color: #e3c56b;
+.r20-skill .r20-chip--roll {
+  color: $r20-ink-gold;
 }
 
-.r20-chip--outcome {
-  color: #b48ce0;
+.r20-skill .r20-chip--outcome {
+  color: $r20-ink-violet;
 }
 
-.r20-chip--passive {
-  color: #8fd19e;
+.r20-skill .r20-chip--passive {
+  color: $r20-ink-good;
 }
 
 // A skill's variants (module/rules/skill-variants.mjs).
-.r20-chip--variants {
-  color: #e3c56b;
+.r20-skill .r20-chip--variants {
+  color: $r20-ink-gold;
 }
 
 /* Skill effects (module/rules/outcomes.mjs): above the skills, and an
@@ -1276,7 +1444,7 @@ $r20-danger: #e06b72;
   padding: 12px 14px;
   background: $r20-panel;
   border: 1px solid $r20-line;
-  border-top: 3px solid var(--r20-resource-color, #{$r20-cyan});
+  border-top: 3px solid var(--r20-resource-color, #{$r20-accent});
   border-radius: 4px;
 
   &.is-off {
@@ -1303,7 +1471,7 @@ $r20-danger: #e06b72;
 }
 
 .r20-res-pct {
-  color: var(--r20-resource-color, #{$r20-cyan});
+  color: var(--r20-resource-color, #{$r20-accent});
   font-size: 13px;
   font-weight: 700;
 }
@@ -1345,7 +1513,7 @@ $r20-danger: #e06b72;
   }
 
   input:checked + .r20-switch {
-    background: var(--r20-resource-color, #{$r20-cyan-deep});
+    background: var(--r20-resource-color, #{$r20-accent-deep});
 
     &::after {
       background: #fff;
@@ -1354,7 +1522,7 @@ $r20-danger: #e06b72;
   }
 
   input:focus-visible + .r20-switch {
-    outline: 2px solid $r20-cyan;
+    outline: 2px solid $r20-accent;
     outline-offset: 2px;
   }
 
@@ -1386,22 +1554,23 @@ $r20-danger: #e06b72;
     height: 40px;
     margin: 0;
     padding: 4px 8px;
-    background: $r20-bg;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-text;
     font-size: 20px;
     font-weight: 700;
     text-align: center;
+    @include r20-paper-field;
 
     &:focus {
-      border-color: var(--r20-resource-color, #{$r20-cyan});
+      border-color: var(--r20-resource-color, #{$r20-accent});
       outline: none;
     }
 
     &:disabled {
       background: transparent;
       border-color: transparent;
+      box-shadow: none;
+      color: $r20-text;
     }
   }
 }
@@ -1440,15 +1609,14 @@ $r20-danger: #e06b72;
     width: 100%;
     height: 28px;
     padding: 0 6px;
-    background: $r20-bg;
     border: 1px solid $r20-line;
     border-radius: 3px;
-    color: $r20-text;
     font-size: 12px;
+    @include r20-paper-field;
 
     option {
-      background: $r20-panel;
-      color: $r20-text;
+      background: $r20-paper;
+      color: $r20-ink;
     }
   }
 }
@@ -1465,5 +1633,5 @@ $r20-danger: #e06b72;
 
 .r20-skill-level-badge {
   flex: 0 0 auto;
-  color: $r20-cyan;
+  color: $r20-accent;
 }

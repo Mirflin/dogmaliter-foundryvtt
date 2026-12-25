@@ -5,3 +5,30 @@ $c-dark: #191813;
 $c-faint: #c9c7b8;
 $c-beige: #b5b3a4;
 $c-tan: #444;
+
+// The interface palette - the actor sheet, the GM panel, the skill windows,
+// the talent trees, the token HUD: black edges, dark brown grounds, and
+// fields like old paper on the actor sheet. Global, so the plain-CSS parts
+// imported outside `.dogmaliter` (talents, attribute order) share it.
+$r20-bg: #1f150e; // window ground - dark brown
+$r20-bg-deep: #110a05; // under the ground: the skills board, the talent canvas
+$r20-panel: #302117; // cards, fields
+$r20-panel-2: #432f1f; // toolbar, table headers, hover
+$r20-line: #050302; // edges - black
+$r20-text: #ecdfc4;
+$r20-muted: #a8926f;
+$r20-accent: #c98b43; // accent - old brass, bright enough to read on brown
+$r20-accent-deep: #84552a; // buttons, selections
+$r20-accent-soft: rgba(201, 139, 67, 0.22);
+$r20-danger: #e0675c;
+
+// Old paper: the actor sheet's fields and its skills, pinned to a board.
+$r20-paper: #e4d3ad;
+$r20-paper-edge: #c9b184; // the paper's darkened rim
+$r20-ink: #2b1c10;
+$r20-ink-muted: #6f5a3e;
+$r20-ink-accent: #7a4716; // the accent, dark enough for paper
+$r20-ink-danger: #a3271f;
+$r20-ink-good: #2d6a34;
+$r20-ink-gold: #7a5500;
+$r20-ink-violet: #663a8a;

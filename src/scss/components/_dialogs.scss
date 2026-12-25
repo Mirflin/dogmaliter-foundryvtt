@@ -56,7 +56,7 @@
       margin: 0 0 4px;
       padding: 0 0 4px;
       border-bottom: 1px solid $r20-line;
-      color: $r20-cyan;
+      color: $r20-accent;
       font-family: $font-primary;
       font-size: 12px;
       font-weight: 700;
@@ -113,8 +113,8 @@
     box-shadow: none;
 
     &:focus {
-      border-color: $r20-cyan;
-      outline: 2px solid $r20-cyan-soft;
+      border-color: $r20-accent;
+      outline: 2px solid $r20-accent-soft;
       outline-offset: 0;
     }
 
@@ -137,7 +137,7 @@
 
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: $r20-cyan;
+    accent-color: $r20-accent;
   }
 
   .form-footer {
@@ -170,7 +170,7 @@
 
       &:hover,
       &:focus-visible {
-        border-color: $r20-cyan;
+        border-color: $r20-accent;
         box-shadow: none;
         color: #fff;
         outline: none;
@@ -179,13 +179,13 @@
       // The default answer (Foundry marks it `default`; the first one else).
       &.default,
       &[autofocus] {
-        background: $r20-cyan-deep;
-        border-color: $r20-cyan;
+        background: $r20-accent-deep;
+        border-color: $r20-accent;
         color: #fff;
 
         &:hover,
         &:focus-visible {
-          background: $r20-cyan;
+          background: $r20-accent;
         }
       }
 
@@ -204,7 +204,7 @@
     border-color: $r20-line;
 
     &:hover {
-      border-color: $r20-cyan;
+      border-color: $r20-accent;
     }
   }
 }

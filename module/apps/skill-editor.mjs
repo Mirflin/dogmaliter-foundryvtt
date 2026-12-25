@@ -59,6 +59,10 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TEMPLATES = 'systems/dogmaliter/templates/apps/skill-editor';
 const fromUuidImpl = foundry.utils.fromUuid ?? globalThis.fromUuid;
 const Picker = () => foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+
+/** The system's own skill pictures (assets/skills/), offered beside the file picker. */
+const SKILL_ICONS = ['sword', 'dagger', 'bow', 'shield', 'fire', 'frost', 'lightning', 'earth', 'heal', 'poison', 'arcane', 'curse', 'buff', 'stun', 'dash', 'eye'];
+const skillIconSrc = (id) => `systems/dogmaliter/assets/skills/${id}.svg`;
 const RollImpl = () => foundry.dice?.Roll ?? Roll;
 const lower = (text) => String(text ?? '').trim().toLowerCase();
 
@@ -365,6 +369,7 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
       rowRemove: DogmaLiterSkillEditor.#onRowRemove,
       rowMove: DogmaLiterSkillEditor.#onRowMove,
       imgPick: DogmaLiterSkillEditor.#onImgPick,
+      imgBuiltin: DogmaLiterSkillEditor.#onImgBuiltin,
       soundPick: DogmaLiterSkillEditor.#onSoundPick,
       soundTest: DogmaLiterSkillEditor.#onSoundTest,
       save: DogmaLiterSkillEditor.#onSave,
@@ -620,6 +625,11 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     return Object.assign(context, {
       section: this.#section,
       passive,
+      skillIcons: SKILL_ICONS.map((id) => ({
+        src: skillIconSrc(id),
+        label: game.i18n.localize(`DOGMALITER.SkillEditor.Icons.${id}`),
+        current: draft.img === skillIconSrc(id),
+      })),
       levels: draft.levels.map((level, index) => ({
         index,
         name: levelName(level, index),
@@ -1209,6 +1219,13 @@ export class DogmaLiterSkillEditor extends HandlebarsApplicationMixin(Applicatio
     const to = from + Number(target.dataset.step);
     if (!list || to < 0 || to >= list.length) return;
     [list[from], list[to]] = [list[to], list[from]];
+    this.#redraw();
+  }
+
+  /** One of the system's own pictures (data-src). */
+  static #onImgBuiltin(event, target) {
+    if (!target.dataset.src) return;
+    this.#draft.img = target.dataset.src;
     this.#redraw();
   }
 

@@ -32,13 +32,13 @@
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  background: #2b3338;
-  border-bottom: 1px solid #37424a;
+  background: $r20-panel-2;
+  border-bottom: 1px solid $r20-line;
 }
 
 .dogmaliter .dl-tt-toggle.is-active {
-  background: #0e7479;
-  border-color: #16a3a8;
+  background: $r20-accent-deep;
+  border-color: $r20-accent;
   color: #fff;
 }
 
@@ -54,7 +54,7 @@
 
 .dogmaliter .dl-tt-zoom {
   min-width: 44px;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 12px;
   text-align: center;
 }
@@ -77,9 +77,9 @@
   flex: 0 0 auto;
   gap: 10px;
   padding: 4px 10px;
-  background: #2b3338;
-  border-top: 1px solid #37424a;
-  color: #8c9ba4;
+  background: $r20-panel-2;
+  border-top: 1px solid $r20-line;
+  color: $r20-muted;
   font-size: 11px;
 }
 
@@ -175,7 +175,7 @@
 }
 
 .dogmaliter .dl-tt-link.is-locked .dl-tt-link-line {
-  stroke: #4a5157;
+  stroke: #4a3726;
   opacity: 0.7;
 }
 
@@ -203,7 +203,7 @@
 
 // A connection whose attribute requirements the character does not meet.
 .dogmaliter .dl-tt-link.is-closed .dl-tt-link-line {
-  stroke: #4a5157;
+  stroke: #4a3726;
   stroke-dasharray: 2 7;
   opacity: 0.8;
 }
@@ -256,7 +256,7 @@
   inset: 3px;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 35%, #2b3338 0%, #14181b 75%);
+  background: radial-gradient(circle at 50% 35%, $r20-panel-2 0%, $r20-bg-deep 75%);
 }
 
 .dogmaliter .dl-tt-node.kind-notable .dl-tt-inner,
@@ -314,7 +314,7 @@
   width: max-content;
   max-width: 160px;
   transform: translateX(-50%);
-  color: #dce4e8;
+  color: $r20-text;
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
@@ -333,10 +333,10 @@
   bottom: -4px;
   min-width: 26px;
   padding: 0 4px;
-  background: #14181b;
+  background: $r20-bg-deep;
   border: 1px solid var(--dl-tt-border);
   border-radius: 8px;
-  color: #dce4e8;
+  color: $r20-text;
   font-size: 10px;
   line-height: 15px;
   text-align: center;
@@ -349,10 +349,10 @@
   right: -6px;
   width: 18px;
   height: 18px;
-  background: #14181b;
-  border: 1px solid #8c9ba4;
+  background: $r20-bg-deep;
+  border: 1px solid $r20-muted;
   border-radius: 50%;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 9px;
   line-height: 16px;
   text-align: center;
@@ -370,7 +370,7 @@
 }
 
 .dogmaliter .dl-tt-node.is-selected {
-  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #16a3a8);
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px $r20-accent);
 }
 
 .dogmaliter .dl-tt-node.is-connect-from {
@@ -389,7 +389,7 @@
 }
 
 .dogmaliter .dl-tt-node.is-locked .dl-tt-name {
-  color: #8c9ba4;
+  color: $r20-muted;
 }
 
 .dogmaliter .dl-tt-node.is-open {
@@ -427,7 +427,7 @@
 }
 
 .dogmaliter .dl-tt-node.is-maxed .dl-tt-inner {
-  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--dl-tt-node) 35%, #2b3338) 0%, #14181b 80%);
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--dl-tt-node) 35%, $r20-panel-2) 0%, $r20-bg-deep 80%);
 }
 
 @keyframes dl-tt-pulse {
@@ -449,10 +449,10 @@
   max-width: calc(100% - 16px);
   padding: 8px 10px;
   background: rgba(20, 24, 27, 0.97);
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
-  color: #dce4e8;
+  color: $r20-text;
   font-size: 12px;
   pointer-events: none;
 }
@@ -479,7 +479,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  background: #23292d;
+  background: $r20-panel;
   border-radius: 4px;
 }
 
@@ -492,16 +492,16 @@
 .dogmaliter .dl-tt-tip-rankbox {
   margin-left: auto;
   padding: 1px 6px;
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 8px;
-  color: #8c9ba4;
+  color: $r20-muted;
 }
 
 .dogmaliter .dl-tt-tip-text {
   margin: 6px 0;
   padding: 6px 0;
-  border-top: 1px solid #37424a;
-  border-bottom: 1px solid #37424a;
+  border-top: 1px solid $r20-line;
+  border-bottom: 1px solid $r20-line;
   line-height: 1.4;
 }
 
@@ -520,7 +520,7 @@
 
 .dogmaliter .dl-tt-tip-rank {
   margin-right: 4px;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 11px;
 }
 
@@ -528,8 +528,8 @@
   display: inline-block;
   margin: 1px 2px;
   padding: 0 6px;
-  background: rgba(22, 163, 168, 0.18);
-  border: 1px solid rgba(22, 163, 168, 0.5);
+  background: rgba($r20-accent, 0.18);
+  border: 1px solid rgba($r20-accent, 0.5);
   border-radius: 8px;
 }
 
@@ -568,22 +568,22 @@
   min-height: 0;
   padding: 10px 12px 16px;
   overflow-y: auto;
-  background: #1b1f22;
+  background: $r20-bg;
 }
 
 /* The inspector's edge: drag to resize */
 .dogmaliter .dl-tt-splitter {
   flex: 0 0 6px;
-  background: #23292d;
-  border-right: 1px solid #37424a;
-  border-left: 1px solid #37424a;
+  background: $r20-panel;
+  border-right: 1px solid $r20-line;
+  border-left: 1px solid $r20-line;
   cursor: col-resize;
   touch-action: none;
 }
 
 .dogmaliter .dl-tt-splitter:hover,
 .dogmaliter .dl-tt-splitter.is-dragging {
-  background: #16a3a8;
+  background: $r20-accent;
 }
 
 .dogmaliter .dl-tt-ins-title {
@@ -592,8 +592,8 @@
   gap: 6px;
   margin: 0 0 10px;
   padding: 0 0 6px;
-  border-bottom: 1px solid #37424a;
-  color: #dce4e8;
+  border-bottom: 1px solid $r20-line;
+  color: $r20-text;
   font-size: 15px;
 }
 
@@ -619,18 +619,18 @@
   height: 30px;
   margin: 0;
   padding: 4px 6px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 3px;
-  color: #dce4e8;
+  color: $r20-text;
 }
 
 .dogmaliter .dl-tt-inspector input[type='color'] {
   width: 34px;
   height: 28px;
   padding: 0 2px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 3px;
 }
 
@@ -681,7 +681,7 @@
   gap: 4px 6px;
   margin-bottom: 6px;
   padding-bottom: 6px;
-  border-bottom: 1px dashed #2b3338;
+  border-bottom: 1px dashed $r20-panel-2;
 }
 
 .dogmaliter .dl-tt-key {
@@ -712,8 +712,8 @@
 .dogmaliter .dl-tt-option {
   margin: 6px 0;
   padding: 6px;
-  background: #23292d;
-  border: 1px dashed #4a5157;
+  background: $r20-panel;
+  border: 1px dashed #4a3726;
   border-radius: 3px;
 }
 
@@ -731,14 +731,14 @@
   height: 52px;
   margin: 0;
   padding: 2px;
-  background: #23292d;
-  border: 1px dashed #37424a;
+  background: $r20-panel;
+  border: 1px dashed $r20-line;
   border-radius: 6px;
   cursor: pointer;
 }
 
 .dogmaliter .dl-tt-icon-pick:hover {
-  border-color: #16a3a8;
+  border-color: $r20-accent;
 }
 
 .dogmaliter .dl-tt-icon-pick img {
@@ -749,21 +749,21 @@
 }
 
 .dogmaliter .dl-tt-icon-pick i {
-  color: #dce4e8;
+  color: $r20-text;
   font-size: 24px;
 }
 
 .dogmaliter .dl-tt-section {
   margin: 8px 0;
   padding: 6px 8px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 4px;
 }
 
 .dogmaliter .dl-tt-section > summary {
   margin: -2px 0 6px;
-  color: #16a3a8;
+  color: $r20-accent;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -778,8 +778,8 @@
 .dogmaliter .dl-tt-rank-block {
   margin: 6px 0;
   padding: 6px;
-  background: #1b1f22;
-  border: 1px solid #37424a;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
   border-left: 3px solid var(--dl-tt-line, #c9a54a);
   border-radius: 3px;
 }
@@ -813,8 +813,8 @@
   align-items: center;
   gap: 4px;
   padding: 1px 2px 1px 8px;
-  background: #1b1f22;
-  border: 1px solid #37424a;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
   border-radius: 10px;
   font-size: 12px;
 }
@@ -830,7 +830,7 @@
   padding: 0;
   background: none;
   border: none;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 10px;
   line-height: 18px;
   cursor: pointer;
@@ -847,7 +847,7 @@
 .dogmaliter .dl-tt-actors {
   max-height: 260px;
   overflow-y: auto;
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 3px;
 }
 
@@ -856,12 +856,12 @@
   align-items: center;
   gap: 6px;
   padding: 3px 6px;
-  border-bottom: 1px solid #23292d;
+  border-bottom: 1px solid $r20-panel;
   cursor: pointer;
 }
 
 .dogmaliter .dl-tt-actor:hover {
-  background: #23292d;
+  background: $r20-panel;
 }
 
 .dogmaliter .dl-tt-actor img {
@@ -882,7 +882,7 @@
 .dogmaliter .dl-tt-vhead-img {
   width: 36px;
   height: 36px;
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 4px;
   object-fit: cover;
 }
@@ -902,7 +902,7 @@
 }
 
 .dogmaliter .dl-tt-spent {
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 12px;
 }
 
@@ -912,8 +912,8 @@
   flex-wrap: wrap;
   gap: 2px;
   padding: 4px 10px 0;
-  background: #23292d;
-  border-bottom: 1px solid #37424a;
+  background: $r20-panel;
+  border-bottom: 1px solid $r20-line;
 }
 
 .dogmaliter .dl-tt-tab {
@@ -921,18 +921,18 @@
   border: 1px solid transparent;
   border-bottom: none;
   border-radius: 4px 4px 0 0;
-  color: #8c9ba4;
+  color: $r20-muted;
   cursor: pointer;
 }
 
 .dogmaliter .dl-tt-tab:hover {
-  color: #dce4e8;
+  color: $r20-text;
 }
 
 .dogmaliter .dl-tt-tab.active {
-  background: #1b1f22;
-  border-color: #37424a;
-  color: #dce4e8;
+  background: $r20-bg;
+  border-color: $r20-line;
+  color: $r20-text;
 }
 
 .dogmaliter .dl-tt-tab-points {
@@ -952,7 +952,7 @@
 
 .dogmaliter .dl-tt-tree-row {
   padding: 4px 0;
-  border-bottom: 1px solid #2b3338;
+  border-bottom: 1px solid $r20-panel-2;
 }
 
 .dogmaliter .dl-tt-tree-name {
@@ -964,10 +964,10 @@
   width: 64px;
   height: 30px;
   padding: 4px 6px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 3px;
-  color: #dce4e8;
+  color: $r20-text;
 }
 
 .dogmaliter .dl-tt-actor-card .dl-row {
@@ -977,7 +977,7 @@
 .dogmaliter .dl-tt-actor-img {
   width: 34px;
   height: 34px;
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 4px;
   object-fit: cover;
   cursor: pointer;
@@ -1041,7 +1041,7 @@
 }
 
 .dogmaliter .dl-tt-actor-tree.is-on {
-  background: rgba(22, 163, 168, 0.08);
+  background: rgba($r20-accent, 0.08);
 }
 
 /* ---------- Actor sheet: Talents page ---------- */
@@ -1071,8 +1071,8 @@
 .dogmaliter .r20-talent-tree {
   margin-bottom: 8px;
   padding: 8px 10px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 4px;
 }
 
@@ -1090,7 +1090,7 @@
 
 .dogmaliter .r20-talent-text {
   margin-top: 6px;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 12px;
 }
 
@@ -1112,8 +1112,8 @@
 }
 
 .dl-tt-choice-dialog .dl-tt-choice:has(input:checked) {
-  border-color: #16a3a8;
-  background: rgba(22, 163, 168, 0.12);
+  border-color: $r20-accent;
+  background: rgba($r20-accent, 0.12);
 }
 
 .dl-tt-choice-dialog .dl-tt-choice input {
@@ -1198,8 +1198,8 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: #2b3338;
-  border-bottom: 1px solid #37424a;
+  background: $r20-panel-2;
+  border-bottom: 1px solid $r20-line;
   font-size: 15px;
 }
 
@@ -1209,7 +1209,7 @@
   justify-content: center;
   width: 42px;
   height: 42px;
-  background: #14181b;
+  background: $r20-bg-deep;
   border: 1px solid #c9a54a;
   border-radius: 6px;
 }
@@ -1240,8 +1240,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  background: #23292d;
-  border: 1px solid #37424a;
+  background: $r20-panel;
+  border: 1px solid $r20-line;
   border-radius: 6px;
   cursor: pointer;
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -1252,8 +1252,8 @@
 }
 
 .dogmaliter .dl-tt-opt-card.is-selected {
-  border-color: #16a3a8;
-  box-shadow: 0 0 0 1px #16a3a8, 0 0 12px rgba(22, 163, 168, 0.35);
+  border-color: $r20-accent;
+  box-shadow: 0 0 0 1px $r20-accent, 0 0 12px rgba($r20-accent, 0.35);
 }
 
 .dogmaliter .dl-tt-opt-title {
@@ -1263,16 +1263,16 @@
   margin: 0;
   padding: 0;
   border: none;
-  color: #dce4e8;
+  color: $r20-text;
   font-size: 15px;
 }
 
 .dogmaliter .dl-tt-opt-mark {
-  color: #37424a;
+  color: $r20-line;
 }
 
 .dogmaliter .dl-tt-opt-card.is-selected .dl-tt-opt-mark {
-  color: #16a3a8;
+  color: $r20-accent;
 }
 
 .dogmaliter .dl-tt-opt-section {
@@ -1283,8 +1283,8 @@
 
 .dogmaliter .dl-tt-opt-skill {
   padding: 6px 8px;
-  background: #1b1f22;
-  border: 1px solid #37424a;
+  background: $r20-bg;
+  border: 1px solid $r20-line;
   border-radius: 4px;
 }
 
@@ -1299,13 +1299,13 @@
 }
 
 .dogmaliter .dl-tt-opt-skill-name {
-  color: #dce4e8;
+  color: $r20-text;
   font-weight: 600;
   cursor: pointer;
 }
 
 .dogmaliter .dl-tt-opt-skill-name:hover {
-  color: #16a3a8;
+  color: $r20-accent;
 }
 
 .dogmaliter .dl-tt-opt-caret {
@@ -1322,8 +1322,8 @@
   display: none;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid #37424a;
-  color: #dce4e8;
+  border-top: 1px solid $r20-line;
+  color: $r20-text;
   font-size: 13px;
   line-height: 1.45;
   cursor: auto;
@@ -1343,8 +1343,8 @@
   gap: 8px;
   justify-content: flex-end;
   padding: 10px 12px;
-  background: #2b3338;
-  border-top: 1px solid #37424a;
+  background: $r20-panel-2;
+  border-top: 1px solid $r20-line;
 }
 
 /* GM panel: points spent in a tree by everyone */
@@ -1355,7 +1355,7 @@
 
 /* Talent rules: a connection's rank, talents that close each other, a closed talent */
 .dogmaliter .dl-tt-link-rank circle {
-  fill: #14181b;
+  fill: $r20-bg-deep;
   stroke: var(--dl-tt-line, #c9a54a);
   stroke-width: 1.5;
 }
@@ -1367,7 +1367,7 @@
   pointer-events: none;
 }
 .dogmaliter .dl-tt-link.is-locked .dl-tt-link-rank circle {
-  stroke: #5c6b74;
+  stroke: #7a6247;
 }
 .dogmaliter .dl-tt-exclude {
   fill: none;
@@ -1388,18 +1388,18 @@
   min-width: 230px;
   padding: 4px;
   background: #1b2024;
-  border: 1px solid #37424a;
+  border: 1px solid $r20-line;
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 .dogmaliter .dl-tt-gm-menu header {
   padding: 4px 8px 6px;
-  color: #8c9ba4;
+  color: $r20-muted;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid #37424a;
+  border-bottom: 1px solid $r20-line;
   margin-bottom: 4px;
 }
 .dogmaliter .dl-tt-gm-menu button {
@@ -1418,7 +1418,7 @@
   cursor: pointer;
 }
 .dogmaliter .dl-tt-gm-menu button:hover:not(:disabled) {
-  background: rgba(22, 163, 168, 0.18);
+  background: rgba($r20-accent, 0.18);
 }
 .dogmaliter .dl-tt-gm-menu button:disabled {
   opacity: 0.4;

@@ -60,6 +60,7 @@ import { copyLevel, levelChoices, setLevel } from '../rules/skill-levels.mjs';
 import { hasVariants, variantViews, viewVariant } from '../rules/skill-variants.mjs';
 import { aimLabel } from '../rules/aim.mjs';
 import * as dialogs from '../helpers/dialogs.mjs';
+import { getTables } from '../rules/loot-tables.mjs';
 
 /** The description's field, which is also the name of its editor on the sheet. */
 const DESCRIPTION = 'system.biography';
@@ -138,6 +139,13 @@ export class DogmaLiterActorSheet extends BaseActorSheet {
         };
       });
     context.isGM = game.user.isGM;
+    // The GM's loot table for this actor: rolled for each of its tokens put on the map (module/rules/containers.mjs).
+    if (context.isGM) {
+      context.lootTable = actor.getFlag('dogmaliter', 'lootTable') ?? '';
+      context.lootTableChoices = Object.fromEntries(
+        getTables().map((table) => [table.id, table.name || game.i18n.localize('DOGMALITER.LootTables.Unnamed')])
+      );
+    }
     context.skills = await Promise.all(
       actor.items.contents
         .filter((item) => item.type === 'skill')

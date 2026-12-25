@@ -269,6 +269,16 @@
         <h2 class="r20-heading">{{localize 'DOGMALITER.Sheet.TabInventory'}}</h2>
         <p class="r20-hint">{{localize 'DOGMALITER.Sheet.IntroInventory'}}</p>
       </header>
+      {{!-- GM: the loot table rolled for each of this actor's tokens put on the map. --}}
+      {{#if isGM}}
+        <label class="r20-loot-table">
+          <span class="r20-label"><i class="fas fa-dice" inert></i> {{localize 'DOGMALITER.Sheet.LootTable'}}</span>
+          <select name="flags.dogmaliter.lootTable">
+            {{selectOptions lootTableChoices selected=lootTable blank=(localize 'DOGMALITER.Container.NoTableChosen')}}
+          </select>
+          <span class="r20-hint">{{localize 'DOGMALITER.Sheet.LootTableHint'}}</span>
+        </label>
+      {{/if}}
       <div class="r20-inv-row r20-inv-headings">
         <span></span>
         <span>{{localize 'DOGMALITER.Sheet.InventoryItem'}}</span>

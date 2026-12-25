@@ -1,0 +1,60 @@
+{{!-- A chest's or a dead body's window: module/apps/loot-window.mjs. --}}
+<div class="dl-lw">
+  <header class="dl-lw-head">
+    <img src="{{img}}" alt=""/>
+    <div class="dl-lw-head-text">
+      <strong>{{name}}</strong>
+      <span class="dl-hint">{{#if canTake}}<i class="fa-solid fa-person-walking"></i>{{else}}<i class="fa-solid fa-circle-exclamation"></i>{{/if}} {{takeHint}}</span>
+    </div>
+    {{#if (and isGM body)}}
+      <button type="button" class="dl-icon-button" data-action="openSheet" data-tooltip="{{localize 'DOGMALITER.Container.OpenSheet'}}"><i class="fa-solid fa-id-card"></i></button>
+    {{/if}}
+  </header>
+
+  <ol class="dl-lw-list">
+    {{#each entries as |entry|}}
+      <li class="dl-lw-row" data-entry="{{entry.id}}" {{#if entry.color}}style="--dl-rarity: {{entry.color}}"{{/if}}>
+        <img src="{{entry.img}}" alt=""/>
+        <span class="dl-lw-name">{{entry.name}}{{#if entry.rarityLabel}}<span class="dl-lw-rarity">{{entry.rarityLabel}}</span>{{/if}}</span>
+        {{#if @root.isGM}}
+          <input type="number" class="dl-lw-qty-input" min="1" step="1" value="{{entry.quantity}}" data-loot-quantity="{{entry.id}}" aria-label="{{localize 'DOGMALITER.Loot.Quantity'}}"/>
+        {{else}}
+          <span class="dl-lw-qty">×{{entry.quantity}}</span>
+        {{/if}}
+        <span class="dl-lw-actions">
+          {{#if entry.many}}
+            <button type="button" class="dl-lw-take dl-lw-take--one" data-action="takeOne" {{#unless @root.canTake}}disabled{{/unless}}
+                    data-tooltip="{{localize 'DOGMALITER.Container.TakeOne'}}">1</button>
+          {{/if}}
+          <button type="button" class="dl-lw-take" data-action="take" {{#unless @root.canTake}}disabled{{/unless}}
+                  data-tooltip="{{localize 'DOGMALITER.Container.Take'}}"><i class="fa-solid fa-hand"></i></button>
+          {{#if @root.isGM}}
+            <button type="button" class="dl-icon-button" data-action="remove" data-tooltip="{{localize 'DOGMALITER.Loot.Remove'}}"><i class="fa-solid fa-xmark"></i></button>
+          {{/if}}
+        </span>
+      </li>
+    {{else}}
+      <li class="dl-lw-empty">{{localize 'DOGMALITER.Container.Nothing'}}</li>
+    {{/each}}
+  </ol>
+
+  {{#if entries.length}}
+    <button type="button" class="dl-button dl-lw-take-all" data-action="takeAll" {{#unless canTake}}disabled{{/unless}}>
+      <i class="fa-solid fa-hands"></i> {{localize 'DOGMALITER.Container.TakeAll'}}
+    </button>
+  {{/if}}
+
+  {{#if isGM}}
+    <footer class="dl-lw-gm">
+      <p class="dl-hint"><i class="fa-solid fa-hand-pointer"></i> {{localize 'DOGMALITER.Container.DropHint'}}</p>
+      <div class="dl-lw-gm-row">
+        <select data-loot-table aria-label="{{localize 'DOGMALITER.Container.Table'}}">
+          <option value="">{{localize 'DOGMALITER.Container.NoTableChosen'}}</option>
+          {{#each tables as |table|}}<option value="{{table.id}}" {{#if table.selected}}selected{{/if}}>{{table.name}}</option>{{/each}}
+        </select>
+        <button type="button" class="dl-button" data-action="generate" {{#unless tableId}}disabled{{/unless}}><i class="fa-solid fa-dice"></i> {{localize 'DOGMALITER.Container.Generate'}}</button>
+        <button type="button" class="dl-button dl-button--quiet" data-action="empty" data-tooltip="{{localize 'DOGMALITER.Container.Empty'}}"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </footer>
+  {{/if}}
+</div>

@@ -120,6 +120,19 @@
       </div>
     </div>
 
+    {{!-- The system's own pictures: a click makes one the skill's. --}}
+    <div class="dl-se-field">
+      <span class="dl-label">{{localize 'DOGMALITER.SkillEditor.BuiltinIcons'}}</span>
+      <div class="dl-se-icons">
+        {{#each skillIcons as |icon|}}
+          <button type="button" class="dl-se-icon {{#if icon.current}}is-current{{/if}}" data-action="imgBuiltin" data-src="{{icon.src}}"
+                  data-tooltip="{{icon.label}}" aria-label="{{icon.label}}" aria-pressed="{{#if icon.current}}true{{else}}false{{/if}}">
+            <img src="{{icon.src}}" alt=""/>
+          </button>
+        {{/each}}
+      </div>
+    </div>
+
     <label class="dl-se-field">
       <span class="dl-label">{{localize 'DOGMALITER.Skills.Description'}}</span>
       <textarea class="dl-textarea dl-se-description" data-draft="description" rows="8">{{draft.description}}</textarea>
